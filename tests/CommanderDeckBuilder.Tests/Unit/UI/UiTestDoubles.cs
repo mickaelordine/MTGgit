@@ -1,3 +1,4 @@
+using CommanderDeckBuilder.Data;
 using CommanderDeckBuilder.Core;
 using CommanderDeckBuilder.UI;
 
@@ -200,7 +201,7 @@ internal sealed class UiHarness
 
     public MainWindowViewModel CreateMainViewModel() =>
         new(Session, Search, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
-            new TagEditorViewModel(Session, new TagSuggestionService()), new SettingsViewModel(new NoBaseTheme()));
+            new TagEditorViewModel(Session, new TagSuggestionService()), new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()));
 
     public DeckZonesViewModel CreateZones() =>
         new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache));
@@ -224,4 +225,11 @@ internal sealed class NoBaseTheme : IBaseThemeService
     public BaseTheme Current { get; private set; }
 
     public void Apply(BaseTheme theme) => Current = theme;
+}
+
+/// \brief Catalog sync stub for view models that do not start the sync.
+internal sealed class IdleSync : IScryfallSyncService
+{
+    public Task<SyncResult> SynchronizeAsync(IProgress<SyncProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new SyncResult(Downloaded: false));
 }

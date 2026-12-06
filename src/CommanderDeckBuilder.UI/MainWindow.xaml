@@ -335,13 +335,19 @@
             </Border>
         </Grid>
 
-        <!-- Footer: settings (left), Commit (right). -->
+        <!-- Footer: settings and catalog sync state (left), Commit (right). -->
         <Border Grid.Row="3" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}"
                 BorderThickness="0,1,0,0" Padding="16,10">
             <DockPanel LastChildFill="False">
                 <CheckBox DockPanel.Dock="Left" Content="Light theme" VerticalAlignment="Center"
                           IsChecked="{Binding Settings.IsLightTheme}"
                           Foreground="{DynamicResource WindowForegroundBrush}" />
+                <ProgressBar DockPanel.Dock="Left" Width="90" Height="6" Margin="24,0,8,0" VerticalAlignment="Center"
+                             IsIndeterminate="True" Foreground="{DynamicResource ThemeAccentBrush}"
+                             Visibility="{Binding CatalogSync.IsSyncing, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock DockPanel.Dock="Left" Margin="8,0,0,0" VerticalAlignment="Center"
+                           Text="{Binding CatalogSync.StatusMessage}"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
                 <!-- Commit: muted while the deck is clean, accent glow when it has pending changes.
                      Click stays disabled until the version-control engine (#8) exists. -->
                 <Button DockPanel.Dock="Right" Content="Commit" Command="{Binding CommitCommand}"

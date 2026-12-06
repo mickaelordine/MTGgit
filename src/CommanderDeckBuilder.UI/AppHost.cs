@@ -23,6 +23,9 @@ public static class AppHost
         services.AddSingleton<IImageCacheService, ImageCacheService>();
         services.AddSingleton<IColorIdentityThemeService>(_ => new ColorIdentityThemeService(ApplicationResources()));
         services.AddSingleton<IBaseThemeService>(_ => new BaseThemeService(ApplicationResources()));
+        services.AddSingleton<ScryfallBulkMetadataClient>();
+        services.AddSingleton<IScryfallSyncService, ScryfallSyncService>();
+        services.AddSingleton<CatalogSyncViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<DeckSession>();
         services.AddSingleton(TimeProvider.System);

@@ -17,6 +17,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param zones The zone tabs of the open deck.
     /// \param tagEditor The tag editor of the selected card.
     /// \param settings The application settings (base theme).
+    /// \param catalogSync The startup Scryfall catalog sync shown in the footer.
     public MainWindowViewModel(
         DeckSession session,
         ICardSearchService search,
@@ -24,7 +25,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         CardSearchViewModel cardSearch,
         DeckZonesViewModel zones,
         TagEditorViewModel tagEditor,
-        SettingsViewModel settings)
+        SettingsViewModel settings,
+        CatalogSyncViewModel catalogSync)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(search);
@@ -33,12 +35,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(tagEditor);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(catalogSync);
         _session = session;
         Preview = preview;
         CardSearch = cardSearch;
         Zones = zones;
         TagEditor = tagEditor;
         Settings = settings;
+        CatalogSync = catalogSync;
         PrimaryCommander = new CommanderSlotViewModel(search, SelectPrimaryCommander);
         SecondaryCommander = new CommanderSlotViewModel(search, session.SelectSecondaryCommander, session.IsValidSecondCommander);
         _session.Changed += (_, _) => OnDeckChanged();
@@ -58,6 +62,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// \brief Gets the application settings.
     public SettingsViewModel Settings { get; }
+
+    /// \brief Gets the Scryfall catalog sync state (footer).
+    public CatalogSyncViewModel CatalogSync { get; }
 
     /// \brief Gets the tag editor of the selected card.
     public TagEditorViewModel TagEditor { get; }

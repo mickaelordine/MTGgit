@@ -7,7 +7,7 @@ namespace CommanderDeckBuilder.UI;
 /// \brief Defines the WPF application startup composition.
 public partial class App : Application
 {
-    /// \brief Initializes services, creates the database, and displays the main window.
+    /// \brief Initializes services, creates the database, displays the main window and starts the background catalog sync.
     /// \param e The WPF startup event arguments.
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -18,6 +18,9 @@ public partial class App : Application
         var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
         MainWindow = mainWindow;
         mainWindow.Show();
+
+        // Fire and forget: StartAsync never throws and reports its state in the footer.
+        _ = serviceProvider.GetRequiredService<CatalogSyncViewModel>().StartAsync();
     }
 }
 
