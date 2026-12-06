@@ -68,6 +68,7 @@ public sealed class SqliteDeckRepositoryTests
 
         Assert.Equal("Lightning Bolt", bolt.CardName);
         Assert.Equal("Instant", bolt.CardTypeLine);
+        Assert.Equal(1m, bolt.ManaValue);
         Assert.True(bolt.HasColorIdentityViolation);
     }
 
@@ -247,7 +248,7 @@ public sealed class SqliteDeckRepositoryTests
         var fixture = new SearchStorageFixture();
         fixture.Initialize();
         fixture.InsertCard(SolRingId, "Sol Ring", "sol ring", "", false, "Artifact");
-        fixture.InsertCard(LightningBoltId, "Lightning Bolt", "lightning bolt", "R", false, "Instant");
+        fixture.InsertCard(LightningBoltId, "Lightning Bolt", "lightning bolt", "R", false, "Instant", manaValue: 1);
         return fixture;
     }
 }

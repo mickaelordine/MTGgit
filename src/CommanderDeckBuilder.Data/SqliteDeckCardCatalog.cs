@@ -11,7 +11,7 @@ public sealed class SqliteDeckCardCatalog : IDeckCardCatalog
     private const string SelectCard = """
         SELECT
             OracleCards.OracleId, OracleCards.Name, OracleCards.NormalizedName, OracleCards.ColorIdentity,
-            OracleCards.TypeLine, OracleCards.OracleText,
+            OracleCards.TypeLine, OracleCards.OracleText, OracleCards.Cmc AS ManaValue,
             EXISTS (SELECT 1 FROM Commanders WHERE Commanders.OracleId = OracleCards.OracleId) AS IsPossibleCommander,
             CardPrintings.ScryfallId, CardPrintings.SetCode, CardPrintings.SetName, CardPrintings.CollectorNumber,
             CardPrintings.ReleasedAt, CardPrintings.ImageUriNormal, CardPrintings.ImageUriArtCrop
@@ -68,7 +68,7 @@ public sealed class SqliteDeckCardCatalog : IDeckCardCatalog
     }
 
     private static CatalogCard ToCatalogCard(Row row) => new(
-        new CardSearchResult(row.OracleId, row.Name, row.NormalizedName, row.ColorIdentity, row.IsPossibleCommander != 0, row.TypeLine, row.OracleText),
+        new CardSearchResult(row.OracleId, row.Name, row.NormalizedName, row.ColorIdentity, row.IsPossibleCommander != 0, row.TypeLine, row.OracleText, (decimal)row.ManaValue),
         new CardPrinting(
             Guid.Parse(row.ScryfallId),
             row.SetCode,
@@ -87,6 +87,7 @@ public sealed class SqliteDeckCardCatalog : IDeckCardCatalog
         public string ColorIdentity { get; set; } = string.Empty;
         public string TypeLine { get; set; } = string.Empty;
         public string? OracleText { get; set; }
+        public double ManaValue { get; set; }
         public long IsPossibleCommander { get; set; }
         public string ScryfallId { get; set; } = string.Empty;
         public string SetCode { get; set; } = string.Empty;

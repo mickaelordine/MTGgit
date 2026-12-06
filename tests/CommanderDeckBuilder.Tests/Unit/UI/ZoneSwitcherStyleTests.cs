@@ -15,8 +15,10 @@ public sealed class ZoneSwitcherStyleTests
 
         var strip = style.Descendants(Presentation + "TabPanel").Single(panel => (string?)panel.Attribute("IsItemsHost") == "True");
         var frame = strip.Ancestors(Presentation + "Border").First();
-        Assert.Equal("{DynamicResource SurfaceAltBrush}", (string?)frame.Attribute("Background"));
         Assert.NotNull(frame.Attribute("CornerRadius"));
+        // Round 5: in the deck colors, like the header (identity gradient layer, primary outline).
+        Assert.Equal("{DynamicResource ThemePrimaryBrush}", (string?)frame.Attribute("BorderBrush"));
+        Assert.Contains(frame.Descendants(Presentation + "Border"), layer => (string?)layer.Attribute("Background") == "{DynamicResource ThemeHeaderGradientBrush}");
     }
 
     [Fact]

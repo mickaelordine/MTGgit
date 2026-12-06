@@ -240,6 +240,8 @@ internal sealed class UiHarness
 
     public FakeTagUsageStore TagUsages { get; } = new();
 
+    public InMemoryTagColorStore TagColors { get; } = new();
+
     public FakeDeckCardCatalog Catalog { get; } = new();
 
     public FakeClipboard Clipboard { get; } = new();
@@ -275,7 +277,7 @@ internal sealed class UiHarness
     }
 
     public DeckZonesViewModel CreateZones() =>
-        new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache));
+        new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache), new TagColorBook(TagColors));
 
     public CardSearchViewModel CreateCardSearch() => new(Session, Search, Printings, Dialogs, Time);
 

@@ -22,6 +22,7 @@ public sealed class SqliteDeckCardCatalogTests
         Assert.NotNull(found);
         Assert.Equal(("Sol Ring", SolRing, "CMM", "214"), (found.Card.Name, found.Card.OracleId, found.Printing.SetCode, found.Printing.CollectorNumber));
         Assert.Equal(Guid.Parse("10000000-0000-0000-0000-0000000000b2"), found.Printing.ScryfallId);
+        Assert.Equal(1m, found.Card.ManaValue);
     }
 
     [Fact]
@@ -77,7 +78,7 @@ public sealed class SqliteDeckCardCatalogTests
     {
         var fixture = new SearchStorageFixture();
         fixture.Initialize();
-        fixture.InsertCard(SolRing, "Sol Ring", "sol ring", "", false, "Artifact");
+        fixture.InsertCard(SolRing, "Sol Ring", "sol ring", "", false, "Artifact", manaValue: 1);
         fixture.InsertCard(Krenko, "Krenko, Mob Boss", "krenko, mob boss", "R", true, "Legendary Creature — Goblin Warrior");
         fixture.InsertCard(Nazgul, "Nazgûl", "nazgul", "B", false, "Creature — Wraith Knight");
         fixture.InsertCard(Delver, "Delver of Secrets // Insectile Aberration", "delver of secrets // insectile aberration", "U", false, "Creature — Human Wizard // Creature — Human Insect");

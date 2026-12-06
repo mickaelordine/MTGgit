@@ -13,23 +13,28 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     private readonly DeckSession _session;
     private readonly IDialogService _dialogs;
     private readonly Func<PrintingSelectorViewModel> _createPrintingSelector;
+    private readonly TagColorBook _tagColorBook;
     private Deck? _shownDeck;
 
     /// \brief Creates the zone tabs over the open-deck session.
     /// \param session The open-deck session.
     /// \param dialogs Opens the printing selector modal.
     /// \param createPrintingSelector Creates a fresh printing selector for each opening.
+    /// \param tagColors Gives every tag its lasting color.
     public DeckZonesViewModel(
         DeckSession session,
         IDialogService dialogs,
-        Func<PrintingSelectorViewModel> createPrintingSelector)
+        Func<PrintingSelectorViewModel> createPrintingSelector,
+        TagColorBook tagColors)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(createPrintingSelector);
+        ArgumentNullException.ThrowIfNull(tagColors);
         _session = session;
         _dialogs = dialogs;
         _createPrintingSelector = createPrintingSelector;
+        _tagColorBook = tagColors;
         _session.Changed += (_, _) => Refresh();
         Refresh();
     }
@@ -37,6 +42,13 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     /// \brief Gets the cards not in the last commit (their rows are green).
     [ObservableProperty]
     private IReadOnlySet<string> _newCardIds = new HashSet<string>();
+
+    /// \brief Gets the color of every tag of the open deck (tag to "#RRGGBB").
+    [ObservableProperty]
+    private IReadOnlyDictionary<string, string> _tagColors = new Dictionary<string, string>();
+
+    /// \brief Gets the latest update of TagColors (it reads and writes the tag color store).
+    public Task TagColorsUpdate { get; private set; } = Task.CompletedTask;
 
     /// \brief Gets the zone tabs (Mainboard, Sideboard, Considering); empty while no deck is open.
     public ObservableCollection<DeckListViewModel> Tabs { get; } = [];
@@ -66,6 +78,7 @@ public sealed partial class DeckZonesViewModel : ObservableObject
         NewCardIds = _session.Deck is { } deck && _session.Head is { } head
             ? head.Snapshot.NewCardsIn(deck)
             : new HashSet<string>();
+        TagColorsUpdate = RefreshTagColorsAsync(_session.Deck?.Entries.SelectMany(entry => entry.Tags).ToArray() ?? []);
         if (!ReferenceEquals(_shownDeck, _session.Deck))
         {
             _shownDeck = _session.Deck;
@@ -86,6 +99,36 @@ public sealed partial class DeckZonesViewModel : ObservableObject
         foreach (var tab in Tabs)
         {
             tab.Refresh();
+        }
+    }
+
+    private async Task RefreshTagColorsAsync(IReadOnlyList<string> tags)
+    {
+        try
+        {
+            TagColors = await _tagColorBook.ColorsForAsync(tags);
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = $"Tag colors could not be saved: {exception.Message}";
+        }
+    }
+
+    /// \brief Whether a card dragged onto a group would get the group's tag: tag grouping on, a tag group, a card without it.
+    /// \param entry The dragged card.
+    /// \param group The group under the mouse.
+    /// \return True when dropping tags the card.
+    public bool CanTagByDrop(DeckCardEntry? entry, DeckViewGroup? group) =>
+        TagsEnabled && entry is not null && group?.Tag is { } tag && !entry.Tags.Contains(tag, StringComparer.Ordinal);
+
+    /// \brief Gives the dragged card the tag of the group it was dropped on (nothing when CanTagByDrop is false).
+    /// \param entry The dragged card.
+    /// \param group The group it was dropped on.
+    public void TagByDrop(DeckCardEntry? entry, DeckViewGroup? group)
+    {
+        if (CanTagByDrop(entry, group))
+        {
+            Edit(entry, (deck, printing, zone) => deck.AddTag(printing, group!.Tag!, zone));
         }
     }
 

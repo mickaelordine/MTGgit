@@ -72,4 +72,50 @@ public sealed class ColumnFlowTests
         var scroll = groups.Ancestors(Presentation + "ScrollViewer").First();
         Assert.Equal("Disabled", (string?)scroll.Attribute("HorizontalScrollBarVisibility"));
     }
+
+    [Fact]
+    public void APinnedGroupClosesTheLastColumnAndTheOthersMakeRoomForIt()
+    {
+        // Lands (300) are last; the others are balanced as if the lands already sat in the last column.
+        var slots = ColumnFlow.Place([250, 100, 100, 300], 2, pinned: [false, false, false, true]);
+
+        Assert.Equal([new ColumnSlot(0, 0), new ColumnSlot(0, 250), new ColumnSlot(1, 0), new ColumnSlot(1, 100)], slots);
+    }
+
+    [Fact]
+    public void WithOneColumnThePinnedGroupIsAtTheBottom()
+    {
+        var slots = ColumnFlow.Place([300, 100, 50], 1, pinned: [true, false, false]);
+
+        Assert.Equal([new ColumnSlot(0, 150), new ColumnSlot(0, 0), new ColumnSlot(0, 100)], slots);
+    }
+
+    [Fact]
+    public void ThePanelPinsTheChildrenMarkedToTheEnd()
+    {
+        Sta.Run(() =>
+        {
+            var panel = new ColumnFlowPanel { MinColumnWidth = 280 };
+            var lands = new Border { Height = 300 };
+            ColumnFlowPanel.SetPinToEnd(lands, true);
+            panel.Children.Add(lands);
+            panel.Children.Add(new Border { Height = 100 });
+
+            panel.Measure(new Size(600, double.PositiveInfinity));
+            panel.Arrange(new Rect(new Size(600, panel.DesiredSize.Height)));
+
+            Assert.Equal(new Point(0, 0), panel.Children[1].TranslatePoint(new Point(), panel));
+            Assert.Equal(new Point(300, 0), lands.TranslatePoint(new Point(), panel));
+        });
+    }
+
+    [Fact]
+    public void TheLandGroupIsPinnedToTheEndOfTheView()
+    {
+        var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
+
+        var groups = view.Descendants(Presentation + "ItemsControl").Single(items => (string?)items.Attribute("ItemsSource") == "{Binding Groups}");
+        Assert.Contains(groups.Descendants(Presentation + "Setter"), setter =>
+            (string?)setter.Attribute("Property") == "local:ColumnFlowPanel.PinToEnd" && (string?)setter.Attribute("Value") == "{Binding IsLand}");
+    }
 }

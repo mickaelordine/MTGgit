@@ -9,6 +9,7 @@ namespace CommanderDeckBuilder.Core;
 /// \param Zone The zone.
 /// \param Quantity The number of copies.
 /// \param Tags The tags, sorted ordinally.
+/// \param ManaValue The card mana value (card data, not versioned; 0 in commits made before it was stored).
 public sealed record SnapshotEntry(
     string OracleId,
     string CardName,
@@ -17,12 +18,13 @@ public sealed record SnapshotEntry(
     string PrintingId,
     DeckZone Zone,
     int Quantity,
-    IReadOnlyList<string> Tags)
+    IReadOnlyList<string> Tags,
+    decimal ManaValue = 0)
 {
     /// \brief Rebuilds the deck entry this snapshot entry describes.
     /// \return A new entry with the same card, printing, zone, quantity and tags.
     public DeckCardEntry ToEntry() =>
-        new(OracleId, PrintingId, Quantity, Zone, Tags, new OracleCard(CardName, TypeLine, Core.ColorIdentity.Parse(ColorIdentity)));
+        new(OracleId, PrintingId, Quantity, Zone, Tags, new OracleCard(CardName, TypeLine, Core.ColorIdentity.Parse(ColorIdentity), ManaValue));
 }
 
 /// \brief The canonical state of a deck's entries at one moment (what a commit stores).
@@ -49,7 +51,8 @@ public sealed class DeckSnapshot
             entry.SelectedPrintingScryfallId,
             entry.Zone,
             entry.Quantity,
-            entry.Tags.ToArray())));
+            entry.Tags.ToArray(),
+            entry.ManaValue)));
     }
 
     /// \brief Builds a snapshot from stored entries (e.g. read back from a commit).

@@ -21,21 +21,43 @@ public static class ColumnFlow
             ? (int)Math.Floor(width / minColumnWidth)
             : 1;
 
-    /// \brief Places groups, in display order, each into the currently shortest column (leftmost on a tie).
+    /// \brief Places groups, in display order, each into the currently shortest column (leftmost on a tie);
+    ///        pinned groups (the lands) close the last column, and the others are balanced as if they were already there.
     /// \param heights The group heights, in display order.
     /// \param columns The number of columns (at least one).
+    /// \param pinned Per group, whether it goes to the end of the last column; null pins none.
     /// \return One slot per group.
-    public static IReadOnlyList<ColumnSlot> Place(IReadOnlyList<double> heights, int columns)
+    public static IReadOnlyList<ColumnSlot> Place(IReadOnlyList<double> heights, int columns, IReadOnlyList<bool>? pinned = null)
     {
         ArgumentNullException.ThrowIfNull(heights);
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        bool IsPinned(int i) => pinned is not null && i < pinned.Count && pinned[i];
+
+        var last = columns - 1;
         var bottoms = new double[columns];
+        var loads = new double[columns];
+        loads[last] = Enumerable.Range(0, heights.Count).Where(IsPinned).Sum(i => heights[i]);
         var slots = new ColumnSlot[heights.Count];
         for (var i = 0; i < heights.Count; i++)
         {
-            var column = Array.IndexOf(bottoms, bottoms.Min());
+            if (IsPinned(i))
+            {
+                continue;
+            }
+
+            var column = Array.IndexOf(loads, loads.Min());
             slots[i] = new ColumnSlot(column, bottoms[column]);
             bottoms[column] += heights[i];
+            loads[column] += heights[i];
+        }
+
+        for (var i = 0; i < heights.Count; i++)
+        {
+            if (IsPinned(i))
+            {
+                slots[i] = new ColumnSlot(last, bottoms[last]);
+                bottoms[last] += heights[i];
+            }
         }
 
         return slots;
@@ -45,6 +67,17 @@ public static class ColumnFlow
 /// \brief Lays out deck groups in columns that share the available width (see ColumnFlow); it never asks for more width.
 public sealed class ColumnFlowPanel : Panel
 {
+    /// \brief Marks a child that closes the view: it goes to the end of the last column (the lands).
+    public static readonly DependencyProperty PinToEndProperty = DependencyProperty.RegisterAttached(
+        "PinToEnd", typeof(bool), typeof(ColumnFlowPanel),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure | FrameworkPropertyMetadataOptions.AffectsParentArrange));
+
+    /// \brief Gets whether the child is pinned to the end of the view.
+    public static bool GetPinToEnd(UIElement element) => (bool)element.GetValue(PinToEndProperty);
+
+    /// \brief Sets whether the child is pinned to the end of the view.
+    public static void SetPinToEnd(UIElement element, bool value) => element.SetValue(PinToEndProperty, value);
+
     /// \brief The narrowest a column may be.
     public static readonly DependencyProperty MinColumnWidthProperty = DependencyProperty.Register(
         nameof(MinColumnWidth), typeof(double), typeof(ColumnFlowPanel),
@@ -91,6 +124,9 @@ public sealed class ColumnFlowPanel : Panel
     private double ColumnWidth(double width, int columns) =>
         double.IsFinite(width) && width >= MinColumnWidth ? width / columns : MinColumnWidth;
 
-    private IReadOnlyList<ColumnSlot> Place(int columns) =>
-        ColumnFlow.Place(InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Height).ToArray(), columns);
+    private IReadOnlyList<ColumnSlot> Place(int columns)
+    {
+        var children = InternalChildren.Cast<UIElement>().ToArray();
+        return ColumnFlow.Place(children.Select(child => child.DesiredSize.Height).ToArray(), columns, children.Select(GetPinToEnd).ToArray());
+    }
 }

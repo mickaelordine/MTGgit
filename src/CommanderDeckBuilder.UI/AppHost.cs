@@ -28,6 +28,8 @@ public static class AppHost
         services.AddSingleton<CatalogSyncViewModel>();
         services.AddSingleton<IDeckRepository, SqliteDeckRepository>();
         services.AddSingleton<ITagUsageStore, SqliteTagUsageStore>();
+        services.AddSingleton<ITagColorStore, SqliteTagColorStore>();
+        services.AddSingleton<TagColorBook>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<IDeckHistoryStore, SqliteDeckHistoryStore>();
         services.AddSingleton<IDeckDiffService, DeckDiffService>();

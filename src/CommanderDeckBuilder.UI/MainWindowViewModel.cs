@@ -49,8 +49,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Zones = zones;
         TagEditor = tagEditor;
         _session.Changed += (_, _) => OnDeckChanged();
+        // The card being tagged stays in the preview while the Add Tag popup is open.
+        TagEditor.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TagEditorViewModel.IsOpen) && TagEditor is { IsOpen: true, SelectedEntry: { } entry })
+            {
+                PreviewUpdate = Preview.ShowEntryCommand.ExecuteAsync(entry);
+            }
+        };
         _session.SaveErrorChanged += (_, _) => OnPropertyChanged(nameof(SaveError));
     }
+
+    /// \brief Gets the latest preview change made by the builder itself (e.g. opening Add Tag).
+    public Task PreviewUpdate { get; private set; } = Task.CompletedTask;
+
+    /// \brief Shows a hovered deck row in the preview, unless the Add Tag popup is open (its card stays shown).
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task HoverEntryAsync(DeckCardEntry? entry) =>
+        TagEditor.IsOpen ? Task.CompletedTask : Preview.ShowEntryCommand.ExecuteAsync(entry);
 
     /// \brief Raised when the user goes back to the deck list.
     public event EventHandler? BackRequested;

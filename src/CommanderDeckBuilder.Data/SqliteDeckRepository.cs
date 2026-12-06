@@ -96,7 +96,7 @@ public sealed class SqliteDeckRepository : IDeckRepository
             """
             SELECT
                 DeckCards.OracleId, DeckCards.PrintingId, DeckCards.Zone, DeckCards.Quantity, DeckCards.Tags,
-                OracleCards.Name AS CardName, OracleCards.TypeLine, OracleCards.ColorIdentity
+                OracleCards.Name AS CardName, OracleCards.TypeLine, OracleCards.ColorIdentity, OracleCards.Cmc AS ManaValue
             FROM DeckCards
             LEFT JOIN OracleCards ON OracleCards.OracleId = DeckCards.OracleId
             WHERE DeckCards.DeckId = @Id
@@ -111,7 +111,7 @@ public sealed class SqliteDeckRepository : IDeckRepository
             (int)card.Quantity,
             Enum.Parse<DeckZone>(card.Zone),
             JsonSerializer.Deserialize<string[]>(card.Tags),
-            card.CardName is null ? null : new OracleCard(card.CardName, card.TypeLine ?? "", ColorIdentity.Parse(card.ColorIdentity ?? ""))));
+            card.CardName is null ? null : new OracleCard(card.CardName, card.TypeLine ?? "", ColorIdentity.Parse(card.ColorIdentity ?? ""), (decimal)(card.ManaValue ?? 0))));
         var deck = Deck.Restore(
             PrimaryCommanderOf(deckRow),
             SecondaryCommanderOf(deckRow),
@@ -302,5 +302,6 @@ public sealed class SqliteDeckRepository : IDeckRepository
         string Tags,
         string? CardName,
         string? TypeLine,
-        string? ColorIdentity);
+        string? ColorIdentity,
+        double? ManaValue);
 }

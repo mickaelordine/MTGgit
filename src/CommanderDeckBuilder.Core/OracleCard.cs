@@ -11,7 +11,8 @@ public sealed record OracleCard
     /// <param name="name">The Oracle card name.</param>
     /// <param name="typeLine">The Scryfall type line; may be empty.</param>
     /// <param name="colorIdentity">The card color identity.</param>
-    public OracleCard(string name, string typeLine, ColorIdentity colorIdentity)
+    /// <param name="manaValue">The mana value (0 when unknown).</param>
+    public OracleCard(string name, string typeLine, ColorIdentity colorIdentity, decimal manaValue = 0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(typeLine);
@@ -19,6 +20,7 @@ public sealed record OracleCard
         Name = name;
         TypeLine = typeLine;
         ColorIdentity = colorIdentity;
+        ManaValue = manaValue;
     }
 
     /// <summary>
@@ -33,7 +35,7 @@ public sealed record OracleCard
     public static OracleCard From(CardSearchResult card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return new OracleCard(card.Name, card.TypeLine, ColorIdentity.Parse(card.ColorIdentity));
+        return new OracleCard(card.Name, card.TypeLine, ColorIdentity.Parse(card.ColorIdentity), card.ManaValue);
     }
 
     internal static OracleCard Placeholder(string oracleId) =>
@@ -47,4 +49,7 @@ public sealed record OracleCard
 
     /// <summary>Gets the color identity used by color-identity validation.</summary>
     public ColorIdentity ColorIdentity { get; }
+
+    /// \brief Gets the mana value, which orders the cards inside a deck group.
+    public decimal ManaValue { get; }
 }

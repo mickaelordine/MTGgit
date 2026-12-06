@@ -121,10 +121,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TabControl">
                     <DockPanel>
-                        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="0,0,0,10" Padding="3"
-                                Background="{DynamicResource SurfaceAltBrush}" CornerRadius="10"
-                                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
-                            <TabPanel IsItemsHost="True" />
+                        <!-- In the deck colors, like the header: identity gradient over the surface, primary outline. -->
+                        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="0,0,0,10" CornerRadius="10"
+                                Background="{DynamicResource SurfaceAltBrush}"
+                                BorderBrush="{DynamicResource ThemePrimaryBrush}" BorderThickness="1">
+                            <Grid>
+                                <Border Background="{DynamicResource ThemeHeaderGradientBrush}" Opacity="0.35" CornerRadius="9" />
+                                <TabPanel IsItemsHost="True" Margin="3" />
+                            </Grid>
                         </Border>
                         <ContentPresenter ContentSource="SelectedContent" />
                     </DockPanel>
@@ -141,7 +145,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                    <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1.5"
                             CornerRadius="8" Padding="{TemplateBinding Padding}" Margin="1,0">
                         <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>

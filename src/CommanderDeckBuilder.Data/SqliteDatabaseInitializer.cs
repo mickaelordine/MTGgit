@@ -48,6 +48,11 @@ public sealed class SqliteDatabaseInitializer
             ParentId TEXT
         );
 
+        CREATE TABLE IF NOT EXISTS TagColors (
+            Tag TEXT NOT NULL PRIMARY KEY,
+            Color TEXT NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS TagUsages (
             Tag TEXT NOT NULL,
             DeckId TEXT NOT NULL,

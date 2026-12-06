@@ -8,11 +8,13 @@
              d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}">
     <UserControl.Resources>
         <local:SetContainsConverter x:Key="SetContains" />
+        <local:TagColorConverter x:Key="TagColor" />
         <!-- One deck entry row: violation dot, quantity, name; actions on right-click. -->
         <DataTemplate x:Key="DeckEntryTemplate">
             <Border BorderThickness="3,0,0,0"
                     CornerRadius="4" Margin="0,1" Padding="8,4" Cursor="Hand"
                     MouseEnter="DeckEntry_MouseEnter"
+                    PreviewMouseLeftButtonDown="DeckEntry_PreviewMouseLeftButtonDown" MouseMove="DeckEntry_MouseMove"
                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}">
                 <Border.Style>
                     <!-- Hover feedback; right-click opens the actions. -->
@@ -32,9 +34,14 @@
                                 <Setter Property="BorderBrush" Value="{DynamicResource AddedBrush}" />
                                 <Setter Property="ToolTip" Value="New since the last commit" />
                             </DataTrigger>
-                            <Trigger Property="IsMouseOver" Value="True">
+                            <!-- Hover highlight, but not while Add Tag is open (the row under the mouse is not the tagged card). -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                    <Condition Binding="{Binding Tag.TagEditor.IsOpen, RelativeSource={RelativeSource Self}}" Value="False" />
+                                </MultiDataTrigger.Conditions>
                                 <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
-                            </Trigger>
+                            </MultiDataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
@@ -63,6 +70,26 @@
                     </ContextMenu>
                 </Border.ContextMenu>
                 <DockPanel>
+                    <!-- One dot per tag, in the tag's color. -->
+                    <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Tags}" VerticalAlignment="Center" Margin="6,0,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Ellipse Width="8" Height="8" Margin="2,0,0,0" ToolTip="{Binding}">
+                                    <Ellipse.Fill>
+                                        <MultiBinding Converter="{StaticResource TagColor}">
+                                            <Binding />
+                                            <Binding Path="DataContext.Zones.TagColors" RelativeSource="{RelativeSource AncestorType=local:DeckBuilderView}" />
+                                        </MultiBinding>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center"
                              Fill="{DynamicResource ViolationBrush}"
                              ToolTip="Color Identity Violation: Card colors exceed Commander's Color Identity"
@@ -219,8 +246,13 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource ThemePrimaryBrush}" BorderThickness="1" CornerRadius="10"
-                                            Padding="8,2,2,2" Margin="0,0,4,4">
+                                    <Border BorderThickness="1.5" CornerRadius="10" Padding="8,2,2,2" Margin="0,0,4,4">
+                                        <Border.BorderBrush>
+                                            <MultiBinding Converter="{StaticResource TagColor}">
+                                                <Binding />
+                                                <Binding Path="DataContext.Zones.TagColors" RelativeSource="{RelativeSource AncestorType=local:DeckBuilderView}" />
+                                            </MultiBinding>
+                                        </Border.BorderBrush>
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding}" VerticalAlignment="Center" />
                                             <Button Style="{StaticResource RowButton}" Content="✕" ToolTip="Remove tag"
@@ -301,9 +333,23 @@
                     </StackPanel>
                     <TabControl ItemsSource="{Binding Zones.Tabs}" SelectedItem="{Binding Zones.SelectedTab}" Background="Transparent" BorderThickness="0">
                         <TabControl.ItemContainerStyle>
-                            <Style TargetType="TabItem">
-                                <Setter Property="Header" Value="{Binding Title}" />
-                                <Setter Property="Padding" Value="14,6" />
+                            <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                                <Setter Property="Header" Value="{Binding}" />
+                                <Setter Property="ToolTip" Value="{Binding Title}" />
+                                <!-- Zone name and its card count in a badge outlined with the identity accent. -->
+                                <Setter Property="HeaderTemplate">
+                                    <Setter.Value>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                                <Border Margin="8,0,0,0" Padding="7,0" CornerRadius="8" VerticalAlignment="Center"
+                                                        BorderThickness="1" BorderBrush="{DynamicResource ThemeAccentBrush}">
+                                                    <TextBlock Text="{Binding CardCount}" FontSize="12" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                </Border>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </Setter.Value>
+                                </Setter>
                             </Style>
                         </TabControl.ItemContainerStyle>
                         <TabControl.ContentTemplate>
@@ -316,13 +362,50 @@
                                                 <local:ColumnFlowPanel MinColumnWidth="280" />
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
+                                        <!-- The lands always close the view: end of the last column. -->
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="local:ColumnFlowPanel.PinToEnd" Value="{Binding IsLand}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <StackPanel Margin="0,8,12,0">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Margin="0,0,0,4"
-                                                               Foreground="{DynamicResource ThemeAccentBrush}" />
-                                                    <ItemsControl ItemsSource="{Binding Entries}" ItemTemplate="{StaticResource DeckEntryTemplate}" />
-                                                </StackPanel>
+                                                <!-- A group: header (tag color, name, card count), its cards; a tag group takes dropped cards. -->
+                                                <Border Margin="0,8,12,0" Padding="4" CornerRadius="8" Background="Transparent"
+                                                        AllowDrop="True" DragOver="Group_DragOver" DragLeave="Group_DragLeave" Drop="Group_Drop">
+                                                    <StackPanel>
+                                                        <Border BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="0,0,0,1"
+                                                                Padding="0,0,0,4" Margin="0,0,0,4">
+                                                            <DockPanel>
+                                                                <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                                    <Ellipse.Fill>
+                                                                        <MultiBinding Converter="{StaticResource TagColor}">
+                                                                            <Binding Path="Tag" />
+                                                                            <Binding Path="DataContext.Zones.TagColors" RelativeSource="{RelativeSource AncestorType=local:DeckBuilderView}" />
+                                                                        </MultiBinding>
+                                                                    </Ellipse.Fill>
+                                                                    <Ellipse.Style>
+                                                                        <Style TargetType="Ellipse">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Tag}" Value="{x:Null}">
+                                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Ellipse.Style>
+                                                                </Ellipse>
+                                                                <Border DockPanel.Dock="Right" Padding="7,0" CornerRadius="8" VerticalAlignment="Center"
+                                                                        Background="{DynamicResource SurfaceAltBrush}" ToolTip="Cards in this group">
+                                                                    <TextBlock Text="{Binding CardCount}" FontSize="12" FontWeight="SemiBold"
+                                                                               Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                                </Border>
+                                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" VerticalAlignment="Center"
+                                                                           Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                            </DockPanel>
+                                                        </Border>
+                                                        <ItemsControl ItemsSource="{Binding Entries}" ItemTemplate="{StaticResource DeckEntryTemplate}" />
+                                                    </StackPanel>
+                                                </Border>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
