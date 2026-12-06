@@ -44,7 +44,8 @@ public sealed class Slice2LocalStorageTests
         Assert.Contains("Cards", tables);
         Assert.Contains("Decks", tables);
         Assert.Contains("DeckCards", tables);
-        Assert.Contains("Commits", tables);
+        Assert.Contains("DeckCommits", tables);
+        Assert.Contains("DeckBranches", tables);
     }
 
     [Fact]

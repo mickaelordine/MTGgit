@@ -299,6 +299,43 @@ public sealed class Deck
         MarkDirtyIf(GetEntry(selectedPrintingScryfallId).RemoveTag(tag));
 
     /// <summary>
+    /// Replaces every entry with a stored state (a commit being restored); the deck is dirty only if something differs.
+    /// </summary>
+    /// <param name="entries">The entries of the restored state.</param>
+    public void ReplaceEntries(IEnumerable<DeckCardEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        Replace(_ => true, entries);
+    }
+
+    /// <summary>
+    /// Replaces every entry of one card (all its printings and zones) with a stored state; no entry removes the card.
+    /// </summary>
+    /// <param name="oracleId">The card to restore.</param>
+    /// <param name="entries">The card's entries in the restored state (empty when the card was absent).</param>
+    public void ReplaceCard(string oracleId, IEnumerable<DeckCardEntry> entries)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(oracleId);
+        ArgumentNullException.ThrowIfNull(entries);
+        var restored = entries.ToArray();
+        if (restored.Any(entry => entry.OracleId != oracleId))
+        {
+            throw new ArgumentException("Every restored entry must be the card being restored.", nameof(entries));
+        }
+
+        Replace(entry => entry.OracleId == oracleId, restored);
+    }
+
+    private void Replace(Predicate<DeckCardEntry> replaced, IEnumerable<DeckCardEntry> entries)
+    {
+        var before = DeckSnapshot.Of(this);
+        _entries.RemoveAll(replaced);
+        _entries.AddRange(entries);
+        Revalidate();
+        MarkDirtyIf(!before.HasSameEntriesAs(DeckSnapshot.Of(this)));
+    }
+
+    /// <summary>
     /// Marks the current deck working state as clean after saving or committing.
     /// </summary>
     public void MarkAsClean()

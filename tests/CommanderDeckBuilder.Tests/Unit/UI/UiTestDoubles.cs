@@ -187,6 +187,30 @@ internal sealed class FakeDialogService : IDialogService
     public Func<string, IReadOnlyList<FolderChoice>, FolderChoice?> OnChooseFolder { get; set; } = (_, _) => null;
 
     public FolderChoice? ChooseFolder(string title, IReadOnlyList<FolderChoice> choices) => OnChooseFolder(title, choices);
+
+    public Action<ImportDeckViewModel> OnImportDeck { get; set; } = _ => { };
+
+    public void ShowImportDeck(ImportDeckViewModel dialog) => OnImportDeck(dialog);
+
+    public Action<ExportDeckViewModel> OnExportDeck { get; set; } = _ => { };
+
+    public void ShowExportDeck(ExportDeckViewModel dialog) => OnExportDeck(dialog);
+
+    public Action<HistoryViewModel> OnHistory { get; set; } = _ => { };
+
+    public void ShowHistory(HistoryViewModel history) => OnHistory(history);
+
+    public Func<string, string, bool> OnConfirm { get; set; } = (_, _) => false;
+
+    public bool Confirm(string title, string message) => OnConfirm(title, message);
+}
+
+/// \brief Clipboard fake: remembers the copied text.
+internal sealed class FakeClipboard : IClipboard
+{
+    public string? Text { get; private set; }
+
+    public void SetText(string text) => Text = text;
 }
 
 /// \brief Builds the main view model over fakes so tests only state what they care about.
@@ -206,22 +230,31 @@ internal sealed class UiHarness
 
     public FakeTagUsageStore TagUsages { get; } = new();
 
+    public FakeDeckCardCatalog Catalog { get; } = new();
+
+    public FakeClipboard Clipboard { get; } = new();
+
     public DeckSession Session { get; }
+
+    public InMemoryDeckHistoryStore History { get; } = new();
+
+    public DeckVersionControlService VersionControl { get; }
 
     public UiHarness()
     {
-        Session = new DeckSession(Theme, Decks, Printings);
+        VersionControl = new DeckVersionControlService(History, new DeckDiffService(), Time);
+        Session = new DeckSession(Theme, Decks, Printings, VersionControl);
     }
 
     public FakeDialogService Dialogs { get; } = new();
 
     public MainWindowViewModel CreateMainViewModel() =>
         new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
-            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Time));
+            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Time), Dialogs, CreateExportDeck, CreateHistory);
 
     public ShellViewModel CreateShell(bool start = true)
     {
-        var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck), CreateMainViewModel(), Session,
+        var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck, () => ImportDeckDialog ?? CreateImportDeck()), CreateMainViewModel(), Session,
             new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()));
         if (start)
         {
@@ -237,6 +270,15 @@ internal sealed class UiHarness
     public CardSearchViewModel CreateCardSearch() => new(Session, Search, Printings, Dialogs, Time);
 
     public NewDeckViewModel CreateNewDeck() => new(Search, Time);
+
+    /// \brief The import dialog the Home will show, when a test prepared it.
+    public ImportDeckViewModel? ImportDeckDialog { get; set; }
+
+    public ImportDeckViewModel CreateImportDeck() => new(new DeckImportService(Catalog), Session);
+
+    public HistoryViewModel CreateHistory() => new(Session, Printings, ImageCache, Dialogs);
+
+    public ExportDeckViewModel CreateExportDeck() => new(new DeckExportService(Printings), Session, Clipboard);
 
     /// \brief Opens the builder on a new deck led by the Commander, named after it.
     public static async Task<MainWindowViewModel> WithCommanderAsync(UiHarness harness, CardSearchResult commander)

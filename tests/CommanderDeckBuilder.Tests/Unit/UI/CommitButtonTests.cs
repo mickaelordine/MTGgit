@@ -45,12 +45,12 @@ public sealed class CommitButtonTests
     }
 
     [Fact]
-    public async Task CommitStaysDisabledUntilVersionControlExists()
+    public async Task CommitIsEnabledByAnUncommittedChange()
     {
         var (harness, main) = await DeckZonesViewModelTests.OpenDeckAsync();
         DeckZonesViewModelTests.Add(harness, SolRing);
 
-        Assert.False(main.CommitCommand.CanExecute(null));
+        Assert.True(main.CommitCommand.CanExecute(null));
     }
 
     [Fact]

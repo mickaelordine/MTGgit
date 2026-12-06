@@ -48,8 +48,12 @@
                            Foreground="{DynamicResource MutedForegroundBrush}" />
                 <TextBlock DockPanel.Dock="Left" Margin="16,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"
                            Text="{Binding Builder.SaveError}" Foreground="{DynamicResource AccentBrush}" />
-                <!-- Commit: muted while the deck is clean, accent glow when it has pending changes.
-                     Click stays disabled until the version-control engine (#8) exists. -->
+                <TextBlock DockPanel.Dock="Left" Margin="16,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                           Text="{Binding Builder.CommitError}" Foreground="{DynamicResource ViolationBrush}" />
+                <!-- Commit: muted and disabled while the deck equals HEAD, accent glow when it has uncommitted changes. -->
+                <Button DockPanel.Dock="Right" Content="History…" Command="{Binding Builder.ShowHistoryCommand}"
+                        Padding="14,6" Margin="8,0,0,0"
+                        Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}" />
                 <Button DockPanel.Dock="Right" Content="Commit" Command="{Binding Builder.CommitCommand}"
                         FontWeight="Bold" Padding="22,6" ToolTipService.ShowOnDisabled="True"
                         Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}">
@@ -60,7 +64,7 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Builder.HasPendingChanges}" Value="True">
                                     <Setter Property="Opacity" Value="1" />
-                                    <Setter Property="ToolTip" Value="Uncommitted changes (commit arrives with version control, #8)" />
+                                    <Setter Property="ToolTip" Value="Commit the uncommitted changes" />
                                     <Setter Property="Effect">
                                         <Setter.Value>
                                             <DropShadowEffect ShadowDepth="0" BlurRadius="18" Opacity="0.9"

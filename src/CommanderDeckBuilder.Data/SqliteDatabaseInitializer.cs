@@ -55,13 +55,23 @@ public sealed class SqliteDatabaseInitializer
             PRIMARY KEY (Tag, DeckId)
         );
 
-        CREATE TABLE IF NOT EXISTS Commits (
-            Id TEXT NOT NULL PRIMARY KEY,
+        CREATE TABLE IF NOT EXISTS DeckCommits (
+            CommitId TEXT NOT NULL PRIMARY KEY,
             DeckId TEXT NOT NULL,
-            ParentId TEXT,
-            Message TEXT NOT NULL,
-            CreatedAt TEXT NOT NULL,
-            Snapshot TEXT NOT NULL
+            ParentCommitId TEXT,
+            BranchName TEXT NOT NULL,
+            CommitMessage TEXT NOT NULL CHECK (length(trim(CommitMessage)) > 0),
+            TimestampUtc TEXT NOT NULL,
+            SnapshotJson TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS IX_DeckCommits_DeckId ON DeckCommits (DeckId);
+
+        CREATE TABLE IF NOT EXISTS DeckBranches (
+            DeckId TEXT NOT NULL,
+            BranchName TEXT NOT NULL DEFAULT 'main',
+            HeadCommitId TEXT NOT NULL,
+            PRIMARY KEY (DeckId, BranchName)
         );
 
         CREATE TABLE IF NOT EXISTS OracleCards (

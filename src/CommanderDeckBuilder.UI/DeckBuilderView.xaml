@@ -136,6 +136,8 @@
                 </Grid>
                 <Button DockPanel.Dock="Left" Content="← Decks" VerticalAlignment="Center" Margin="0,0,16,0"
                         ToolTip="Back to the deck list" Command="{Binding BackToDecksCommand}" />
+                <Button DockPanel.Dock="Right" Content="Export…" VerticalAlignment="Center" Margin="0,0,12,0"
+                        ToolTip="Copy the deck as Moxfield or plain text" Command="{Binding ExportCommand}" />
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding DeckName}" FontSize="24" FontWeight="Bold" Cursor="Hand"
                                ToolTip="Click to rename the deck">

@@ -37,6 +37,8 @@
             <DockPanel Margin="16,12">
                 <Button DockPanel.Dock="Right" Content="+ Create a new deck" FontWeight="Bold" Padding="16,6"
                         VerticalAlignment="Center" Command="{Binding NewDeckCommand}" />
+                <Button DockPanel.Dock="Right" Content="Import deck…" Padding="14,6" Margin="0,0,8,0" VerticalAlignment="Center"
+                        ToolTip="Paste a plain-text or Moxfield deck list" Command="{Binding ImportDeckCommand}" />
                 <TextBlock Text="Your decks" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
             </DockPanel>
             </Grid>

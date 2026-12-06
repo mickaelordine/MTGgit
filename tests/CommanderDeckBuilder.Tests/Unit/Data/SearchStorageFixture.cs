@@ -63,6 +63,27 @@ internal sealed class SearchStorageFixture : IDisposable
         }
     }
 
+    public void InsertPrinting(string oracleId, string scryfallId, string setCode, string collectorNumber, string? releasedAt)
+    {
+        using var connection = new SqliteConnection(Paths.ConnectionString);
+        connection.Open();
+        connection.Execute(
+            """
+            INSERT INTO CardPrintings (ScryfallId, OracleId, SetCode, SetName, CollectorNumber, Rarity, ReleasedAt, ImageUriNormal)
+            VALUES (@ScryfallId, @OracleId, @SetCode, @SetName, @CollectorNumber, 'rare', @ReleasedAt, @Image)
+            """,
+            new
+            {
+                ScryfallId = scryfallId,
+                OracleId = oracleId,
+                SetCode = setCode,
+                SetName = setCode + " set",
+                CollectorNumber = collectorNumber,
+                ReleasedAt = releasedAt,
+                Image = $"https://cards.test/{setCode}/{collectorNumber}.jpg"
+            });
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

@@ -29,6 +29,9 @@ public static class AppHost
         services.AddSingleton<IDeckRepository, SqliteDeckRepository>();
         services.AddSingleton<ITagUsageStore, SqliteTagUsageStore>();
         services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<IDeckHistoryStore, SqliteDeckHistoryStore>();
+        services.AddSingleton<IDeckDiffService, DeckDiffService>();
+        services.AddSingleton<IDeckVersionControlService, DeckVersionControlService>();
         services.AddSingleton<DeckSession>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<CardPreviewViewModel>();
@@ -42,6 +45,16 @@ public static class AppHost
         services.AddSingleton<MainWindowViewModel>();
         services.AddTransient<NewDeckViewModel>();
         services.AddSingleton<Func<NewDeckViewModel>>(provider => provider.GetRequiredService<NewDeckViewModel>);
+        services.AddSingleton<IDeckCardCatalog, SqliteDeckCardCatalog>();
+        services.AddSingleton<DeckImportService>();
+        services.AddSingleton<DeckExportService>();
+        services.AddSingleton<IClipboard, WpfClipboard>();
+        services.AddTransient<ImportDeckViewModel>();
+        services.AddSingleton<Func<ImportDeckViewModel>>(provider => provider.GetRequiredService<ImportDeckViewModel>);
+        services.AddTransient<ExportDeckViewModel>();
+        services.AddSingleton<Func<ExportDeckViewModel>>(provider => provider.GetRequiredService<ExportDeckViewModel>);
+        services.AddTransient<HistoryViewModel>();
+        services.AddSingleton<Func<HistoryViewModel>>(provider => provider.GetRequiredService<HistoryViewModel>);
         services.AddSingleton<HomeViewModel>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<MainWindow>();

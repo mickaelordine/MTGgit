@@ -86,7 +86,7 @@ public sealed class OracleCardSearchRepository
     /// </summary>
     /// <param name="value">The normalized query fragment.</param>
     /// <returns>The escaped LIKE pattern fragment.</returns>
-    private static string EscapeLikePattern(string value)
+    internal static string EscapeLikePattern(string value)
     {
         return value
             .Replace("\\", "\\\\", StringComparison.Ordinal)

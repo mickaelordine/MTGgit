@@ -9,6 +9,9 @@ namespace CommanderDeckBuilder.UI;
 public sealed partial class MainWindowViewModel : ObservableObject
 {
     private readonly DeckSession _session;
+    private readonly IDialogService _dialogs;
+    private readonly Func<ExportDeckViewModel> _createExportDeck;
+    private readonly Func<HistoryViewModel> _createHistory;
 
     /// \brief Creates the deck builder view model.
     /// \param session The open-deck session shared by every panel.
@@ -16,19 +19,31 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param cardSearch The card search.
     /// \param zones The zone tabs of the open deck.
     /// \param tagEditor The tag editor of the selected card.
+    /// \param dialogs Opens the export and history windows and asks the commit message.
+    /// \param createExportDeck Creates the export dialog.
+    /// \param createHistory Creates the history window.
     public MainWindowViewModel(
         DeckSession session,
         CardPreviewViewModel preview,
         CardSearchViewModel cardSearch,
         DeckZonesViewModel zones,
-        TagEditorViewModel tagEditor)
+        TagEditorViewModel tagEditor,
+        IDialogService dialogs,
+        Func<ExportDeckViewModel> createExportDeck,
+        Func<HistoryViewModel> createHistory)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(preview);
         ArgumentNullException.ThrowIfNull(cardSearch);
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(tagEditor);
+        ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(createExportDeck);
+        ArgumentNullException.ThrowIfNull(createHistory);
         _session = session;
+        _dialogs = dialogs;
+        _createExportDeck = createExportDeck;
+        _createHistory = createHistory;
         Preview = preview;
         CardSearch = cardSearch;
         Zones = zones;
@@ -69,9 +84,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \brief Gets why the last automatic save failed, or null (footer).
     public string? SaveError => _session.SaveError;
 
-    /// \brief Gets whether the open deck has changes not yet committed (drives the Commit button glow).
-    /// \details Bound to Deck.IsDirty until the version-control engine (#8) provides HasUncommittedChanges.
-    public bool HasPendingChanges => _session.Deck?.IsDirty == true;
+    /// \brief Gets whether the open deck differs from its last commit (drives the Commit button and its glow).
+    public bool HasPendingChanges => _session.HasUncommittedChanges;
+
+    /// \brief Gets why the last commit was refused (e.g. a blank message), or null.
+    [ObservableProperty]
+    private string? _commitError;
 
     /// \brief Gets whether the deck name is being edited.
     [ObservableProperty]
@@ -117,12 +135,44 @@ public sealed partial class MainWindowViewModel : ObservableObject
         RenameError = null;
     }
 
-    /// \brief Commit is disabled until the version-control engine (#8) exists.
-    private static bool CanCommit() => false;
-
-    [RelayCommand(CanExecute = nameof(CanCommit))]
-    private void Commit()
+    /// \brief Shows the open deck as Moxfield or plain text, ready to copy.
+    [RelayCommand]
+    private async Task ExportAsync()
     {
+        var dialog = _createExportDeck();
+        await dialog.RefreshAsync();
+        _dialogs.ShowExportDeck(dialog);
+    }
+
+    private bool CanCommit() => _session.HasUncommittedChanges;
+
+    /// \brief Asks the commit message and commits the deck; a blank message is refused with an explanation.
+    [RelayCommand(CanExecute = nameof(CanCommit))]
+    private async Task CommitAsync()
+    {
+        if (_dialogs.AskText("Commit message", string.Empty) is not { } message)
+        {
+            return;
+        }
+
+        try
+        {
+            await _session.CommitAsync(message);
+            CommitError = null;
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            CommitError = exception is ArgumentException ? DeckVersionControlService.MissingMessageError : exception.Message;
+        }
+    }
+
+    /// \brief Opens the history of the open deck (graph, diffs, rollbacks).
+    [RelayCommand]
+    private async Task ShowHistoryAsync()
+    {
+        var history = _createHistory();
+        await history.RefreshAsync();
+        _dialogs.ShowHistory(history);
     }
 
     private void OnDeckChanged()
@@ -132,5 +182,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(CommanderNames));
         OnPropertyChanged(nameof(IdentityName));
         OnPropertyChanged(nameof(HasPendingChanges));
+        CommitCommand.NotifyCanExecuteChanged();
     }
 }

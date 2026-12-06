@@ -27,6 +27,15 @@ public sealed record OracleCard
     /// </summary>
     /// <param name="oracleId">The Scryfall oracle identifier.</param>
     /// <returns>The placeholder Oracle facts.</returns>
+    /// \brief Takes the card data of a catalog card.
+    /// \param card The catalog card.
+    /// \return Its name, type line and color identity.
+    public static OracleCard From(CardSearchResult card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        return new OracleCard(card.Name, card.TypeLine, ColorIdentity.Parse(card.ColorIdentity));
+    }
+
     internal static OracleCard Placeholder(string oracleId) =>
         new(oracleId, string.Empty, ColorIdentity.Parse("C"));
 

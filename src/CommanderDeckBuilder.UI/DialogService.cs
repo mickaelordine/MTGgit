@@ -21,11 +21,29 @@ public interface IDialogService
     /// \return The typed text, or null when cancelled.
     string? AskText(string title, string initialText);
 
+    /// \brief Shows the import dialog until the user closes it (or it closes itself after a clean import).
+    /// \param dialog The dialog view model.
+    void ShowImportDeck(ImportDeckViewModel dialog);
+
+    /// \brief Shows the export dialog.
+    /// \param dialog The dialog view model (already filled).
+    void ShowExportDeck(ExportDeckViewModel dialog);
+
     /// \brief Asks for a destination folder.
     /// \param title The question (window title).
     /// \param choices The destinations.
     /// \return The chosen destination, or null when cancelled.
     FolderChoice? ChooseFolder(string title, IReadOnlyList<FolderChoice> choices);
+
+    /// \brief Shows the deck history window (modal).
+    /// \param history The history view model, already loaded.
+    void ShowHistory(HistoryViewModel history);
+
+    /// \brief Asks a yes/no confirmation before a destructive action.
+    /// \param title The window title.
+    /// \param message The warning.
+    /// \return True when the user confirmed.
+    bool Confirm(string title, string message);
 }
 
 /// \brief Opens the dialogs as WPF windows owned by the main window.
@@ -51,6 +69,38 @@ public sealed class DialogService : IDialogService
             Owner = Application.Current?.MainWindow,
         };
         return window.ShowDialog() == true;
+    }
+
+    /// <inheritdoc />
+    public void ShowImportDeck(ImportDeckViewModel dialog)
+    {
+        var window = new ImportDeckWindow { DataContext = dialog, Owner = Application.Current?.MainWindow };
+        dialog.Done += (_, _) => window.Close();
+        window.ShowDialog();
+    }
+
+    /// <inheritdoc />
+    public void ShowExportDeck(ExportDeckViewModel dialog)
+    {
+        var window = new ExportDeckWindow { DataContext = dialog, Owner = Application.Current?.MainWindow };
+        window.ShowDialog();
+    }
+
+    /// <inheritdoc />
+    public void ShowHistory(HistoryViewModel history)
+    {
+        var window = new HistoryWindow { DataContext = history, Owner = Application.Current?.MainWindow };
+        window.ShowDialog();
+    }
+
+    /// <inheritdoc />
+    public bool Confirm(string title, string message)
+    {
+        var owner = Application.Current?.MainWindow;
+        var answer = owner is null
+            ? MessageBox.Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            : MessageBox.Show(owner, message, title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        return answer == MessageBoxResult.Yes;
     }
 
     /// <inheritdoc />
