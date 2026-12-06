@@ -8,6 +8,21 @@ namespace CommanderDeckBuilder.Tests;
 public sealed class CardSearchServiceTests
 {
     [Fact]
+    public async Task Search_results_carry_type_line_and_rules_text_for_pairing_and_deck_entries()
+    {
+        using var fixture = new SearchStorageFixture();
+        fixture.Initialize();
+        fixture.InsertCard("oracle-tymna", "Tymna the Weaver", "tymna the weaver", "B,W", true,
+            "Legendary Creature — Human Cleric", "Lifelink\nPartner (You can have two commanders if both have partner.)");
+        var service = CreateService(fixture);
+
+        var result = Assert.Single(await service.SearchCardsAsync("tymna", ColorIdentity.Parse("W,U,B,R,G")));
+
+        Assert.Equal("Legendary Creature — Human Cleric", result.TypeLine);
+        Assert.Equal("Lifelink\nPartner (You can have two commanders if both have partner.)", result.OracleText);
+    }
+
+    [Fact]
     public async Task Search_returns_filtered_and_ranked_results_through_public_service()
     {
         using var fixture = new SearchStorageFixture();

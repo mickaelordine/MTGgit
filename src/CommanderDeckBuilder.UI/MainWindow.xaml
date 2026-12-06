@@ -1,12 +1,78 @@
-﻿<Window x:Class="CommanderDeckBuilder.UI.MainWindow"
+<Window x:Class="CommanderDeckBuilder.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        d:DataContext="{d:DesignInstance Type=local:ShellViewModel}"
+        Title="MTGgit – Commander DeckBuilder" Height="860" Width="1400"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource WindowForegroundBrush}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
 
+            <!-- One view per page of the shell. -->
+            <DataTemplate DataType="{x:Type local:HomeViewModel}">
+                <local:HomeView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type local:MainWindowViewModel}">
+                <local:DeckBuilderView />
+            </DataTemplate>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ContentControl Grid.Row="0" Content="{Binding CurrentPage}" />
+
+        <!-- Footer: settings, catalog sync and save state (left), Commit in the builder (right). -->
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                BorderThickness="0,1,0,0" Padding="16,10">
+            <DockPanel LastChildFill="False">
+                <CheckBox DockPanel.Dock="Left" Content="Light theme" VerticalAlignment="Center"
+                          IsChecked="{Binding Settings.IsLightTheme}"
+                          Foreground="{DynamicResource WindowForegroundBrush}" />
+                <ProgressBar DockPanel.Dock="Left" Width="90" Height="6" Margin="24,0,8,0" VerticalAlignment="Center"
+                             IsIndeterminate="True" Foreground="{DynamicResource ThemeAccentBrush}"
+                             Visibility="{Binding CatalogSync.IsSyncing, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock DockPanel.Dock="Left" Margin="8,0,0,0" VerticalAlignment="Center"
+                           Text="{Binding CatalogSync.StatusMessage}"
+                           Foreground="{DynamicResource MutedForegroundBrush}" />
+                <TextBlock DockPanel.Dock="Left" Margin="16,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                           Text="{Binding Builder.SaveError}" Foreground="{DynamicResource AccentBrush}" />
+                <!-- Commit: muted while the deck is clean, accent glow when it has pending changes.
+                     Click stays disabled until the version-control engine (#8) exists. -->
+                <Button DockPanel.Dock="Right" Content="Commit" Command="{Binding Builder.CommitCommand}"
+                        FontWeight="Bold" Padding="22,6" ToolTipService.ShowOnDisabled="True"
+                        Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="ToolTip" Value="No changes to commit" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Builder.HasPendingChanges}" Value="True">
+                                    <Setter Property="Opacity" Value="1" />
+                                    <Setter Property="ToolTip" Value="Uncommitted changes (commit arrives with version control, #8)" />
+                                    <Setter Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect ShadowDepth="0" BlurRadius="18" Opacity="0.9"
+                                                              Color="{DynamicResource ThemeAccentColor}" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>

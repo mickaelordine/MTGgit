@@ -10,8 +10,18 @@ public sealed record SyncProgress(long CardsProcessed, long? TotalBytes);
 /// \brief Represents the outcome of one synchronization attempt.
 public sealed record SyncResult(bool Downloaded);
 
+/// \brief Keeps the local card catalog in step with Scryfall's default-cards bulk data.
+public interface IScryfallSyncService
+{
+    /// \brief Synchronizes the local default-cards dataset when it is stale.
+    /// \param progress Receives card and content-length progress updates, if supplied.
+    /// \param cancellationToken Cancels metadata lookup, download, parsing, or import.
+    /// \return A result indicating whether a download and import occurred.
+    Task<SyncResult> SynchronizeAsync(IProgress<SyncProgress>? progress = null, CancellationToken cancellationToken = default);
+}
+
 /// \brief Coordinates metadata lookup, download, parsing, and SQLite import.
-public sealed class ScryfallSyncService
+public sealed class ScryfallSyncService : IScryfallSyncService
 {
     private readonly LocalStoragePaths _paths;
     private readonly ScryfallBulkMetadataClient _metadataClient;

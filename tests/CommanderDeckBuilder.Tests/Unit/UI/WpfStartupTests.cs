@@ -65,7 +65,7 @@ public sealed class Slice1WpfStartupTests
 
             var window = provider.GetRequiredService<MainWindow>();
 
-            Assert.IsType<MainWindowViewModel>(window.DataContext);
+            Assert.IsType<ShellViewModel>(window.DataContext);
         });
     }
 

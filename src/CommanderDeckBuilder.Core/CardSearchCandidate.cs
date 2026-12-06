@@ -8,5 +8,8 @@ public sealed record CardSearchCandidate(
     string Name,
     string ColorIdentity,
     bool IsPossibleCommander,
-    string NormalizedName = ""
+    string NormalizedName = "",
+    string TypeLine = "",
+    string? OracleText = null,
+    string? CommanderLegality = null
     );

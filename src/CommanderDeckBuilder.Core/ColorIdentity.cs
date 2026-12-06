@@ -61,6 +61,18 @@ public readonly record struct ColorIdentity
     }
 
     /// <summary>
+    /// Combines identities, e.g. the effective identity of a Commander pair; colorless adds no color.
+    /// </summary>
+    /// <param name="identities">The identities to combine.</param>
+    /// <returns>An identity with every color of each input.</returns>
+    public static ColorIdentity Union(params ColorIdentity[] identities)
+    {
+        ArgumentNullException.ThrowIfNull(identities);
+
+        return From(identities.SelectMany(identity => identity.ColorsInWubrgOrder()));
+    }
+
+    /// <summary>
     /// Determines whether this identity contains the specified color symbol.
     /// </summary>
     /// <param name="color">The color symbol to find.</param>
@@ -88,6 +100,16 @@ public readonly record struct ColorIdentity
         }
 
         return _canonicalValue.All(commanderIdentity.Contains);
+    }
+
+    /// <summary>
+    /// Gets the colors of this identity in the traditional WUBRG order (empty for colorless).
+    /// </summary>
+    /// <returns>The color symbols in WUBRG order.</returns>
+    public IReadOnlyList<char> ColorsInWubrgOrder()
+    {
+        var identity = this;
+        return "WUBRG".Where(identity.Contains).ToArray();
     }
 
     /// <summary>

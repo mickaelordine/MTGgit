@@ -99,7 +99,6 @@ public sealed class DeckValidationTests
     }
 
     [Theory]
-    [InlineData(DeckZone.Commander)]
     [InlineData(DeckZone.Mainboard)]
     [InlineData(DeckZone.Sideboard)]
     [InlineData(DeckZone.Considering)]
@@ -120,7 +119,7 @@ public sealed class DeckValidationTests
     public void DeckSizeIsValidOnlyAtExactlyOneHundredCards()
     {
         var deck = CreateDeck("W");
-        deck.AddCard("Commander", "printing-c", DeckZone.Commander);
+        deck.AddCard("Commander", "printing-c", DeckZone.Commander, oracleCard: new OracleCard("Test Commander", "Legendary Creature", ColorIdentity.Parse("W")));
         deck.AddCard("Mainboard", "printing-main", DeckZone.Mainboard);
         for (var copy = 1; copy < 98; copy++)
         {

@@ -4,6 +4,23 @@ namespace CommanderDeckBuilder.Tests;
 
 public sealed class TagTests
 {
+    [Theory]
+    [InlineData("Ramp", "Custom tags must start with '#' or '#!'.")]
+    [InlineData("#", "Custom tags must include a name.")]
+    [InlineData("   ", "Custom tags must include a name.")]
+    public void TryParseRejectsInvalidTextWithTheReason(string raw, string reason)
+    {
+        Assert.False(Tag.TryParse(raw, out _, out var error));
+        Assert.Equal(reason, error);
+    }
+
+    [Fact]
+    public void TryParseAcceptsAValidTag()
+    {
+        Assert.True(Tag.TryParse("#!Staple", out var tag, out var error));
+        Assert.Equal("#!staple", tag.Value);
+        Assert.Null(error);
+    }
 
     [Fact]
     public void ParsesLocalTagWithLowercaseName()

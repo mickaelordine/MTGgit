@@ -21,6 +21,12 @@ public static class CardSearchEligibility
     {
         ArgumentNullException.ThrowIfNull(card);
 
+        // Scryfall's commander legality: banned and not-legal cards cannot be played; unknown stays searchable.
+        if (card.CommanderLegality is "banned" or "not_legal")
+        {
+            return false;
+        }
+
         if (onlyCommanders && !card.IsPossibleCommander)
         {
             return false;

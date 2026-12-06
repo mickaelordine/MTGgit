@@ -313,6 +313,7 @@ public sealed class DeckCardOperationsTests
     {
         var deck = CreateDeck();
         deck.AddCard("Card", "printing-1", DeckZone.Mainboard, ["#Ramp"]);
+        deck.MarkAsClean();
 
         deck.AddTag("printing-1", "#RAMP");
         deck.RemoveTag("printing-1", "#Draw");
@@ -325,6 +326,7 @@ public sealed class DeckCardOperationsTests
     {
         var deck = CreateDeck();
         deck.AddCard("Card", "printing-1", DeckZone.Mainboard, ["#!Ramp"]);
+        deck.MarkAsClean();
 
         deck.AddTag("printing-1", "#!RAMP");
 

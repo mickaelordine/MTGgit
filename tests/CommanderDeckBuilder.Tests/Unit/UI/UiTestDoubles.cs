@@ -1,0 +1,388 @@
+using CommanderDeckBuilder.Data;
+using CommanderDeckBuilder.Core;
+using CommanderDeckBuilder.UI;
+
+namespace CommanderDeckBuilder.Tests;
+
+internal sealed record SearchCall(string Query, ColorIdentity Identity, bool EnforceColorIdentity, bool OnlyCommanders);
+
+/// \brief Card search fake: records every call and answers from an in-memory catalog by substring.
+internal sealed class FakeCardSearchService : ICardSearchService
+{
+    public List<CardSearchResult> Catalog { get; } = [];
+
+    public List<SearchCall> Calls { get; } = [];
+
+    /// \brief Optional gate awaited before answering a query, to let tests reorder responses.
+    public Func<string, Task>? Gate { get; set; }
+
+    public async Task<IReadOnlyList<CardSearchResult>> SearchCardsAsync(
+        string query,
+        ColorIdentity commanderIdentity,
+        bool enforceColorIdentity = true,
+        bool onlyCommanders = false,
+        int limit = 50)
+    {
+        Calls.Add(new SearchCall(query, commanderIdentity, enforceColorIdentity, onlyCommanders));
+        if (Gate is not null)
+        {
+            await Gate(query);
+        }
+
+        return Catalog
+            .Where(card => card.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Where(card => !onlyCommanders || card.IsPossibleCommander)
+            .Where(card => !enforceColorIdentity || ColorIdentity.Parse(card.ColorIdentity).IsSubsetOf(commanderIdentity))
+            .Take(limit)
+            .ToArray();
+    }
+}
+
+/// \brief Printing catalog fake: printings per oracle id, newest first like the real service.
+internal sealed class FakePrintingService : IPrintingService
+{
+    public Dictionary<Guid, List<CardPrinting>> Printings { get; } = [];
+
+    public CardPrinting Add(CardSearchResult card, string setCode, string collectorNumber, DateOnly releasedAt)
+    {
+        var printing = new CardPrinting(
+            Cards.GuidFor($"{card.Name}|{setCode}|{collectorNumber}"),
+            setCode,
+            setCode + " set",
+            collectorNumber,
+            releasedAt,
+            $"https://cards.test/{setCode}/{collectorNumber}.jpg",
+            null);
+        var oracleId = Guid.Parse(card.OracleId);
+        if (!Printings.TryGetValue(oracleId, out var list))
+        {
+            Printings[oracleId] = list = [];
+        }
+
+        list.Add(printing);
+        list.Sort((left, right) => Nullable.Compare(right.ReleasedAt, left.ReleasedAt));
+        return printing;
+    }
+
+    /// \brief Optional gate awaited before answering, to let tests reorder responses.
+    public Func<Guid, Task>? Gate { get; set; }
+
+    public async Task<IReadOnlyList<CardPrinting>> GetPrintingsForCardAsync(Guid oracleId)
+    {
+        if (Gate is not null)
+        {
+            await Gate(oracleId);
+        }
+
+        return Printings.TryGetValue(oracleId, out var list) ? list.ToArray() : [];
+    }
+
+    public Task<bool> IsPrintingForCardAsync(Guid oracleId, Guid scryfallId) =>
+        Task.FromResult(Printings.TryGetValue(oracleId, out var list) && list.Any(printing => printing.ScryfallId == scryfallId));
+}
+
+/// \brief Theme fake that remembers every applied identity.
+internal sealed class RecordingThemeService : IColorIdentityThemeService
+{
+    public List<ColorIdentity> Applied { get; } = [];
+
+    public ColorIdentity CurrentIdentity => Applied.Count == 0 ? default : Applied[^1];
+
+    public void Apply(ColorIdentity identity) => Applied.Add(identity);
+}
+
+/// \brief Image cache fake that maps each printing to a deterministic local path.
+internal sealed class FakeImageCacheService : IImageCacheService
+{
+    public List<Guid> Requests { get; } = [];
+
+    public bool Fails { get; set; }
+
+    public Task<string> GetImagePathAsync(Guid scryfallId, Uri imageUri, CancellationToken cancellationToken = default)
+    {
+        Requests.Add(scryfallId);
+        return Fails
+            ? Task.FromException<string>(new System.Net.Http.HttpRequestException("offline"))
+            : Task.FromResult(PathFor(scryfallId));
+    }
+
+    public static string PathFor(Guid scryfallId) => $"cache-{scryfallId:N}.jpg";
+}
+
+/// \brief Well-known cards used by the UI tests.
+internal static class Cards
+{
+    public static CardSearchResult Commander(string name, string identity, string typeLine = "Legendary Creature", string? oracleText = null) =>
+        new(OracleIdFor(name), name, name.ToLowerInvariant(), identity, true, typeLine, oracleText);
+
+    public static CardSearchResult Card(string name, string identity, string typeLine = "Artifact") =>
+        new(OracleIdFor(name), name, name.ToLowerInvariant(), identity, false, typeLine, null);
+
+    public static string OracleIdFor(string name) => GuidFor("oracle:" + name).ToString("D");
+
+    public static Guid GuidFor(string value)
+    {
+        var bytes = System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(value));
+        return new Guid(bytes);
+    }
+
+    public static readonly CardSearchResult Atraxa = Commander("Atraxa, Praetors' Voice", "B,G,U,W");
+    public static readonly CardSearchResult Brago = Commander("Brago, King Eternal", "U,W");
+    public static readonly CardSearchResult Korvold = Commander("Korvold, Fae-Cursed King", "B,G,R");
+    public static readonly CardSearchResult Krenko = Commander("Krenko, Mob Boss", "R", oracleText:
+        "{T}: Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.");
+
+    public static readonly CardSearchResult Tymna = Commander("Tymna the Weaver", "B,W",
+        "Legendary Creature",
+        "Lifelink\nAt the beginning of your postcombat main phase, you may pay X life, where X is the number of opponents that were dealt combat damage this turn. If you do, draw X cards.\nPartner (You can have two commanders if both have partner.)");
+
+    public static readonly CardSearchResult Kraum = Commander("Kraum, Ludevic's Opus", "R,U",
+        "Legendary Creature",
+        "Flying, haste\nWhenever an opponent casts their second spell each turn, draw a card.\nPartner (You can have two commanders if both have partner.)");
+
+    public static readonly CardSearchResult Pir = Commander("Pir, Imaginative Rascal", "G",
+        "Legendary Creature",
+        "Partner with Toothy, Imaginary Friend (When this creature enters, target player may put Toothy into their hand from their library, then shuffle.)\nIf one or more counters would be put on a permanent your team controls, that many plus one of each of those kinds of counters are put on that permanent instead.");
+
+    public static readonly CardSearchResult Toothy = Commander("Toothy, Imaginary Friend", "U",
+        "Legendary Creature",
+        "Partner with Pir, Imaginative Rascal (When this creature enters, target player may put Pir into their hand from their library, then shuffle.)\nWhenever you draw a card, put a +1/+1 counter on Toothy.");
+
+    public static readonly CardSearchResult Wilson = Commander("Wilson, Refined Grizzly", "G",
+        "Legendary Creature — Bear Warrior",
+        "Ward {2}\nChoose a Background (You can have a Background as a second commander.)");
+
+    public static readonly CardSearchResult RaisedByGiants = Commander("Raised by Giants", "G",
+        "Legendary Enchantment — Background",
+        "Commander creatures you own have base power and toughness 10/10 and are Giants in addition to their other types.");
+
+    public static readonly CardSearchResult FourteenthDoctor = Commander("The Fourteenth Doctor", "R,W",
+        "Legendary Creature — Time Lord Doctor",
+        "Whenever you cast your first spell each turn, reveal the top card of your library.");
+
+    public static readonly CardSearchResult DonnaNoble = Commander("Donna Noble", "W",
+        "Legendary Creature",
+        "Whenever Donna Noble or another creature you control is dealt damage, target creature deals that much damage to target opponent.\nDoctor's companion (You can have two commanders if the other is the Doctor.)");
+
+    public static readonly CardSearchResult Thrasios = Commander("Thrasios, Triton Hero", "G,U",
+        "Legendary Creature — Merfolk Wizard",
+        "{4}: Scry 1.\nPartner (You can have two commanders if both have partner.)");
+}
+
+/// \brief Dialog fake: the test decides what the user does in the modal and whether it is confirmed.
+internal sealed class FakeDialogService : IDialogService
+{
+    public Func<PrintingSelectorViewModel, bool> OnPrintingSelector { get; set; } = _ => false;
+
+    public bool ShowPrintingSelector(PrintingSelectorViewModel selector) => OnPrintingSelector(selector);
+
+    public Func<NewDeckViewModel, bool> OnNewDeck { get; set; } = _ => false;
+
+    public bool ShowNewDeck(NewDeckViewModel dialog) => OnNewDeck(dialog);
+
+    public Func<string, string, string?> OnAskText { get; set; } = (_, _) => null;
+
+    public string? AskText(string title, string initialText) => OnAskText(title, initialText);
+
+    public Func<string, IReadOnlyList<FolderChoice>, FolderChoice?> OnChooseFolder { get; set; } = (_, _) => null;
+
+    public FolderChoice? ChooseFolder(string title, IReadOnlyList<FolderChoice> choices) => OnChooseFolder(title, choices);
+}
+
+/// \brief Builds the main view model over fakes so tests only state what they care about.
+internal sealed class UiHarness
+{
+    public FakeCardSearchService Search { get; } = new();
+
+    public RecordingThemeService Theme { get; } = new();
+
+    public FakeImageCacheService ImageCache { get; } = new();
+
+    public FakePrintingService Printings { get; } = new();
+
+    public Microsoft.Extensions.Time.Testing.FakeTimeProvider Time { get; } = new();
+
+    public FakeDeckRepository Decks { get; } = new();
+
+    public FakeTagUsageStore TagUsages { get; } = new();
+
+    public DeckSession Session { get; }
+
+    public UiHarness()
+    {
+        Session = new DeckSession(Theme, Decks, Printings);
+    }
+
+    public FakeDialogService Dialogs { get; } = new();
+
+    public MainWindowViewModel CreateMainViewModel() =>
+        new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
+            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Time));
+
+    public ShellViewModel CreateShell(bool start = true)
+    {
+        var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck), CreateMainViewModel(), Session,
+            new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()));
+        if (start)
+        {
+            shell.Start();
+        }
+
+        return shell;
+    }
+
+    public DeckZonesViewModel CreateZones() =>
+        new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache));
+
+    public CardSearchViewModel CreateCardSearch() => new(Session, Search, Printings, Dialogs, Time);
+
+    public NewDeckViewModel CreateNewDeck() => new(Search, Time);
+
+    /// \brief Opens the builder on a new deck led by the Commander, named after it.
+    public static async Task<MainWindowViewModel> WithCommanderAsync(UiHarness harness, CardSearchResult commander)
+    {
+        var viewModel = harness.CreateMainViewModel();
+        await harness.Session.CreateDeckAsync(commander.Name, commander, null);
+        return viewModel;
+    }
+}
+
+/// \brief Base theme stub for view-model tests that do not look at the base theme.
+internal sealed class NoBaseTheme : IBaseThemeService
+{
+    public BaseTheme Current { get; private set; }
+
+    public void Apply(BaseTheme theme) => Current = theme;
+}
+
+/// \brief Catalog sync stub for view models that do not start the sync.
+internal sealed class IdleSync : IScryfallSyncService
+{
+    public Task<SyncResult> SynchronizeAsync(IProgress<SyncProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new SyncResult(Downloaded: false));
+}
+
+internal sealed record SavedSnapshot(Guid Id, string Name, IReadOnlyList<string> Entries, Deck Deck);
+
+/// \brief Deck repository fake: keeps a snapshot of every save in memory.
+internal sealed class FakeDeckRepository : IDeckRepository
+{
+    public Dictionary<Guid, SavedSnapshot> Saved { get; } = [];
+
+    public bool Fails { get; set; }
+
+    public bool ListFails { get; set; }
+
+    public bool LoadFails { get; set; }
+
+    public FavoriteRanking Favorites { get; private set; } = FavoriteRanking.Empty;
+
+    public Dictionary<Guid, DeckFolder> Folders { get; } = [];
+
+    public Dictionary<Guid, Guid?> DeckFolders { get; } = [];
+
+    public Task<IReadOnlyList<DeckFolder>> ListFoldersAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DeckFolder>>(Folders.Values.ToArray());
+
+    public Task SaveFolderAsync(DeckFolder folder, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        Folders[folder.Id] = folder;
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteFolderAsync(Guid folderId, CancellationToken cancellationToken = default)
+    {
+        var parentId = Folders[folderId].ParentId;
+        foreach (var child in Folders.Values.Where(folder => folder.ParentId == folderId).ToArray())
+        {
+            Folders[child.Id] = child with { ParentId = parentId };
+        }
+
+        foreach (var deck in DeckFolders.Where(pair => pair.Value == folderId).Select(pair => pair.Key).ToArray())
+        {
+            DeckFolders[deck] = parentId;
+        }
+
+        Folders.Remove(folderId);
+        return Task.CompletedTask;
+    }
+
+    public Task MoveDeckAsync(Guid deckId, Guid? folderId, CancellationToken cancellationToken = default)
+    {
+        DeckFolders[deckId] = folderId;
+        return Task.CompletedTask;
+    }
+
+    public Task SaveFavoritesAsync(FavoriteRanking ranking, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        Favorites = ranking;
+        return Task.CompletedTask;
+    }
+
+    public Task SaveAsync(Guid id, string name, Deck deck, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        Saved[id] = new SavedSnapshot(id, name, deck.Entries.Select(entry => entry.OracleId).ToArray(), deck);
+        return Task.CompletedTask;
+    }
+
+    public Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default) =>
+        LoadFails
+            ? Task.FromException<SavedDeck?>(new InvalidOperationException("database is locked"))
+            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck) : null);
+
+    public Task<IReadOnlyList<DeckSummary>> ListAsync(CancellationToken cancellationToken = default) =>
+        ListFails
+            ? Task.FromException<IReadOnlyList<DeckSummary>>(new InvalidOperationException("no such column: FolderId"))
+            : Task.FromResult<IReadOnlyList<DeckSummary>>(Saved.Values
+            .Select(saved => new DeckSummary(
+                saved.Id,
+                saved.Name,
+                new[] { saved.Deck.PrimaryCommander, saved.Deck.SecondaryCommander }.OfType<DeckCommander>().Select(commander => commander.Name).ToArray(),
+                saved.Deck.EffectiveColorIdentity,
+                Favorites.RankOf(saved.Id),
+                DeckFolders.GetValueOrDefault(saved.Id)))
+            .ToArray());
+}
+
+/// \brief Tag usage store fake: keeps the latest use per tag and deck in memory.
+internal sealed class FakeTagUsageStore : ITagUsageStore
+{
+    private readonly Dictionary<(string Tag, Guid DeckId), TagUsage> _usages = [];
+
+    public bool Fails { get; set; }
+
+    public bool ListFails { get; set; }
+
+    public IReadOnlyCollection<TagUsage> Usages => _usages.Values;
+
+    public Task RecordAsync(TagUsage usage, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        _usages[(usage.Tag, usage.DeckId)] = usage;
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<TagUsage>> ListAsync(CancellationToken cancellationToken = default) =>
+        ListFails
+            ? Task.FromException<IReadOnlyList<TagUsage>>(new InvalidOperationException("database is locked"))
+            : Task.FromResult<IReadOnlyList<TagUsage>>(_usages.Values.ToArray());
+}

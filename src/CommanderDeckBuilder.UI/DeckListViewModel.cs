@@ -5,7 +5,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace CommanderDeckBuilder.UI;
 
 /// <summary>
-/// Exposes observable, grouped and filterable deck-list content for the deck view.
+/// Exposes observable, grouped and filterable deck-list content for the deck view,
+/// optionally limited to one zone (one tab of the editor).
 /// </summary>
 public sealed partial class DeckListViewModel : ObservableObject
 {
@@ -16,38 +17,59 @@ public sealed partial class DeckListViewModel : ObservableObject
     /// Creates the deck-list view model over a deck.
     /// </summary>
     /// <param name="deck">The deck whose entries are grouped and filtered.</param>
-    public DeckListViewModel(Deck deck)
+    /// <param name="zone">The zone shown by this list, or null for every zone.</param>
+    public DeckListViewModel(Deck deck, DeckZone? zone = null)
     {
         ArgumentNullException.ThrowIfNull(deck);
         _deck = deck;
+        Zone = zone;
         Refresh();
     }
+
+    /// <summary>
+    /// Gets the zone shown by this list, or null when it shows the whole deck.
+    /// </summary>
+    public DeckZone? Zone { get; }
 
     /// <summary>
     /// Gets the current grouped deck content.
     /// </summary>
     public ObservableCollection<DeckViewGroup> Groups { get; } = [];
 
-    private void Refresh()
+    /// <summary>
+    /// Gets the number of copies in the list (quantities summed).
+    /// </summary>
+    public int CardCount => ZoneEntries().Sum(entry => entry.Quantity);
+
+    /// <summary>
+    /// Gets the tab title, e.g. "Mainboard (60)".
+    /// </summary>
+    public string Title => $"{Zone?.ToString() ?? "Deck"} ({CardCount})";
+
+    /// <summary>
+    /// Rebuilds the groups after the deck changed.
+    /// </summary>
+    public void Refresh()
     {
         Groups.Clear();
         foreach (var group in BuildGroups())
         {
             Groups.Add(group);
         }
+
+        OnPropertyChanged(nameof(CardCount));
+        OnPropertyChanged(nameof(Title));
     }
+
+    /// \brief The entries of the tab; the Mainboard tab also lists the Commander cards (Commander + 99 = 100).
+    private IEnumerable<DeckCardEntry> ZoneEntries() =>
+        _deck.Entries.Where(entry => Zone is null || entry.Zone == Zone || (Zone == DeckZone.Mainboard && entry.Zone == DeckZone.Commander));
 
     private IEnumerable<DeckViewGroup> BuildGroups()
     {
-        var groups = _projection.GetGroups(_deck, TagsEnabled);
-        if (string.IsNullOrWhiteSpace(TagFilter))
-        {
-            return groups;
-        }
-
-        var matches = _projection.FilterByTag(_deck, TagFilter).ToHashSet();
-        return groups
-            .Select(group => group with { Entries = group.Entries.Where(matches.Contains).ToArray() })
+        var visible = ZoneEntries().ToHashSet();
+        return _projection.GetGroups(_deck, TagsEnabled)
+            .Select(group => group with { Entries = group.Entries.Where(visible.Contains).ToArray() })
             .Where(group => group.Entries.Count > 0);
     }
 
@@ -57,13 +79,6 @@ public sealed partial class DeckListViewModel : ObservableObject
     [ObservableProperty]
     private bool _tagsEnabled;
 
-    /// <summary>
-    /// Gets or sets the normalized tag used to filter visible entries.
-    /// </summary>
-    [ObservableProperty]
-    private string? _tagFilter;
-
     partial void OnTagsEnabledChanged(bool value) => Refresh();
 
-    partial void OnTagFilterChanged(string? value) => Refresh();
 }

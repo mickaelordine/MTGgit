@@ -127,6 +127,36 @@ public sealed class DeckViewProjectionTests
         Assert.Empty(new DeckViewProjection().GetGroups(deck, tagsEnabled));
     }
 
+    [Fact]
+    public void CategoryGroupsComeInDisplayOrderWhateverTheOrderCardsWereAdded()
+    {
+        var deck = CreateDeck();
+        foreach (var type in new[] { "Land", "Instant", "Sorcery", "Tribal Kindred", "Enchantment", "Artifact", "Battle", "Planeswalker", "Creature" })
+        {
+            deck.AddCard(type, $"printing-{type}", DeckZone.Mainboard, oracleCard: new OracleCard(type, type, ColorIdentity.Parse("C")));
+        }
+
+        var groups = new DeckViewProjection().GetGroups(deck, tagsEnabled: false);
+
+        Assert.Equal(
+            ["Creature", "Planeswalker", "Battle", "Artifact", "Enchantment", "Sorcery", "Instant", "Land", "Other"],
+            groups.Select(group => group.Name));
+    }
+
+    [Fact]
+    public void TagGroupsComeByNameThenTheUntaggedGroupsInDisplayOrder()
+    {
+        var deck = CreateDeck();
+        deck.AddCard("Forest", "printing-forest", DeckZone.Mainboard, oracleCard: new OracleCard("Forest", "Basic Land", ColorIdentity.Parse("C")));
+        deck.AddCard("Bear", "printing-bear", DeckZone.Mainboard, oracleCard: new OracleCard("Bear", "Creature", ColorIdentity.Parse("C")));
+        deck.AddCard("Signet", "printing-signet", DeckZone.Mainboard, ["#Ramp"], oracleCard: new OracleCard("Signet", "Artifact", ColorIdentity.Parse("C")));
+        deck.AddCard("Draw", "printing-draw", DeckZone.Mainboard, ["#!Draw"], oracleCard: new OracleCard("Draw", "Sorcery", ColorIdentity.Parse("C")));
+
+        var groups = new DeckViewProjection().GetGroups(deck, tagsEnabled: true);
+
+        Assert.Equal(["#!draw", "#ramp", "Untagged: Creature", "Untagged: Land"], groups.Select(group => group.Name));
+    }
+
     private static Deck CreateDeck()
     {
         return Deck.Create(

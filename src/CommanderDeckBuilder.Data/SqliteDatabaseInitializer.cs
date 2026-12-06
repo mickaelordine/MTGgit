@@ -18,17 +18,41 @@ public sealed class SqliteDatabaseInitializer
         CREATE TABLE IF NOT EXISTS Decks (
             Id TEXT NOT NULL PRIMARY KEY,
             Name TEXT NOT NULL,
-            CommanderCardId TEXT,
-            CreatedAt TEXT NOT NULL
+            PrimaryCommanderName TEXT NOT NULL,
+            PrimaryCommanderIdentity TEXT NOT NULL,
+            SecondaryCommanderName TEXT,
+            SecondaryCommanderIdentity TEXT,
+            SecondaryCommanderMechanic TEXT,
+            HasPendingChanges INTEGER NOT NULL,
+            FavoriteRank INTEGER,
+            FolderId TEXT,
+            CreatedAt TEXT NOT NULL,
+            UpdatedAt TEXT NOT NULL
         );
 
         CREATE TABLE IF NOT EXISTS DeckCards (
             DeckId TEXT NOT NULL,
-            CardId TEXT NOT NULL,
+            Position INTEGER NOT NULL,
+            OracleId TEXT NOT NULL,
+            PrintingId TEXT NOT NULL,
             Zone TEXT NOT NULL,
             Quantity INTEGER NOT NULL,
-            Tags TEXT,
-            PRIMARY KEY (DeckId, CardId, Zone)
+            Tags TEXT NOT NULL,
+            PRIMARY KEY (DeckId, PrintingId),
+            FOREIGN KEY (DeckId) REFERENCES Decks (Id)
+        );
+
+        CREATE TABLE IF NOT EXISTS Folders (
+            Id TEXT NOT NULL PRIMARY KEY,
+            Name TEXT NOT NULL,
+            ParentId TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS TagUsages (
+            Tag TEXT NOT NULL,
+            DeckId TEXT NOT NULL,
+            UsedAt TEXT NOT NULL,
+            PRIMARY KEY (Tag, DeckId)
         );
 
         CREATE TABLE IF NOT EXISTS Commits (

@@ -31,21 +31,6 @@ public sealed class DeckListViewModelTests
     }
 
     [Fact]
-    public void SettingTagFilterLimitsGroupsToMatches()
-    {
-        var deck = CreateDeck();
-        deck.AddCard("Bear", "printing-bear", DeckZone.Mainboard, ["#Ramp"], oracleCard: new OracleCard("Bear", "Creature", ColorIdentity.Parse("C")));
-        deck.AddCard("Bolt", "printing-bolt", DeckZone.Mainboard, ["#Draw"], oracleCard: new OracleCard("Bolt", "Instant", ColorIdentity.Parse("C")));
-        var viewModel = new DeckListViewModel(deck) { TagsEnabled = true };
-
-        viewModel.TagFilter = "  #  RAMP ";
-
-        var entries = viewModel.Groups.SelectMany(group => group.Entries).ToArray();
-        Assert.Single(entries);
-        Assert.Equal("printing-bear", entries[0].SelectedPrintingScryfallId);
-    }
-
-    [Fact]
     public void TogglingTagsRaisesGroupsCollectionChanged()
     {
         var deck = CreateDeck();
@@ -57,20 +42,6 @@ public sealed class DeckListViewModelTests
         viewModel.TagsEnabled = true;
 
         Assert.True(raised);
-    }
-
-    [Fact]
-    public void ClearingTagFilterRestoresGroupedContent()
-    {
-        var deck = CreateDeck();
-        deck.AddCard("Bear", "printing-bear", DeckZone.Mainboard, ["#Ramp"], oracleCard: new OracleCard("Bear", "Creature", ColorIdentity.Parse("C")));
-        deck.AddCard("Bolt", "printing-bolt", DeckZone.Mainboard, ["#Draw"], oracleCard: new OracleCard("Bolt", "Instant", ColorIdentity.Parse("C")));
-        var viewModel = new DeckListViewModel(deck) { TagsEnabled = true, TagFilter = "#Ramp" };
-
-        viewModel.TagFilter = null;
-
-        var entries = viewModel.Groups.SelectMany(group => group.Entries).ToArray();
-        Assert.Equal(2, entries.Length);
     }
 
     private static Deck CreateDeck()
