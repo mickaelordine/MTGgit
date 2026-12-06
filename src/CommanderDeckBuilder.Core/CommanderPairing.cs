@@ -30,6 +30,25 @@ public static partial class CommanderPairing
         return AbilityOf(commander).Kind != Kind.None;
     }
 
+    /// \brief Starts a deck from catalog Commanders, enforcing that the second one legally pairs with the first.
+    /// \param primary The primary Commander.
+    /// \param secondary The second Commander, if any.
+    /// \return A new, clean deck led by the Commander(s).
+    /// \exception ArgumentException Thrown when the second Commander cannot pair with the primary one.
+    public static Deck CreateDeck(CardSearchResult primary, CardSearchResult? secondary)
+    {
+        ArgumentNullException.ThrowIfNull(primary);
+        var secondaryCommander = secondary is null
+            ? null
+            : ToDeckCommander(secondary, SecondaryMechanic(primary, secondary)
+                ?? throw new ArgumentException($"{secondary.Name} cannot pair with {primary.Name}.", nameof(secondary)));
+
+        return Deck.Create(ToDeckCommander(primary, DeckCommanderMechanic.Primary), secondaryCommander);
+    }
+
+    private static DeckCommander ToDeckCommander(CardSearchResult card, DeckCommanderMechanic mechanic) =>
+        new(card.Name, ColorIdentity.Parse(card.ColorIdentity), mechanic);
+
     /// \brief Gets the mechanic under which a second Commander joins the first, if the pair is legal.
     /// \param first The primary Commander.
     /// \param second The candidate secondary Commander.

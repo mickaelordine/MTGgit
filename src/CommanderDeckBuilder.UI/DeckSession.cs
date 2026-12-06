@@ -8,106 +8,113 @@ namespace CommanderDeckBuilder.UI;
 public sealed class DeckSession
 {
     private readonly IColorIdentityThemeService _theme;
+    private readonly IDeckRepository _decks;
+    private readonly IPrintingService _printings;
+    private readonly SemaphoreSlim _saveLock = new(1, 1);
 
     /// \brief Creates a session with no open deck and applies the Colorless theme.
     /// \param theme The identity theme service.
-    public DeckSession(IColorIdentityThemeService theme)
+    /// \param decks The deck library every change is saved to.
+    /// \param printings The printing catalog (a new deck lists its Commanders with their newest printing).
+    public DeckSession(IColorIdentityThemeService theme, IDeckRepository decks, IPrintingService printings)
     {
         ArgumentNullException.ThrowIfNull(theme);
+        ArgumentNullException.ThrowIfNull(decks);
+        ArgumentNullException.ThrowIfNull(printings);
         _theme = theme;
+        _decks = decks;
+        _printings = printings;
         _theme.Apply(EffectiveColorIdentity);
     }
 
     /// \brief Raised after the open deck or any of its content changed.
     public event EventHandler? Changed;
 
+    /// \brief Raised when a save fails or succeeds again (SaveError changed).
+    public event EventHandler? SaveErrorChanged;
+
     /// \brief Gets the open deck, or null before a Commander is chosen.
     public Deck? Deck { get; private set; }
+
+    /// \brief Gets the library identifier of the open deck.
+    public Guid? DeckId { get; private set; }
+
+    /// \brief Gets the display name of the open deck.
+    public string? DeckName { get; private set; }
+
+    /// \brief Gets the save started by the last change (completed when nothing is being saved).
+    public Task PendingSave { get; private set; } = Task.CompletedTask;
+
+    /// \brief Gets why the last save failed, or null when the deck is saved.
+    public string? SaveError { get; private set; }
 
     /// \brief Gets the effective identity of the open deck; Colorless when no deck is open.
     public ColorIdentity EffectiveColorIdentity => Deck?.EffectiveColorIdentity ?? ColorIdentity.Parse(string.Empty);
 
-    /// \brief Gets the catalog card of the primary Commander (type line and rules text included).
-    public CardSearchResult? PrimaryCommanderCard { get; private set; }
-
-    /// \brief Gets the catalog card of the secondary Commander, if any.
-    public CardSearchResult? SecondaryCommanderCard { get; private set; }
-
-    /// \brief Gets whether the primary Commander allows a second one (Partner, Background, Doctor...).
-    public bool CanHaveSecondCommander =>
-        PrimaryCommanderCard is not null && CommanderPairing.AllowsSecondCommander(PrimaryCommanderCard);
-
-    /// \brief Determines whether a card can join the primary Commander as second Commander.
-    /// \param candidate The candidate card.
-    /// \return True when the pair is legal.
-    public bool IsValidSecondCommander(CardSearchResult candidate) =>
-        PrimaryCommanderCard is not null && CommanderPairing.SecondaryMechanic(PrimaryCommanderCard, candidate) is not null;
-
-    /// \brief Sets the primary Commander: starts a new deck when none is open, otherwise replaces it and keeps the cards.
-    ///        A second Commander that cannot pair with the new primary is removed.
-    /// \param commander The Commander picked from the catalog.
-    public void SelectPrimaryCommander(CardSearchResult commander)
+    /// \brief Starts a new deck led by the chosen Commander(s); it is saved right away.
+    /// \details Each Commander is also a card of the deck (Commander zone) in its newest printing;
+    ///          a Commander without any known printing leads the deck without being listed.
+    /// \param name The deck name (trimmed).
+    /// \param primary The primary Commander.
+    /// \param secondary The second Commander, which must pair with the primary one.
+    public async Task CreateDeckAsync(string name, CardSearchResult primary, CardSearchResult? secondary)
     {
-        ArgumentNullException.ThrowIfNull(commander);
-        var deckCommander = ToDeckCommander(commander, DeckCommanderMechanic.Primary);
-        if (Deck is null)
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var deck = CommanderPairing.CreateDeck(primary, secondary);
+        foreach (var commander in new[] { primary, secondary }.OfType<CardSearchResult>())
         {
-            Deck = Deck.Create(deckCommander);
-        }
-        else
-        {
-            Deck.ChangePrimaryCommander(deckCommander);
-        }
-
-        PrimaryCommanderCard = commander;
-        if (SecondaryCommanderCard is not null && !IsValidSecondCommander(SecondaryCommanderCard))
-        {
-            Deck.ChangeSecondaryCommander(null);
-            SecondaryCommanderCard = null;
+            var printings = await _printings.GetPrintingsForCardAsync(Guid.Parse(commander.OracleId));
+            if (printings.Count > 0)
+            {
+                // IPrintingService returns printings newest first.
+                deck.AddCard(commander.OracleId, printings[0].ScryfallId.ToString("D"), DeckZone.Commander, oracleCard: ToOracleCard(commander));
+            }
         }
 
-        ApplyThemeAndNotify();
+        deck.MarkAsClean();
+        SetOpenDeck(deck, Guid.NewGuid(), name.Trim());
+        PendingSave = SaveAsync(DeckId!.Value, DeckName!, Deck!);
     }
 
-    /// \brief Sets the second Commander of the open deck.
-    /// \param commander A card that pairs with the primary Commander.
-    public void SelectSecondaryCommander(CardSearchResult commander)
+    /// \brief Opens a deck of the library (nothing is saved: opening is not a change).
+    /// \param saved The deck loaded from the library.
+    public void Open(SavedDeck saved)
     {
-        ArgumentNullException.ThrowIfNull(commander);
-        var primary = PrimaryCommanderCard ?? throw new InvalidOperationException("Choose the primary Commander first.");
-        var mechanic = CommanderPairing.SecondaryMechanic(primary, commander)
-            ?? throw new InvalidOperationException($"{commander.Name} cannot pair with {primary.Name}.");
-
-        Deck!.ChangeSecondaryCommander(ToDeckCommander(commander, mechanic));
-        SecondaryCommanderCard = commander;
-        ApplyThemeAndNotify();
+        ArgumentNullException.ThrowIfNull(saved);
+        SetOpenDeck(saved.Deck, saved.Id, saved.Name);
     }
 
-    /// \brief Removes the second Commander; the identity falls back to the primary one.
-    public void RemoveSecondaryCommander()
-    {
-        if (Deck is null || SecondaryCommanderCard is null)
-        {
-            return;
-        }
+    /// \brief Closes the open deck (back to the Home); the theme returns to Colorless.
+    public void Close() => SetOpenDeck(null, null, null);
 
-        Deck.ChangeSecondaryCommander(null);
-        SecondaryCommanderCard = null;
-        ApplyThemeAndNotify();
+    /// \brief Renames the open deck and saves it; the name is library data, so the deck does not become dirty.
+    /// \param name The new name (trimmed).
+    public void Rename(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        _ = Deck ?? throw new InvalidOperationException("Open a deck first.");
+        DeckName = name.Trim();
+        NotifyAndSave();
     }
 
     /// \brief Adds one copy of a card, in the given printing, to the Mainboard of the open deck.
     /// \param card The catalog card.
     /// \param printing The printing to add (usually the latest).
-    public void AddToMainboard(CardSearchResult card, CardPrinting printing)
+    /// \param count How many copies to add (one change, one save).
+    public void AddToMainboard(CardSearchResult card, CardPrinting printing, int count = 1)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(printing);
-        Edit(deck => deck.AddCard(
-            card.OracleId,
-            printing.ScryfallId.ToString("D"),
-            DeckZone.Mainboard,
-            oracleCard: ToOracleCard(card)));
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        var printingId = printing.ScryfallId.ToString("D");
+        Edit(deck =>
+        {
+            deck.AddCard(card.OracleId, printingId, DeckZone.Mainboard, oracleCard: ToOracleCard(card));
+            if (count > 1)
+            {
+                deck.AddCopies(printingId, count - 1);
+            }
+        });
     }
 
     /// \brief Applies a change to the open deck and notifies every view.
@@ -115,21 +122,55 @@ public sealed class DeckSession
     public void Edit(Action<Deck> change)
     {
         ArgumentNullException.ThrowIfNull(change);
-        change(Deck ?? throw new InvalidOperationException("Choose a Commander first."));
-        Changed?.Invoke(this, EventArgs.Empty);
+        change(Deck ?? throw new InvalidOperationException("Open a deck first."));
+        NotifyAndSave();
     }
-
-    private static DeckCommander ToDeckCommander(CardSearchResult card, DeckCommanderMechanic mechanic) =>
-        new(card.Name, IdentityOf(card), mechanic);
 
     private static OracleCard ToOracleCard(CardSearchResult card) =>
         new(card.Name, card.TypeLine, IdentityOf(card));
 
     private static ColorIdentity IdentityOf(CardSearchResult card) => ColorIdentity.Parse(card.ColorIdentity);
 
-    private void ApplyThemeAndNotify()
+    private void SetOpenDeck(Deck? deck, Guid? id, string? name)
     {
+        Deck = deck;
+        DeckId = id;
+        DeckName = name;
         _theme.Apply(EffectiveColorIdentity);
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void NotifyAndSave()
+    {
+        Changed?.Invoke(this, EventArgs.Empty);
+        PendingSave = SaveAsync(DeckId!.Value, DeckName!, Deck!);
+    }
+
+    /// \brief Saves one change at a time; a failure is reported through SaveError, never thrown.
+    private async Task SaveAsync(Guid id, string name, Deck deck)
+    {
+        await _saveLock.WaitAsync();
+        try
+        {
+            await _decks.SaveAsync(id, name, deck);
+            SetSaveError(null);
+        }
+        catch (Exception exception)
+        {
+            SetSaveError($"Saving the deck failed: {exception.Message}");
+        }
+        finally
+        {
+            _saveLock.Release();
+        }
+    }
+
+    private void SetSaveError(string? error)
+    {
+        if (SaveError != error)
+        {
+            SaveError = error;
+            SaveErrorChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 }

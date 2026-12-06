@@ -1,27 +1,15 @@
 using System.Windows;
-using System.Windows.Input;
 
 namespace CommanderDeckBuilder.UI;
 
-/// \brief Represents the main WPF application window.
+/// \brief Represents the main WPF application window: it shows the shell's current page.
 public partial class MainWindow : Window
 {
-    private readonly MainWindowViewModel _viewModel;
-
-    /// \brief Initializes the window and assigns its view model as data context.
-    /// \param viewModel The view model presented by the window.
-    public MainWindow(MainWindowViewModel viewModel)
+    /// \brief Initializes the window and assigns the shell as data context.
+    /// \param shell The shell view model (Home or deck builder).
+    public MainWindow(ShellViewModel shell)
     {
         InitializeComponent();
-        _viewModel = viewModel;
-        DataContext = viewModel;
+        DataContext = shell;
     }
-
-    /// \brief Forwards hovering a search result to the preview panel (WPF has no command for MouseEnter).
-    private void SearchResult_MouseEnter(object sender, MouseEventArgs e) =>
-        _viewModel.Preview.ShowSearchResultCommand.Execute(((FrameworkElement)sender).DataContext);
-
-    /// \brief Forwards hovering a deck entry to the preview panel.
-    private void DeckEntry_MouseEnter(object sender, MouseEventArgs e) =>
-        _viewModel.Preview.ShowEntryCommand.Execute(((FrameworkElement)sender).DataContext);
 }

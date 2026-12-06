@@ -37,9 +37,9 @@ public sealed class CommitButtonTests
         harness.Session.Deck!.MarkAsClean();
         var entry = DeckZonesViewModelTests.Entries(main, DeckZone.Mainboard).Single();
 
-        main.TagEditor.SelectCommand.Execute(entry);
+        await main.TagEditor.OpenCommand.ExecuteAsync(entry);
         main.TagEditor.NewTag = "#Ramp";
-        main.TagEditor.AddTagCommand.Execute(null);
+        await main.TagEditor.AddTagCommand.ExecuteAsync(null);
 
         Assert.True(main.HasPendingChanges);
     }
@@ -60,10 +60,10 @@ public sealed class CommitButtonTests
 
         var button = Assert.Single(window.Descendants().Where(element => element.Name.LocalName == "Button"
             && (string?)element.Attribute("Content") == "Commit"));
-        Assert.Equal("{Binding CommitCommand}", (string?)button.Attribute("Command"));
+        Assert.Equal("{Binding Builder.CommitCommand}", (string?)button.Attribute("Command"));
         Assert.Equal("Right", (string?)button.Attribute("DockPanel.Dock"));
         var trigger = Assert.Single(button.Descendants().Where(element => element.Name.LocalName == "DataTrigger"));
-        Assert.Equal("{Binding HasPendingChanges}", (string?)trigger.Attribute("Binding"));
+        Assert.Equal("{Binding Builder.HasPendingChanges}", (string?)trigger.Attribute("Binding"));
         var glow = Assert.Single(trigger.Descendants().Where(element => element.Name.LocalName == "DropShadowEffect"));
         Assert.Equal("{DynamicResource ThemeAccentColor}", (string?)glow.Attribute("Color"));
     }

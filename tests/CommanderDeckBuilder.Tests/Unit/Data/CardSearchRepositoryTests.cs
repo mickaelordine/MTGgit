@@ -23,6 +23,21 @@ public sealed class CardSearchRepositoryTests
         Assert.Equal("Sol Ring", result.Name);
     }
 
+    [Fact]
+    public async Task Cards_illegal_in_commander_are_not_found()
+    {
+        using var fixture = new SearchStorageFixture();
+        fixture.Initialize();
+        fixture.InsertCard("oracle-sol", "Sol Ring", "sol ring", string.Empty, false, commanderLegality: "legal");
+        fixture.InsertCard("oracle-ring", "Sol Ring Token", "sol ring token", string.Empty, false, commanderLegality: "not_legal");
+        fixture.InsertCard("oracle-balance", "Solbalance", "solbalance", string.Empty, false, commanderLegality: "banned");
+        var repository = new OracleCardSearchRepository(fixture.Paths);
+
+        var results = await repository.SearchAsync("sol", ColorIdentity.Parse("W,U,B,R,G"));
+
+        Assert.Equal(["oracle-sol"], results.Select(result => result.OracleId));
+    }
+
     [Theory]
     [InlineData("Nazgul")]
     [InlineData("NAZGÛL")]

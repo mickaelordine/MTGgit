@@ -5,6 +5,7 @@
     <SolidColorBrush x:Key="WindowForegroundBrush" Color="#FFF1F3F4" />
     <SolidColorBrush x:Key="SurfaceBrush" Color="#FF2B2C30" />
     <SolidColorBrush x:Key="SurfaceAltBrush" Color="#FF35363B" />
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#FF44464C" />
     <SolidColorBrush x:Key="MutedForegroundBrush" Color="#FF9AA0A6" />
     <SolidColorBrush x:Key="DividerBrush" Color="#FF3C4043" />
     <SolidColorBrush x:Key="AccentBrush" Color="#FF8AB4F8" />

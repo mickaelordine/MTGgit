@@ -175,6 +175,18 @@ internal sealed class FakeDialogService : IDialogService
     public Func<PrintingSelectorViewModel, bool> OnPrintingSelector { get; set; } = _ => false;
 
     public bool ShowPrintingSelector(PrintingSelectorViewModel selector) => OnPrintingSelector(selector);
+
+    public Func<NewDeckViewModel, bool> OnNewDeck { get; set; } = _ => false;
+
+    public bool ShowNewDeck(NewDeckViewModel dialog) => OnNewDeck(dialog);
+
+    public Func<string, string, string?> OnAskText { get; set; } = (_, _) => null;
+
+    public string? AskText(string title, string initialText) => OnAskText(title, initialText);
+
+    public Func<string, IReadOnlyList<FolderChoice>, FolderChoice?> OnChooseFolder { get; set; } = (_, _) => null;
+
+    public FolderChoice? ChooseFolder(string title, IReadOnlyList<FolderChoice> choices) => OnChooseFolder(title, choices);
 }
 
 /// \brief Builds the main view model over fakes so tests only state what they care about.
@@ -190,31 +202,47 @@ internal sealed class UiHarness
 
     public Microsoft.Extensions.Time.Testing.FakeTimeProvider Time { get; } = new();
 
+    public FakeDeckRepository Decks { get; } = new();
+
+    public FakeTagUsageStore TagUsages { get; } = new();
+
     public DeckSession Session { get; }
 
     public UiHarness()
     {
-        Session = new DeckSession(Theme);
+        Session = new DeckSession(Theme, Decks, Printings);
     }
 
     public FakeDialogService Dialogs { get; } = new();
 
     public MainWindowViewModel CreateMainViewModel() =>
-        new(Session, Search, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
-            new TagEditorViewModel(Session, new TagSuggestionService()), new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()));
+        new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
+            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Time));
+
+    public ShellViewModel CreateShell(bool start = true)
+    {
+        var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck), CreateMainViewModel(), Session,
+            new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()));
+        if (start)
+        {
+            shell.Start();
+        }
+
+        return shell;
+    }
 
     public DeckZonesViewModel CreateZones() =>
         new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache));
 
-    public CardSearchViewModel CreateCardSearch() => new(Session, Search, Printings, Time);
+    public CardSearchViewModel CreateCardSearch() => new(Session, Search, Printings, Dialogs, Time);
 
+    public NewDeckViewModel CreateNewDeck() => new(Search);
+
+    /// \brief Opens the builder on a new deck led by the Commander, named after it.
     public static async Task<MainWindowViewModel> WithCommanderAsync(UiHarness harness, CardSearchResult commander)
     {
-        harness.Search.Catalog.Add(commander);
         var viewModel = harness.CreateMainViewModel();
-        viewModel.PrimaryCommander.Query = commander.Name;
-        await viewModel.PrimaryCommander.SearchCommand.ExecuteAsync(null);
-        viewModel.PrimaryCommander.SelectCommand.Execute(viewModel.PrimaryCommander.Results.Single());
+        await harness.Session.CreateDeckAsync(commander.Name, commander, null);
         return viewModel;
     }
 }
@@ -232,4 +260,129 @@ internal sealed class IdleSync : IScryfallSyncService
 {
     public Task<SyncResult> SynchronizeAsync(IProgress<SyncProgress>? progress = null, CancellationToken cancellationToken = default) =>
         Task.FromResult(new SyncResult(Downloaded: false));
+}
+
+internal sealed record SavedSnapshot(Guid Id, string Name, IReadOnlyList<string> Entries, Deck Deck);
+
+/// \brief Deck repository fake: keeps a snapshot of every save in memory.
+internal sealed class FakeDeckRepository : IDeckRepository
+{
+    public Dictionary<Guid, SavedSnapshot> Saved { get; } = [];
+
+    public bool Fails { get; set; }
+
+    public bool ListFails { get; set; }
+
+    public bool LoadFails { get; set; }
+
+    public FavoriteRanking Favorites { get; private set; } = FavoriteRanking.Empty;
+
+    public Dictionary<Guid, DeckFolder> Folders { get; } = [];
+
+    public Dictionary<Guid, Guid?> DeckFolders { get; } = [];
+
+    public Task<IReadOnlyList<DeckFolder>> ListFoldersAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DeckFolder>>(Folders.Values.ToArray());
+
+    public Task SaveFolderAsync(DeckFolder folder, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        Folders[folder.Id] = folder;
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteFolderAsync(Guid folderId, CancellationToken cancellationToken = default)
+    {
+        var parentId = Folders[folderId].ParentId;
+        foreach (var child in Folders.Values.Where(folder => folder.ParentId == folderId).ToArray())
+        {
+            Folders[child.Id] = child with { ParentId = parentId };
+        }
+
+        foreach (var deck in DeckFolders.Where(pair => pair.Value == folderId).Select(pair => pair.Key).ToArray())
+        {
+            DeckFolders[deck] = parentId;
+        }
+
+        Folders.Remove(folderId);
+        return Task.CompletedTask;
+    }
+
+    public Task MoveDeckAsync(Guid deckId, Guid? folderId, CancellationToken cancellationToken = default)
+    {
+        DeckFolders[deckId] = folderId;
+        return Task.CompletedTask;
+    }
+
+    public Task SaveFavoritesAsync(FavoriteRanking ranking, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        Favorites = ranking;
+        return Task.CompletedTask;
+    }
+
+    public Task SaveAsync(Guid id, string name, Deck deck, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        Saved[id] = new SavedSnapshot(id, name, deck.Entries.Select(entry => entry.OracleId).ToArray(), deck);
+        return Task.CompletedTask;
+    }
+
+    public Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default) =>
+        LoadFails
+            ? Task.FromException<SavedDeck?>(new InvalidOperationException("database is locked"))
+            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck) : null);
+
+    public Task<IReadOnlyList<DeckSummary>> ListAsync(CancellationToken cancellationToken = default) =>
+        ListFails
+            ? Task.FromException<IReadOnlyList<DeckSummary>>(new InvalidOperationException("no such column: FolderId"))
+            : Task.FromResult<IReadOnlyList<DeckSummary>>(Saved.Values
+            .Select(saved => new DeckSummary(
+                saved.Id,
+                saved.Name,
+                new[] { saved.Deck.PrimaryCommander, saved.Deck.SecondaryCommander }.OfType<DeckCommander>().Select(commander => commander.Name).ToArray(),
+                saved.Deck.EffectiveColorIdentity,
+                Favorites.RankOf(saved.Id),
+                DeckFolders.GetValueOrDefault(saved.Id)))
+            .ToArray());
+}
+
+/// \brief Tag usage store fake: keeps the latest use per tag and deck in memory.
+internal sealed class FakeTagUsageStore : ITagUsageStore
+{
+    private readonly Dictionary<(string Tag, Guid DeckId), TagUsage> _usages = [];
+
+    public bool Fails { get; set; }
+
+    public bool ListFails { get; set; }
+
+    public IReadOnlyCollection<TagUsage> Usages => _usages.Values;
+
+    public Task RecordAsync(TagUsage usage, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        _usages[(usage.Tag, usage.DeckId)] = usage;
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<TagUsage>> ListAsync(CancellationToken cancellationToken = default) =>
+        ListFails
+            ? Task.FromException<IReadOnlyList<TagUsage>>(new InvalidOperationException("database is locked"))
+            : Task.FromResult<IReadOnlyList<TagUsage>>(_usages.Values.ToArray());
 }

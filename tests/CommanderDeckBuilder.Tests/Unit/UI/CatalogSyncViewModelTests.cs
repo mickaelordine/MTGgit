@@ -88,7 +88,7 @@ public sealed class CatalogSyncViewModelTests
             using var provider = AppHost.CreateServiceProvider();
 
             Assert.IsType<ScryfallSyncService>(provider.GetRequiredService<IScryfallSyncService>());
-            Assert.Same(provider.GetRequiredService<CatalogSyncViewModel>(), provider.GetRequiredService<MainWindowViewModel>().CatalogSync);
+            Assert.Same(provider.GetRequiredService<CatalogSyncViewModel>(), provider.GetRequiredService<ShellViewModel>().CatalogSync);
         });
     }
 

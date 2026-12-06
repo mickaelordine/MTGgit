@@ -20,6 +20,20 @@ public sealed class DeckZonesViewModelTests
     }
 
     [Fact]
+    public async Task OpeningADeckSelectsTheMainboardTab()
+    {
+        var (harness, main) = await OpenDeckAsync();
+        main.Zones.SelectedTab = Tab(main, DeckZone.Sideboard);
+
+        await harness.Session.CreateDeckAsync("Another", Cards.Krenko, null);
+
+        Assert.Equal(DeckZone.Mainboard, main.Zones.SelectedTab?.Zone);
+        var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
+        Assert.Contains(view.Descendants(), element => element.Name.LocalName == "TabControl"
+            && (string?)element.Attribute("SelectedItem") == "{Binding Zones.SelectedTab}");
+    }
+
+    [Fact]
     public async Task OpeningADeckShowsMainboardSideboardAndConsideringTabs()
     {
         var (_, main) = await OpenDeckAsync();
@@ -102,12 +116,15 @@ public sealed class DeckZonesViewModelTests
     }
 
     [Fact]
-    public async Task OffColorEntriesAreFlaggedInTheTabsAfterACommanderChange()
+    public void OffColorEntriesOfAnOpenedDeckAreFlaggedInTheTabs()
     {
-        var (harness, main) = await OpenDeckAsync();
-        Add(harness, Shock);
+        var harness = new UiHarness();
+        var main = harness.CreateMainViewModel();
+        var brago = new DeckCommander(Cards.Brago.Name, ColorIdentity.Parse(Cards.Brago.ColorIdentity));
+        var shock = new DeckCardEntry(Shock.OracleId, "printing", 1, DeckZone.Mainboard,
+            oracleCard: new OracleCard(Shock.Name, Shock.TypeLine, ColorIdentity.Parse(Shock.ColorIdentity)));
 
-        await CommanderChangeTests.ChooseCommanderAsync(harness, main, Cards.Brago);
+        harness.Session.Open(new SavedDeck(Guid.NewGuid(), "Imported", Deck.Restore(brago, null, [shock], isDirty: false)));
 
         Assert.True(Entries(main, DeckZone.Mainboard).Single().HasColorIdentityViolation);
     }
@@ -115,7 +132,7 @@ public sealed class DeckZonesViewModelTests
     [Fact]
     public void ViolationDotIsARedEllipseWithTooltipBoundToTheViolationFlag()
     {
-        var window = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/MainWindow.xaml"));
+        var window = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
 
         var dot = Assert.Single(window.Descendants().Where(element => element.Name.LocalName == "Ellipse"
             && (string?)element.Attribute("Fill") == "#FF3B30"));

@@ -26,6 +26,8 @@ public static class AppHost
         services.AddSingleton<ScryfallBulkMetadataClient>();
         services.AddSingleton<IScryfallSyncService, ScryfallSyncService>();
         services.AddSingleton<CatalogSyncViewModel>();
+        services.AddSingleton<IDeckRepository, SqliteDeckRepository>();
+        services.AddSingleton<ITagUsageStore, SqliteTagUsageStore>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<DeckSession>();
         services.AddSingleton(TimeProvider.System);
@@ -38,6 +40,10 @@ public static class AppHost
         services.AddSingleton<ITagSuggestionService, TagSuggestionService>();
         services.AddSingleton<TagEditorViewModel>();
         services.AddSingleton<MainWindowViewModel>();
+        services.AddTransient<NewDeckViewModel>();
+        services.AddSingleton<Func<NewDeckViewModel>>(provider => provider.GetRequiredService<NewDeckViewModel>);
+        services.AddSingleton<HomeViewModel>();
+        services.AddSingleton<ShellViewModel>();
         services.AddSingleton<MainWindow>();
         return services.BuildServiceProvider();
     }

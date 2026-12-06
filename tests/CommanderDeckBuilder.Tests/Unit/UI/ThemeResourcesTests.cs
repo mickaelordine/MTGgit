@@ -9,12 +9,13 @@ public sealed class Slice3ThemeResourcesTests
     public void App_xaml_merges_the_base_theme_dictionary()
     {
         var app = XDocument.Load(FindRepositoryFile("src/CommanderDeckBuilder.UI/App.xaml"));
-        var source = app.Descendants()
+        var sources = app.Descendants()
             .Where(element => element.Name.LocalName == "ResourceDictionary")
             .Attributes()
-            .Single(attribute => attribute.Name.LocalName == "Source");
+            .Where(attribute => attribute.Name.LocalName == "Source")
+            .Select(attribute => attribute.Value);
 
-        Assert.Equal("Themes/BaseTheme.xaml", source.Value);
+        Assert.Equal(["Themes/BaseTheme.xaml", "Themes/Controls.xaml"], sources);
     }
 
     [Fact]

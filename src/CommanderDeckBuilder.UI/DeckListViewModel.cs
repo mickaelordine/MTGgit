@@ -61,17 +61,13 @@ public sealed partial class DeckListViewModel : ObservableObject
         OnPropertyChanged(nameof(Title));
     }
 
+    /// \brief The entries of the tab; the Mainboard tab also lists the Commander cards (Commander + 99 = 100).
     private IEnumerable<DeckCardEntry> ZoneEntries() =>
-        _deck.Entries.Where(entry => Zone is null || entry.Zone == Zone);
+        _deck.Entries.Where(entry => Zone is null || entry.Zone == Zone || (Zone == DeckZone.Mainboard && entry.Zone == DeckZone.Commander));
 
     private IEnumerable<DeckViewGroup> BuildGroups()
     {
         var visible = ZoneEntries().ToHashSet();
-        if (!string.IsNullOrWhiteSpace(TagFilter))
-        {
-            visible.IntersectWith(_projection.FilterByTag(_deck, TagFilter));
-        }
-
         return _projection.GetGroups(_deck, TagsEnabled)
             .Select(group => group with { Entries = group.Entries.Where(visible.Contains).ToArray() })
             .Where(group => group.Entries.Count > 0);
@@ -83,13 +79,6 @@ public sealed partial class DeckListViewModel : ObservableObject
     [ObservableProperty]
     private bool _tagsEnabled;
 
-    /// <summary>
-    /// Gets or sets the normalized tag used to filter visible entries.
-    /// </summary>
-    [ObservableProperty]
-    private string? _tagFilter;
-
     partial void OnTagsEnabledChanged(bool value) => Refresh();
 
-    partial void OnTagFilterChanged(string? value) => Refresh();
 }

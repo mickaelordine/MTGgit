@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CommanderDeckBuilder.UI;
 
-/// \brief One Commander slot of the header: searches the Commander catalog and reports the chosen card.
+/// \brief One Commander slot of the new-deck dialog: searches the Commander catalog and reports the chosen card.
 public sealed partial class CommanderSlotViewModel : ObservableObject
 {
     private static readonly ColorIdentity AnyIdentity = ColorIdentity.Parse("W,U,B,R,G");

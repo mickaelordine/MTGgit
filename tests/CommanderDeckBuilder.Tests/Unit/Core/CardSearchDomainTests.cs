@@ -132,6 +132,26 @@ public sealed class CardSearchDomainTests
         Assert.Equal(50, parameters[4].DefaultValue);
     }
 
+    [Theory]
+    [InlineData("legal", true)]
+    [InlineData(null, true)]
+    [InlineData("banned", false)]
+    [InlineData("not_legal", false)]
+    public void Only_cards_legal_in_commander_are_searchable(string? legality, bool searchable)
+    {
+        var card = new CardSearchCandidate("oracle-6", "Card", "R", false, CommanderLegality: legality);
+
+        Assert.Equal(searchable, CardSearchEligibility.IsEligible(card, ColorIdentity.Parse("R"), enforceColorIdentity: true, onlyCommanders: false));
+    }
+
+    [Fact]
+    public void A_banned_commander_is_not_offered_as_commander()
+    {
+        var card = new CardSearchCandidate("oracle-7", "Leovold", "B,G,U", true, CommanderLegality: "banned");
+
+        Assert.False(CardSearchEligibility.IsEligible(card, ColorIdentity.Parse("W,U,B,R,G"), enforceColorIdentity: false, onlyCommanders: true));
+    }
+
     [Fact]
     public void Search_result_carries_oracle_level_fields()
     {

@@ -90,4 +90,29 @@ public sealed class CommanderPairingTests
         Assert.False(CommanderPairing.AllowsSecondCommander(card));
     }
 
+    [Fact]
+    public void ADeckStartsFromAPrimaryCommanderAndALegalPartner()
+    {
+        var deck = CommanderPairing.CreateDeck(Tymna, Kraum);
+
+        Assert.Equal(new DeckCommander("Tymna the Weaver", ColorIdentity.Parse("W,B")), deck.PrimaryCommander);
+        Assert.Equal(DeckCommanderMechanic.Partner, deck.SecondaryCommander!.Mechanic);
+        Assert.Equal(ColorIdentity.Parse("W,U,B,R"), deck.EffectiveColorIdentity);
+        Assert.Null(CommanderPairing.CreateDeck(Krenko, null).SecondaryCommander);
+    }
+
+    [Fact]
+    public void ADeckCannotStartFromAnIllegalPair()
+    {
+        var error = Assert.Throws<ArgumentException>(() => CommanderPairing.CreateDeck(Tymna, Krenko));
+
+        Assert.StartsWith("Krenko, Mob Boss cannot pair with Tymna the Weaver.", error.Message);
+    }
+
+    [Fact]
+    public void TheCommandersOfADeckAreThePrimaryThenTheSecondary()
+    {
+        Assert.Equal(["Tymna the Weaver", "Kraum, Ludevic's Opus"], CommanderPairing.CreateDeck(Tymna, Kraum).Commanders.Select(commander => commander.Name));
+        Assert.Equal(["Krenko, Mob Boss"], CommanderPairing.CreateDeck(Krenko, null).Commanders.Select(commander => commander.Name));
+    }
 }

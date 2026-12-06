@@ -41,23 +41,19 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     [ObservableProperty]
     private bool _tagsEnabled;
 
-    /// \brief Gets or sets the tag every tab is filtered by (empty: no filter).
+    /// \brief Gets why the last action was refused (e.g. an invalid number of copies), or null.
     [ObservableProperty]
-    private string? _tagFilter;
+    private string? _errorMessage;
+
+    /// \brief Gets or sets the tab being shown; opening a deck selects the Mainboard.
+    [ObservableProperty]
+    private DeckListViewModel? _selectedTab;
 
     partial void OnTagsEnabledChanged(bool value)
     {
         foreach (var tab in Tabs)
         {
             tab.TagsEnabled = value;
-        }
-    }
-
-    partial void OnTagFilterChanged(string? value)
-    {
-        foreach (var tab in Tabs)
-        {
-            tab.TagFilter = value;
         }
     }
 
@@ -71,9 +67,11 @@ public sealed partial class DeckZonesViewModel : ObservableObject
             {
                 foreach (var zone in TabZones)
                 {
-                    Tabs.Add(new DeckListViewModel(_shownDeck, zone) { TagsEnabled = TagsEnabled, TagFilter = TagFilter });
+                    Tabs.Add(new DeckListViewModel(_shownDeck, zone) { TagsEnabled = TagsEnabled });
                 }
             }
+
+            SelectedTab = Tabs.FirstOrDefault(tab => tab.Zone == DeckZone.Mainboard);
 
             return;
         }
@@ -84,22 +82,41 @@ public sealed partial class DeckZonesViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    /// \brief The Commander card keeps its zone and its single copy (Core refuses it), so those actions are not offered.
+    private static bool IsInThe99(DeckCardEntry? entry) => entry is not null && entry.Zone != DeckZone.Commander;
+
+    [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void Increment(DeckCardEntry? entry) => Edit(entry, (deck, printing) => deck.IncrementCard(printing));
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsInThe99))]
+    private void AddMore(DeckCardEntry? entry)
+    {
+        if (entry is null)
+        {
+            return;
+        }
+
+        if (CopyCountPrompt.TryAsk(_dialogs, entry.CardName, out var count, out var error))
+        {
+            Edit(entry, (deck, printing) => deck.AddCopies(printing, count));
+        }
+
+        ErrorMessage = error;
+    }
+
+    [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void Decrement(DeckCardEntry? entry) => Edit(entry, (deck, printing) => deck.DecrementCard(printing));
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void Remove(DeckCardEntry? entry) => Edit(entry, (deck, printing) => deck.RemoveCard(printing));
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void MoveToMainboard(DeckCardEntry? entry) => Move(entry, DeckZone.Mainboard);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void MoveToSideboard(DeckCardEntry? entry) => Move(entry, DeckZone.Sideboard);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void MoveToConsidering(DeckCardEntry? entry) => Move(entry, DeckZone.Considering);
 
     [RelayCommand]
@@ -130,6 +147,7 @@ public sealed partial class DeckZonesViewModel : ObservableObject
 
     private void Edit(DeckCardEntry? entry, Action<Deck, string> change)
     {
+        ErrorMessage = null;
         if (entry is not null)
         {
             _session.Edit(deck => change(deck, entry.SelectedPrintingScryfallId));

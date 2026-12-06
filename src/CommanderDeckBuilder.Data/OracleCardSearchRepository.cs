@@ -54,6 +54,7 @@ public sealed class OracleCardSearchRepository
                 OracleCards.ColorIdentity,
                 OracleCards.TypeLine,
                 OracleCards.OracleText,
+                OracleCards.CommanderLegality,
                 Commanders.OracleId AS CommanderOracleId
             FROM OracleCards
             LEFT JOIN Commanders ON Commanders.OracleId = OracleCards.OracleId
@@ -70,7 +71,8 @@ public sealed class OracleCardSearchRepository
                 row.CommanderOracleId is not null,
                 row.NormalizedName,
                 row.TypeLine,
-                row.OracleText))
+                row.OracleText,
+                row.CommanderLegality))
             .Where(card => CardSearchEligibility.IsEligible(
                 card,
                 commanderIdentity,
@@ -102,5 +104,6 @@ public sealed class OracleCardSearchRepository
         string ColorIdentity,
         string TypeLine,
         string? OracleText,
+        string? CommanderLegality,
         string? CommanderOracleId);
 }

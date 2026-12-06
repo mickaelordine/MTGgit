@@ -18,6 +18,7 @@ public partial class App : Application
         var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
         MainWindow = mainWindow;
         mainWindow.Show();
+        serviceProvider.GetRequiredService<ShellViewModel>().Start();
 
         // Fire and forget: StartAsync never throws and reports its state in the footer.
         _ = serviceProvider.GetRequiredService<CatalogSyncViewModel>().StartAsync();

@@ -61,6 +61,18 @@ public readonly record struct ColorIdentity
     }
 
     /// <summary>
+    /// Combines identities, e.g. the effective identity of a Commander pair; colorless adds no color.
+    /// </summary>
+    /// <param name="identities">The identities to combine.</param>
+    /// <returns>An identity with every color of each input.</returns>
+    public static ColorIdentity Union(params ColorIdentity[] identities)
+    {
+        ArgumentNullException.ThrowIfNull(identities);
+
+        return From(identities.SelectMany(identity => identity.ColorsInWubrgOrder()));
+    }
+
+    /// <summary>
     /// Determines whether this identity contains the specified color symbol.
     /// </summary>
     /// <param name="color">The color symbol to find.</param>

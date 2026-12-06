@@ -103,6 +103,22 @@ public sealed class CardSearchViewModelTests
     }
 
     [Fact]
+    public async Task PickingAResultClosesTheResultsAndClearsTheSearch()
+    {
+        var (harness, search) = await OpenDeckAsync();
+        harness.Printings.Add(SolRing, "CMM", "214", new DateOnly(2023, 8, 4));
+        search.Query = "sol";
+        harness.Time.Advance(CardSearchViewModel.DebounceDelay);
+        await search.CurrentSearch;
+        Assert.NotEmpty(search.Results);
+
+        await search.AddCommand.ExecuteAsync(SolRing);
+
+        Assert.Empty(search.Results);
+        Assert.Equal(string.Empty, search.Query);
+    }
+
+    [Fact]
     public async Task AddingTheSameCardAgainRaisesItsQuantity()
     {
         var (harness, search) = await OpenDeckAsync();

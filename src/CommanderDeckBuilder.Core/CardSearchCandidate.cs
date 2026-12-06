@@ -10,5 +10,6 @@ public sealed record CardSearchCandidate(
     bool IsPossibleCommander,
     string NormalizedName = "",
     string TypeLine = "",
-    string? OracleText = null
+    string? OracleText = null,
+    string? CommanderLegality = null
     );

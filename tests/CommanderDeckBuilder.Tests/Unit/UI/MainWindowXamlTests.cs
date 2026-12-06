@@ -28,7 +28,7 @@ public sealed class MainWindowXamlTests
     [Fact]
     public void MainWindowReadsEveryIdentityBrushThroughDynamicResource()
     {
-        var xaml = File.ReadAllText(XamlFiles.Path("src/CommanderDeckBuilder.UI/MainWindow.xaml"));
+        var xaml = ViewsXaml();
 
         Assert.All(ThemeKeys, key => Assert.Contains($"{{DynamicResource {key}}}", xaml));
         Assert.DoesNotMatch(new Regex(@"\{StaticResource Theme"), xaml);
@@ -37,7 +37,7 @@ public sealed class MainWindowXamlTests
     [Fact]
     public void MainWindowHasNoHardcodedColorsOtherThanTheViolationDot()
     {
-        var xaml = File.ReadAllText(XamlFiles.Path("src/CommanderDeckBuilder.UI/MainWindow.xaml"));
+        var xaml = ViewsXaml();
 
         var colors = Regex.Matches(xaml, "\"#[0-9A-Fa-f]{6,8}\"").Select(match => match.Value).Distinct();
 
@@ -55,6 +55,11 @@ public sealed class MainWindowXamlTests
             Assert.Same(provider.GetRequiredService<DeckSession>(), provider.GetRequiredService<DeckSession>());
         });
     }
+
+    /// \brief The window and every page/style file, read as one text.
+    private static string ViewsXaml() => string.Concat(
+        new[] { "MainWindow.xaml", "DeckBuilderView.xaml", "HomeView.xaml", "Themes/Controls.xaml" }
+            .Select(file => File.ReadAllText(XamlFiles.Path($"src/CommanderDeckBuilder.UI/{file}"))));
 
     private static XDocument Load(string relativePath) => XDocument.Load(XamlFiles.Path(relativePath));
 

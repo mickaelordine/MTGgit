@@ -17,7 +17,7 @@ public sealed class Deck
     {
         PrimaryCommander = primaryCommander;
         SecondaryCommander = secondaryCommander;
-        EffectiveColorIdentity = CreateEffectiveColorIdentity(primaryCommander, secondaryCommander);
+        EffectiveColorIdentity = EffectiveColorIdentityOf(primaryCommander, secondaryCommander);
     }
 
     /// <summary>
@@ -34,6 +34,12 @@ public sealed class Deck
     /// Gets the combined color identity derived from all selected Commander slots.
     /// </summary>
     public ColorIdentity EffectiveColorIdentity { get; private set; }
+
+    /// <summary>
+    /// Gets the Commanders leading the deck: the primary, then the secondary when present.
+    /// </summary>
+    public IReadOnlyList<DeckCommander> Commanders =>
+        SecondaryCommander is null ? [PrimaryCommander] : [PrimaryCommander, SecondaryCommander];
 
     /// <summary>
     /// Gets the card entries currently stored in the deck.
@@ -64,6 +70,29 @@ public sealed class Deck
     }
 
     /// <summary>
+    /// Rebuilds a stored deck as it was saved: its entries (validated again) and its pending-changes state.
+    /// </summary>
+    /// <param name="primaryCommander">The primary Commander.</param>
+    /// <param name="secondaryCommander">The secondary Commander, if any.</param>
+    /// <param name="entries">The stored entries, with quantities, zones and tags.</param>
+    /// <param name="isDirty">Whether the deck had uncommitted changes when it was saved.</param>
+    /// <returns>The restored deck.</returns>
+    public static Deck Restore(
+        DeckCommander primaryCommander,
+        DeckCommander? secondaryCommander,
+        IEnumerable<DeckCardEntry> entries,
+        bool isDirty)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+
+        var deck = Create(primaryCommander, secondaryCommander);
+        deck._entries.AddRange(entries);
+        deck.Revalidate();
+        deck.IsDirty = isDirty;
+        return deck;
+    }
+
+    /// <summary>
     /// Replaces the primary Commander and derives the effective identity again.
     /// </summary>
     /// <param name="primaryCommander">The replacement primary Commander.</param>
@@ -73,7 +102,7 @@ public sealed class Deck
 
         MarkDirtyIf(primaryCommander != PrimaryCommander);
         PrimaryCommander = primaryCommander;
-        EffectiveColorIdentity = CreateEffectiveColorIdentity(primaryCommander, SecondaryCommander);
+        EffectiveColorIdentity = EffectiveColorIdentityOf(primaryCommander, SecondaryCommander);
         Revalidate();
     }
 
@@ -93,7 +122,7 @@ public sealed class Deck
 
         MarkDirtyIf(secondaryCommander != SecondaryCommander);
         SecondaryCommander = secondaryCommander;
-        EffectiveColorIdentity = CreateEffectiveColorIdentity(PrimaryCommander, secondaryCommander);
+        EffectiveColorIdentity = EffectiveColorIdentityOf(PrimaryCommander, secondaryCommander);
         Revalidate();
     }
 
@@ -109,6 +138,24 @@ public sealed class Deck
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(oracleId);
         ArgumentException.ThrowIfNullOrWhiteSpace(selectedPrintingScryfallId);
+        if (zone != DeckZone.Commander && IsCommanderCard(oracleId, oracleCard?.Name))
+        {
+            throw new InvalidOperationException(
+                $"{oracleCard?.Name ?? CommanderEntry(oracleId)?.CardName} is the Commander: it cannot be added to the 99.");
+        }
+
+        if (zone == DeckZone.Commander)
+        {
+            if (CommanderEntry(oracleId) is { } commanderEntry)
+            {
+                throw new InvalidOperationException($"{commanderEntry.CardName} is the Commander: it stays in the Commander zone.");
+            }
+
+            if (!IsCommanderCard(oracleId, oracleCard?.Name))
+            {
+                throw new InvalidOperationException(OnlyCommandersMessage);
+            }
+        }
 
         var existingEntry = _entries.SingleOrDefault(entry =>
             entry.OracleId.Equals(oracleId, StringComparison.Ordinal)
@@ -142,9 +189,22 @@ public sealed class Deck
     /// <summary>
     /// Increments the quantity of the entry for the selected printing.
     /// </summary>
-    public void IncrementCard(string selectedPrintingScryfallId)
+    public void IncrementCard(string selectedPrintingScryfallId) => AddCopies(selectedPrintingScryfallId, 1);
+
+    /// <summary>
+    /// Adds several copies to the entry for the selected printing.
+    /// </summary>
+    /// <param name="selectedPrintingScryfallId">The entry's printing.</param>
+    /// <param name="count">How many copies to add (at least one).</param>
+    public void AddCopies(string selectedPrintingScryfallId, int count)
     {
-        GetEntry(selectedPrintingScryfallId).IncrementQuantity();
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        var entry = GetNonCommanderEntry(selectedPrintingScryfallId);
+        for (var copy = 0; copy < count; copy++)
+        {
+            entry.IncrementQuantity();
+        }
+
         MarkDirty();
         Revalidate();
     }
@@ -155,7 +215,7 @@ public sealed class Deck
     /// </summary>
     public void DecrementCard(string selectedPrintingScryfallId)
     {
-        var entry = GetEntry(selectedPrintingScryfallId);
+        var entry = GetNonCommanderEntry(selectedPrintingScryfallId);
         if (!entry.DecrementQuantity())
         {
             _entries.Remove(entry);
@@ -169,7 +229,7 @@ public sealed class Deck
     /// </summary>
     public void RemoveCard(string selectedPrintingScryfallId)
     {
-        _entries.Remove(GetEntry(selectedPrintingScryfallId));
+        _entries.Remove(GetNonCommanderEntry(selectedPrintingScryfallId));
         MarkDirty();
         Revalidate();
     }
@@ -179,7 +239,12 @@ public sealed class Deck
     /// </summary>
     public void MoveCard(string selectedPrintingScryfallId, DeckZone destination)
     {
-        var entry = GetEntry(selectedPrintingScryfallId);
+        var entry = GetNonCommanderEntry(selectedPrintingScryfallId);
+        if (destination == DeckZone.Commander)
+        {
+            throw new InvalidOperationException(OnlyCommandersMessage);
+        }
+
         MarkDirtyIf(entry.Zone != destination);
         entry.MoveTo(destination);
         Revalidate();
@@ -269,6 +334,33 @@ public sealed class Deck
         }
     }
 
+    /// <summary>
+    /// Determines whether a card is one of the deck's Commanders (its Commander-zone card, or a Commander's name).
+    /// </summary>
+    /// <param name="oracleId">The card's oracle identifier.</param>
+    /// <param name="name">The card's name, when known.</param>
+    /// <returns><see langword="true"/> when the card leads the deck and so cannot be part of the 99.</returns>
+    public bool IsCommanderCard(string oracleId, string? name) =>
+        CommanderEntry(oracleId) is not null
+        || (name is not null && Commanders.Any(commander => commander.Name.Equals(name, StringComparison.Ordinal)));
+
+    private const string OnlyCommandersMessage = "Only the deck's Commanders go in the Commander zone.";
+
+    private DeckCardEntry? CommanderEntry(string oracleId) =>
+        _entries.FirstOrDefault(entry =>
+            entry.Zone == DeckZone.Commander && entry.OracleId.Equals(oracleId, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Gets an entry whose quantity or zone may change: the Commander card stays in its zone with one copy.
+    /// </summary>
+    private DeckCardEntry GetNonCommanderEntry(string selectedPrintingScryfallId)
+    {
+        var entry = GetEntry(selectedPrintingScryfallId);
+        return entry.Zone == DeckZone.Commander
+            ? throw new InvalidOperationException($"{entry.CardName} is the Commander: it stays in the Commander zone.")
+            : entry;
+    }
+
     private DeckCardEntry GetEntry(string selectedPrintingScryfallId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(selectedPrintingScryfallId);
@@ -297,23 +389,21 @@ public sealed class Deck
         return count == 100;
     }
 
-    private static ColorIdentity CreateEffectiveColorIdentity(
+    /// <summary>
+    /// The effective color identity of a deck: the union of its Commanders' identities.
+    /// </summary>
+    /// <param name="primaryCommander">The primary Commander.</param>
+    /// <param name="secondaryCommander">The secondary Commander, if any.</param>
+    /// <returns>The identity every card of the deck must fit in.</returns>
+    public static ColorIdentity EffectiveColorIdentityOf(
         DeckCommander primaryCommander,
         DeckCommander? secondaryCommander)
     {
-        if (secondaryCommander is null)
-        {
-            return primaryCommander.Identity;
-        }
+        ArgumentNullException.ThrowIfNull(primaryCommander);
 
-        var combinedColors = primaryCommander.Identity
-            .ToString()
-            .Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Concat(secondaryCommander.Identity.ToString()
-                .Split(',', StringSplitOptions.RemoveEmptyEntries))
-            .Select(value => value[0]);
-
-        return ColorIdentity.From(combinedColors);
+        return secondaryCommander is null
+            ? primaryCommander.Identity
+            : ColorIdentity.Union(primaryCommander.Identity, secondaryCommander.Identity);
     }
 }
 
