@@ -29,7 +29,9 @@ internal sealed class SearchStorageFixture : IDisposable
         string name,
         string normalizedName,
         string colorIdentity,
-        bool isPossibleCommander)
+        bool isPossibleCommander,
+        string typeLine = "Test",
+        string? oracleText = null)
     {
         using var connection = new SqliteConnection(Paths.ConnectionString);
         connection.Open();
@@ -37,17 +39,19 @@ internal sealed class SearchStorageFixture : IDisposable
             """
             INSERT INTO OracleCards (
                 OracleId, Name, NormalizedName, Cmc, TypeLine,
-                ColorIdentity)
+                OracleText, ColorIdentity)
             VALUES (
-                @OracleId, @Name, @NormalizedName, 0, 'Test',
-                @ColorIdentity)
+                @OracleId, @Name, @NormalizedName, 0, @TypeLine,
+                @OracleText, @ColorIdentity)
             """,
             new
             {
                 OracleId = oracleId,
                 Name = name,
                 NormalizedName = normalizedName,
-                ColorIdentity = colorIdentity
+                ColorIdentity = colorIdentity,
+                TypeLine = typeLine,
+                OracleText = oracleText
             });
         if (isPossibleCommander)
         {

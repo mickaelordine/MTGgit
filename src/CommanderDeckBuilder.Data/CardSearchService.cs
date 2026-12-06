@@ -46,7 +46,9 @@ public sealed class CardSearchService : ICardSearchService
                 candidate.Name,
                 candidate.NormalizedName,
                 candidate.ColorIdentity,
-                candidate.IsPossibleCommander))
+                candidate.IsPossibleCommander,
+                candidate.TypeLine,
+                candidate.OracleText))
             .ToArray();
     }
 }

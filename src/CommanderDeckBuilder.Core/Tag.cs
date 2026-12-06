@@ -23,6 +23,7 @@ public readonly record struct Tag
 {
     private const string LocalPrefix = "#";
     private const string GlobalPrefix = "#!";
+    private const string MissingNameError = "Custom tags must include a name.";
 
     private Tag(TagScope scope, string name)
     {
@@ -54,22 +55,45 @@ public readonly record struct Tag
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(raw);
 
-        var text = Normalize(raw);
-        var scope = text.StartsWith(GlobalPrefix, StringComparison.Ordinal)
-            ? TagScope.Global
-            : text.StartsWith(LocalPrefix, StringComparison.Ordinal)
-                ? TagScope.Local
-                : throw new ArgumentException(
-                    "Custom tags must start with '#' or '#!'.",
-                    nameof(raw));
+        return TryParse(raw, out var tag, out var error)
+            ? tag
+            : throw new ArgumentException(error, nameof(raw));
+    }
 
+    /// <summary>
+    /// Parses raw tag text, reporting why it is not a valid tag instead of throwing.
+    /// </summary>
+    /// <param name="raw">The raw tag text.</param>
+    /// <param name="tag">The parsed tag when valid.</param>
+    /// <param name="error">The reason the text is not a valid tag, or null.</param>
+    /// <returns>True when the text is a valid tag.</returns>
+    public static bool TryParse(string? raw, out Tag tag, out string? error)
+    {
+        tag = default;
+        var text = Normalize(raw);
+        if (text.Length == 0)
+        {
+            error = MissingNameError;
+            return false;
+        }
+
+        if (!text.StartsWith(LocalPrefix, StringComparison.Ordinal))
+        {
+            error = "Custom tags must start with '#' or '#!'.";
+            return false;
+        }
+
+        var scope = text.StartsWith(GlobalPrefix, StringComparison.Ordinal) ? TagScope.Global : TagScope.Local;
         var name = text[PrefixOf(scope).Length..];
         if (name.Length == 0)
         {
-            throw new ArgumentException("Custom tags must include a name.", nameof(raw));
+            error = MissingNameError;
+            return false;
         }
 
-        return new Tag(scope, name);
+        tag = new Tag(scope, name);
+        error = null;
+        return true;
     }
 
     /// <summary>

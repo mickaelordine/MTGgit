@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using CommanderDeckBuilder.Core;
 using CommanderDeckBuilder.Data;
 using System.Net.Http;
+using System.Windows;
 
 namespace CommanderDeckBuilder.UI;
 
@@ -20,8 +21,25 @@ public static class AppHost
         services.AddSingleton<IPrintingService, PrintingService>();
         services.AddSingleton<HttpClient>();
         services.AddSingleton<IImageCacheService, ImageCacheService>();
+        services.AddSingleton<IColorIdentityThemeService>(_ => new ColorIdentityThemeService(ApplicationResources()));
+        services.AddSingleton<IBaseThemeService>(_ => new BaseThemeService(ApplicationResources()));
+        services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<DeckSession>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<CardPreviewViewModel>();
+        services.AddSingleton<CardSearchViewModel>();
+        services.AddSingleton<IDialogService, DialogService>();
+        services.AddTransient<PrintingSelectorViewModel>();
+        services.AddSingleton<Func<PrintingSelectorViewModel>>(provider => provider.GetRequiredService<PrintingSelectorViewModel>);
+        services.AddSingleton<DeckZonesViewModel>();
+        services.AddSingleton<ITagSuggestionService, TagSuggestionService>();
+        services.AddSingleton<TagEditorViewModel>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<MainWindow>();
         return services.BuildServiceProvider();
     }
+
+    /// \brief The application resources the theme services write to; a detached dictionary when no WPF application runs (tests).
+    private static ResourceDictionary ApplicationResources() =>
+        Application.Current?.Resources ?? new ResourceDictionary();
 }

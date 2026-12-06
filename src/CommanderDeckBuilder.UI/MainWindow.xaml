@@ -5,8 +5,367 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}"
+        Title="MTGgit – Commander DeckBuilder" Height="860" Width="1400"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource WindowForegroundBrush}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
+        <Style x:Key="PanelBorder" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeSecondaryBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="8" />
+        </Style>
+
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource WindowForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeSecondaryBrush}" />
+            <Setter Property="Padding" Value="6,4" />
+        </Style>
+
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+        </Style>
+
+        <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="MinWidth" Value="26" />
+        </Style>
+
+        <!-- One deck entry row: violation dot, quantity, name, actions. -->
+        <DataTemplate x:Key="DeckEntryTemplate">
+            <Border BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="3,0,0,0"
+                    Background="{DynamicResource SurfaceAltBrush}" Margin="0,1" Padding="6,3"
+                    MouseEnter="DeckEntry_MouseEnter">
+                <Border.InputBindings>
+                    <MouseBinding Gesture="LeftClick"
+                                  Command="{Binding DataContext.TagEditor.SelectCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                  CommandParameter="{Binding}" />
+                </Border.InputBindings>
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource RowButton}" Content="Printing" ToolTip="Switch to another printing"
+                                Command="{Binding DataContext.Zones.ChangePrintingCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" />
+                        <Button Style="{StaticResource RowButton}" Content="+" ToolTip="Add a copy"
+                                Command="{Binding DataContext.Zones.IncrementCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" />
+                        <Button Style="{StaticResource RowButton}" Content="−" ToolTip="Remove a copy"
+                                Command="{Binding DataContext.Zones.DecrementCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" />
+                        <Button Style="{StaticResource RowButton}" Content="M" ToolTip="Move to Mainboard"
+                                Command="{Binding DataContext.Zones.MoveToMainboardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" />
+                        <Button Style="{StaticResource RowButton}" Content="S" ToolTip="Move to Sideboard"
+                                Command="{Binding DataContext.Zones.MoveToSideboardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" />
+                        <Button Style="{StaticResource RowButton}" Content="C" ToolTip="Move to Considering"
+                                Command="{Binding DataContext.Zones.MoveToConsideringCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" />
+                        <Button Style="{StaticResource RowButton}" Content="✕" ToolTip="Remove the card"
+                                Command="{Binding DataContext.Zones.RemoveCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                CommandParameter="{Binding}" />
+                    </StackPanel>
+                    <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center"
+                             Fill="#FF3B30"
+                             ToolTip="Color Identity Violation: Card colors exceed Commander's Color Identity"
+                             Visibility="{Binding HasColorIdentityViolation, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding Quantity}" Width="24" VerticalAlignment="Center" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding CardName}" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- One Commander slot: search box + popup with the matching Commanders. -->
+        <DataTemplate DataType="{x:Type local:CommanderSlotViewModel}">
+            <Grid>
+                <StackPanel Orientation="Horizontal">
+                    <TextBox x:Name="QueryBox" Width="260"
+                             Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <Button Content="Search" Command="{Binding SearchCommand}" />
+                </StackPanel>
+                <Popup PlacementTarget="{Binding ElementName=QueryBox}" Placement="Bottom" StaysOpen="False"
+                       AllowsTransparency="True">
+                    <Popup.Style>
+                        <Style TargetType="Popup">
+                            <Setter Property="IsOpen" Value="True" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Results.Count}" Value="0">
+                                    <Setter Property="IsOpen" Value="False" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Popup.Style>
+                    <Border Style="{StaticResource PanelBorder}" MaxHeight="360" MinWidth="320">
+                        <ItemsControl ItemsSource="{Binding Results}">
+                            <ItemsControl.Template>
+                                <ControlTemplate TargetType="ItemsControl">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </ItemsControl.Template>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button HorizontalContentAlignment="Left" Margin="0,1"
+                                            Command="{Binding DataContext.SelectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" />
+                                            <TextBlock Text="{Binding ColorIdentity, StringFormat='  [{0}]'}"
+                                                       Foreground="{DynamicResource MutedForegroundBrush}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Popup>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Header: Commander identity gradient, deck title, Commander slots. -->
+        <Border Grid.Row="0" Background="{DynamicResource ThemeHeaderGradientBrush}"
+                BorderBrush="{DynamicResource ThemePrimaryBrush}" BorderThickness="0,0,0,3" Padding="16,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Commander" Width="90" VerticalAlignment="Center" FontWeight="SemiBold" />
+                        <ContentControl Content="{Binding PrimaryCommander}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0"
+                                Visibility="{Binding IsSecondCommanderAvailable, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Partner" Width="90" VerticalAlignment="Center" FontWeight="SemiBold"
+                                   ToolTip="Second Commander: Partner, Background or Doctor's companion" />
+                        <ContentControl Content="{Binding SecondaryCommander}" />
+                        <Button Content="✕" ToolTip="Remove the second Commander" Command="{Binding RemoveSecondCommanderCommand}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding HeaderTitle}" FontSize="24" FontWeight="Bold" />
+                    <TextBlock Text="{Binding IdentityName}" FontSize="14" Opacity="0.85" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Search bar: real-time debounced search within the deck identity. -->
+        <Border Grid.Row="1" Padding="16,10" Background="{DynamicResource SurfaceBrush}"
+                IsEnabled="{Binding HasDeck}">
+            <Grid>
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding CardSearch.StatusMessage}" Margin="12,0,0,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundBrush}" />
+                    <TextBox x:Name="CardSearchBox" FontSize="15"
+                             Text="{Binding CardSearch.Query, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Search cards within the Commander's color identity" />
+                </DockPanel>
+                <Popup PlacementTarget="{Binding ElementName=CardSearchBox}" Placement="Bottom" StaysOpen="False"
+                       AllowsTransparency="True" Width="{Binding ActualWidth, ElementName=CardSearchBox}">
+                    <Popup.Style>
+                        <Style TargetType="Popup">
+                            <Setter Property="IsOpen" Value="True" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CardSearch.Results.Count}" Value="0">
+                                    <Setter Property="IsOpen" Value="False" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Popup.Style>
+                    <Border Style="{StaticResource PanelBorder}" MaxHeight="420">
+                        <ItemsControl ItemsSource="{Binding CardSearch.Results}">
+                            <ItemsControl.Template>
+                                <ControlTemplate TargetType="ItemsControl">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </ItemsControl.Template>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,1" Background="Transparent" MouseEnter="SearchResult_MouseEnter">
+                                        <Button DockPanel.Dock="Right" Content="Add"
+                                                Command="{Binding DataContext.CardSearch.AddCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding TypeLine, StringFormat='   {0}'}" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Popup>
+            </Grid>
+        </Border>
+
+        <!-- Body: preview (left), zones (center), selected card (right). -->
+        <Grid Grid.Row="2" Margin="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="280" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Selected card: #tags editor. -->
+            <Border Grid.Column="2" Style="{StaticResource PanelBorder}" Margin="12,0,0,0"
+                    Visibility="{Binding HasDeck, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="Selected card" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                    <TextBlock Text="{Binding TagEditor.SelectedEntry.CardName, TargetNullValue='Click a card to edit its #tags'}"
+                               TextWrapping="Wrap" Margin="0,4,0,10" FontSize="15" />
+                    <ItemsControl ItemsSource="{Binding TagEditor.Tags}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource ThemePrimaryBrush}" BorderThickness="1" CornerRadius="10"
+                                        Padding="8,2,2,2" Margin="0,0,4,4">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                                        <Button Style="{StaticResource RowButton}" Content="✕" ToolTip="Remove tag"
+                                                Command="{Binding DataContext.TagEditor.RemoveTagCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <DockPanel Margin="0,6,0,0">
+                        <Button DockPanel.Dock="Right" Content="Add" Command="{Binding TagEditor.AddTagCommand}" />
+                        <TextBox Text="{Binding TagEditor.NewTag, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="#Local tag or #!Global tag">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding TagEditor.AddTagCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                    </DockPanel>
+                    <TextBlock Text="{Binding TagEditor.ErrorMessage}" Foreground="{DynamicResource ThemeAccentBrush}"
+                               TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <ItemsControl ItemsSource="{Binding TagEditor.Suggestions}" Margin="0,6,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding}" HorizontalContentAlignment="Left" Margin="0,1"
+                                        Command="{Binding DataContext.TagEditor.UseSuggestionCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="0" Style="{StaticResource PanelBorder}" Margin="0,0,12,0">
+                <Image Source="{Binding Preview.SelectedPrintingImagePath}" Stretch="Uniform" VerticalAlignment="Top" />
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource PanelBorder}" BorderBrush="{DynamicResource ThemeCardBorderBrush}">
+                <Grid>
+                    <TextBlock Text="Choose a Commander to start a deck."
+                               Foreground="{DynamicResource MutedForegroundBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasDeck}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <DockPanel Visibility="{Binding HasDeck, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+                        <CheckBox Content="Group by #tag" IsChecked="{Binding Zones.TagsEnabled}" VerticalAlignment="Center"
+                                  Foreground="{DynamicResource WindowForegroundBrush}" />
+                        <TextBlock Text="Filter #tag" Margin="16,0,6,0" VerticalAlignment="Center" />
+                        <TextBox Width="160" Text="{Binding Zones.TagFilter, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <TabControl ItemsSource="{Binding Zones.Tabs}" Background="Transparent" BorderThickness="0">
+                        <TabControl.ItemContainerStyle>
+                            <Style TargetType="TabItem">
+                                <Setter Property="Header" Value="{Binding Title}" />
+                                <Setter Property="Padding" Value="14,6" />
+                            </Style>
+                        </TabControl.ItemContainerStyle>
+                        <TabControl.ContentTemplate>
+                            <DataTemplate>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Groups}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,8,0,0">
+                                                    <TextBlock Text="{Binding Name}" FontWeight="Bold" Margin="0,0,0,4"
+                                                               Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                    <ItemsControl ItemsSource="{Binding Entries}" ItemTemplate="{StaticResource DeckEntryTemplate}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </DataTemplate>
+                        </TabControl.ContentTemplate>
+                    </TabControl>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Footer: settings (left), Commit (right). -->
+        <Border Grid.Row="3" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                BorderThickness="0,1,0,0" Padding="16,10">
+            <DockPanel LastChildFill="False">
+                <CheckBox DockPanel.Dock="Left" Content="Light theme" VerticalAlignment="Center"
+                          IsChecked="{Binding Settings.IsLightTheme}"
+                          Foreground="{DynamicResource WindowForegroundBrush}" />
+                <!-- Commit: muted while the deck is clean, accent glow when it has pending changes.
+                     Click stays disabled until the version-control engine (#8) exists. -->
+                <Button DockPanel.Dock="Right" Content="Commit" Command="{Binding CommitCommand}"
+                        FontWeight="Bold" Padding="22,6" ToolTipService.ShowOnDisabled="True">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Setter Property="Opacity" Value="0.45" />
+                            <Setter Property="ToolTip" Value="No changes to commit" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasPendingChanges}" Value="True">
+                                    <Setter Property="Opacity" Value="1" />
+                                    <Setter Property="ToolTip" Value="Uncommitted changes (commit arrives with version control, #8)" />
+                                    <Setter Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect ShadowDepth="0" BlurRadius="18" Opacity="0.9"
+                                                              Color="{DynamicResource ThemeAccentColor}" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>

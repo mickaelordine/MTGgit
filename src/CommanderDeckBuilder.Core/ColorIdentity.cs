@@ -91,6 +91,16 @@ public readonly record struct ColorIdentity
     }
 
     /// <summary>
+    /// Gets the colors of this identity in the traditional WUBRG order (empty for colorless).
+    /// </summary>
+    /// <returns>The color symbols in WUBRG order.</returns>
+    public IReadOnlyList<char> ColorsInWubrgOrder()
+    {
+        var identity = this;
+        return "WUBRG".Where(identity.Contains).ToArray();
+    }
+
+    /// <summary>
     /// Formats the identity using the canonical persisted representation.
     /// </summary>
     /// <returns>A comma-separated canonical identity.</returns>

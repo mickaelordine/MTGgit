@@ -165,7 +165,7 @@ public sealed class ImageCacheServiceTests
     public async Task Printing_switch_refreshes_artwork_path()
     {
         var cache = new FakeImageCacheService();
-        var viewModel = new MainWindowViewModel(cache);
+        var viewModel = new CardPreviewViewModel(cache, new FakePrintingService());
         var firstId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var secondId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 
@@ -221,7 +221,7 @@ public sealed class ImageCacheServiceTests
     public async Task Older_artwork_refresh_cannot_overwrite_a_newer_selection()
     {
         var cache = new DelayedFirstImageCacheService();
-        var viewModel = new MainWindowViewModel(cache);
+        var viewModel = new CardPreviewViewModel(cache, new FakePrintingService());
         var firstId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
         var secondId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
 

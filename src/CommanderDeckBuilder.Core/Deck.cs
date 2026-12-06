@@ -9,7 +9,7 @@ public sealed class Deck
     private readonly List<DeckCardEntry> _entries = [];
 
     /// <summary>
-    /// Gets whether tag modifications make the deck's working state dirty.
+    /// Gets whether the working state has real changes (cards, quantities, zones, printings, tags, Commanders) since the deck was created or last marked clean.
     /// </summary>
     public bool IsDirty { get; private set; }
 
@@ -71,6 +71,7 @@ public sealed class Deck
     {
         ArgumentNullException.ThrowIfNull(primaryCommander);
 
+        MarkDirtyIf(primaryCommander != PrimaryCommander);
         PrimaryCommander = primaryCommander;
         EffectiveColorIdentity = CreateEffectiveColorIdentity(primaryCommander, SecondaryCommander);
         Revalidate();
@@ -90,6 +91,7 @@ public sealed class Deck
                 nameof(secondaryCommander));
         }
 
+        MarkDirtyIf(secondaryCommander != SecondaryCommander);
         SecondaryCommander = secondaryCommander;
         EffectiveColorIdentity = CreateEffectiveColorIdentity(PrimaryCommander, secondaryCommander);
         Revalidate();
@@ -120,10 +122,8 @@ public sealed class Deck
                 existingEntry.AttachOracleCard(oracleCard);
             }
 
-            if (existingEntry.AddTags(tags))
-            {
-                IsDirty = true;
-            }
+            existingEntry.AddTags(tags);
+            MarkDirty();
             Revalidate();
             return;
         }
@@ -135,6 +135,7 @@ public sealed class Deck
             zone,
             tags,
             oracleCard));
+        MarkDirty();
         Revalidate();
     }
 
@@ -144,6 +145,7 @@ public sealed class Deck
     public void IncrementCard(string selectedPrintingScryfallId)
     {
         GetEntry(selectedPrintingScryfallId).IncrementQuantity();
+        MarkDirty();
         Revalidate();
     }
 
@@ -158,6 +160,7 @@ public sealed class Deck
         {
             _entries.Remove(entry);
         }
+        MarkDirty();
         Revalidate();
     }
 
@@ -167,6 +170,7 @@ public sealed class Deck
     public void RemoveCard(string selectedPrintingScryfallId)
     {
         _entries.Remove(GetEntry(selectedPrintingScryfallId));
+        MarkDirty();
         Revalidate();
     }
 
@@ -175,7 +179,9 @@ public sealed class Deck
     /// </summary>
     public void MoveCard(string selectedPrintingScryfallId, DeckZone destination)
     {
-        GetEntry(selectedPrintingScryfallId).MoveTo(destination);
+        var entry = GetEntry(selectedPrintingScryfallId);
+        MarkDirtyIf(entry.Zone != destination);
+        entry.MoveTo(destination);
         Revalidate();
     }
 
@@ -203,15 +209,14 @@ public sealed class Deck
                     "A printing identifier cannot be reassigned to a different Oracle card.");
             }
 
-            if (target.MergeFrom(source))
-            {
-                IsDirty = true;
-            }
+            target.MergeFrom(source);
             _entries.Remove(source);
+            MarkDirty();
             Revalidate();
             return;
         }
 
+        MarkDirtyIf(!source.SelectedPrintingScryfallId.Equals(selectedPrintingScryfallId, StringComparison.Ordinal));
         source.ChangePrinting(selectedPrintingScryfallId);
         Revalidate();
     }
@@ -219,24 +224,14 @@ public sealed class Deck
     /// <summary>
     /// Adds a custom tag to an existing entry.
     /// </summary>
-    public void AddTag(string selectedPrintingScryfallId, string tag)
-    {
-        if (GetEntry(selectedPrintingScryfallId).AddTag(tag))
-        {
-            IsDirty = true;
-        }
-    }
+    public void AddTag(string selectedPrintingScryfallId, string tag) =>
+        MarkDirtyIf(GetEntry(selectedPrintingScryfallId).AddTag(tag));
 
     /// <summary>
     /// Removes a custom tag from an existing entry.
     /// </summary>
-    public void RemoveTag(string selectedPrintingScryfallId, string tag)
-    {
-        if (GetEntry(selectedPrintingScryfallId).RemoveTag(tag))
-        {
-            IsDirty = true;
-        }
-    }
+    public void RemoveTag(string selectedPrintingScryfallId, string tag) =>
+        MarkDirtyIf(GetEntry(selectedPrintingScryfallId).RemoveTag(tag));
 
     /// <summary>
     /// Marks the current deck working state as clean after saving or committing.
@@ -244,6 +239,22 @@ public sealed class Deck
     public void MarkAsClean()
     {
         IsDirty = false;
+    }
+
+    /// <summary>
+    /// Records a real change of the working state.
+    /// </summary>
+    private void MarkDirty() => IsDirty = true;
+
+    /// <summary>
+    /// Records a change only when the operation really changed the working state; no-ops leave the flag untouched.
+    /// </summary>
+    private void MarkDirtyIf(bool changed)
+    {
+        if (changed)
+        {
+            MarkDirty();
+        }
     }
 
     /// <summary>
