@@ -58,7 +58,7 @@ public sealed class HistoryViewModelTests
     [Fact]
     public void TheHistoryWindowDrawsTheGraphAndTheBadge()
     {
-        var window = Xaml("HistoryWindow.xaml");
+        var window = Xaml("HistoryView.xaml");
 
         Assert.Contains(window.Descendants(Presentation + "Ellipse"), ellipse => (string?)ellipse.Attribute("StrokeDashArray") is not null);
         Assert.Contains(window.Descendants(Presentation + "TextBlock"), text => (string?)text.Attribute("Text") == "main");
@@ -66,11 +66,11 @@ public sealed class HistoryViewModelTests
     }
 
     [Fact]
-    public void TheHistoryWindowLoadsItsXaml()
+    public void TheHistoryViewLoadsItsXaml()
     {
         Sta.Run(() =>
         {
-            var window = new HistoryWindow();
+            var window = new HistoryView();
 
             Assert.NotNull(window.Content);
         });
@@ -79,7 +79,7 @@ public sealed class HistoryViewModelTests
     [Fact]
     public void TheCommitNodeIsHiddenByATriggerNotByAFailingBinding()
     {
-        var ellipses = Xaml("HistoryWindow.xaml").Descendants(Presentation + "Ellipse");
+        var ellipses = Xaml("HistoryView.xaml").Descendants(Presentation + "Ellipse");
 
         Assert.DoesNotContain(ellipses, ellipse => ((string?)ellipse.Attribute("Visibility"))?.Contains("{Binding Commit") == true);
     }
@@ -181,7 +181,7 @@ public sealed class HistoryViewModelTests
     [Fact]
     public void TheDiffSignsUseThemeColors()
     {
-        var window = Xaml("HistoryWindow.xaml");
+        var window = Xaml("HistoryView.xaml");
         var setters = window.Descendants(Presentation + "DataTrigger").Select(trigger => (
             Value: (string?)trigger.Attribute("Value"),
             Brush: (string?)trigger.Descendants(Presentation + "Setter").First().Attribute("Value")));
@@ -240,7 +240,7 @@ public sealed class HistoryViewModelTests
     [Fact]
     public void TheRowContextMenuOffersBothRollbacks()
     {
-        var items = Xaml("HistoryWindow.xaml").Descendants(Presentation + "MenuItem")
+        var items = Xaml("HistoryView.xaml").Descendants(Presentation + "MenuItem")
             .Select(item => ((string?)item.Attribute("Header"), (string?)item.Attribute("Command"))).ToArray();
 
         Assert.Contains(("Checkout / Restore to Working Copy", "{Binding RestoreToWorkingCopyCommand}"), items);
@@ -284,10 +284,10 @@ public sealed class HistoryViewModelTests
     [Fact]
     public void EachDiffRowHasTheRestoreButton()
     {
-        var buttons = Xaml("HistoryWindow.xaml").Descendants(Presentation + "Button");
+        var buttons = Xaml("HistoryView.xaml").Descendants(Presentation + "Button");
 
-        Assert.Contains(buttons, button => (string?)button.Attribute("Command") == "{Binding DataContext.RestoreCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-            && (string?)button.Attribute("Content") == "{Binding DataContext.RestoreCardLabel, RelativeSource={RelativeSource AncestorType=Window}}");
+        Assert.Contains(buttons, button => (string?)button.Attribute("Command") == "{Binding DataContext.RestoreCardCommand, RelativeSource={RelativeSource AncestorType=local:HistoryView}}"
+            && (string?)button.Attribute("Content") == "{Binding DataContext.RestoreCardLabel, RelativeSource={RelativeSource AncestorType=local:HistoryView}}");
     }
 
     // ---- Slice 5: old vs new printing preview ----
@@ -328,11 +328,11 @@ public sealed class HistoryViewModelTests
     [Fact]
     public void ThePrintingPreviewShowsTheTwoImagesSideBySide()
     {
-        var images = Xaml("HistoryWindow.xaml").Descendants(Presentation + "Image")
+        var images = Xaml("HistoryView.xaml").Descendants(Presentation + "Image")
             .Select(image => (string?)image.Attribute("Source")).ToArray();
 
         Assert.Contains("{Binding OldImagePath, TargetNullValue={x:Null}}", images);
-        Assert.Contains(Xaml("HistoryWindow.xaml").Descendants(), element =>
+        Assert.Contains(Xaml("HistoryView.xaml").Descendants(), element =>
             element.Attributes().Any(attribute => attribute.Name.LocalName == "ToolTipService.IsEnabled" && attribute.Value == "{Binding IsPrintingChange}"));
         Assert.Contains("{Binding NewImagePath, TargetNullValue={x:Null}}", images);
     }

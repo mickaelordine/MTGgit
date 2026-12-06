@@ -142,6 +142,20 @@ public sealed class ImportExportTests
     }
 
     [Fact]
+    public async Task ABusyClipboardIsReportedInsteadOfCrashing()
+    {
+        var harness = Harness();
+        await ImportAsync(harness, "1 Krenko, Mob Boss");
+        var dialog = harness.CreateExportDeck();
+        await dialog.RefreshAsync();
+        harness.Clipboard.Fails = true; // another program holds the clipboard (CLIPBRD_E_CANT_OPEN)
+
+        dialog.CopyCommand.Execute(null);
+
+        Assert.Equal("The clipboard is busy (another program is using it). Try Copy again.", dialog.Status);
+    }
+
+    [Fact]
     public void TheHomeAndTheBuilderOfferImportAndExport()
     {
         var home = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/HomeView.xaml"));
@@ -154,8 +168,8 @@ public sealed class ImportExportTests
     [Fact]
     public void TheDialogsBindTheirText()
     {
-        var import = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/ImportDeckWindow.xaml"));
-        var export = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/ExportDeckWindow.xaml"));
+        var import = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/ImportDeckView.xaml"));
+        var export = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/ExportDeckView.xaml"));
 
         Assert.Contains(import.Descendants(Presentation + "TextBox"),
             box => (string?)box.Attribute("Text") == "{Binding Text, UpdateSourceTrigger=PropertyChanged}" && (string?)box.Attribute("AcceptsReturn") == "True");

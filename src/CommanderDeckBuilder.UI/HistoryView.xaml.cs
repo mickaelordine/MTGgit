@@ -1,13 +1,14 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 
 namespace CommanderDeckBuilder.UI;
 
-/// \brief Modal window of the deck history (bound to HistoryViewModel).
-public partial class HistoryWindow : Window
+/// \brief Deck history (bound to HistoryViewModel), shown inside the main window.
+public partial class HistoryView : UserControl
 {
-    /// \brief Initializes the window.
-    public HistoryWindow()
+    /// \brief Initializes the view.
+    public HistoryView()
     {
         InitializeComponent();
     }

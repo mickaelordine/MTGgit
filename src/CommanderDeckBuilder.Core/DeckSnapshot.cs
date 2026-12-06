@@ -84,6 +84,20 @@ public sealed class DeckSnapshot
         && left.Quantity == right.Quantity
         && left.Tags.SequenceEqual(right.Tags, StringComparer.Ordinal);
 
+    /// \brief Lists the cards of a deck that this snapshot does not contain at all (new to the deck since then).
+    /// \details More copies, another zone or another printing of a card already here are not new; Commanders are not listed.
+    /// \param deck The deck (usually the working copy compared with HEAD).
+    /// \return The Oracle ids of the new cards.
+    public IReadOnlySet<string> NewCardsIn(Deck deck)
+    {
+        ArgumentNullException.ThrowIfNull(deck);
+        var known = Entries.Select(entry => entry.OracleId).ToHashSet(StringComparer.Ordinal);
+        return deck.Entries
+            .Where(entry => entry.Zone != DeckZone.Commander && !known.Contains(entry.OracleId))
+            .Select(entry => entry.OracleId)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
     /// \brief Rebuilds deck entries from the snapshot.
     /// \return One new entry per snapshot entry.
     public IReadOnlyList<DeckCardEntry> ToEntries() => Entries.Select(entry => entry.ToEntry()).ToArray();

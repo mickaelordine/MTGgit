@@ -141,7 +141,7 @@ public sealed class DeckImportService
             deck.AddCard(card.Card.OracleId, printingId, zone, line.Tags, oracleCard);
             if (zone != DeckZone.Commander && line.Quantity > 1)
             {
-                deck.AddCopies(printingId, line.Quantity - 1);
+                deck.AddCopies(printingId, line.Quantity - 1, zone);
             }
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)

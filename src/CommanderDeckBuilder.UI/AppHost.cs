@@ -36,6 +36,7 @@ public static class AppHost
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<CardPreviewViewModel>();
         services.AddSingleton<CardSearchViewModel>();
+        services.AddSingleton<DialogHost>();
         services.AddSingleton<IDialogService, DialogService>();
         services.AddTransient<PrintingSelectorViewModel>();
         services.AddSingleton<Func<PrintingSelectorViewModel>>(provider => provider.GetRequiredService<PrintingSelectorViewModel>);

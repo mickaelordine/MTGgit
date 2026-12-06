@@ -38,7 +38,7 @@ public sealed class SqliteDatabaseInitializer
             Zone TEXT NOT NULL,
             Quantity INTEGER NOT NULL,
             Tags TEXT NOT NULL,
-            PRIMARY KEY (DeckId, PrintingId),
+            PRIMARY KEY (DeckId, PrintingId, Zone),
             FOREIGN KEY (DeckId) REFERENCES Decks (Id)
         );
 

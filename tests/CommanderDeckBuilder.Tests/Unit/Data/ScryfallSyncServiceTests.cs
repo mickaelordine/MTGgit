@@ -20,8 +20,9 @@ public sealed class Slice5ScryfallSyncServiceTests
         var service = new ScryfallSyncService(fixture.Paths, metadataClient, httpClient);
         var progress = new List<SyncProgress>();
 
+        // Progress<T> reports later on the thread pool (racy under load): record synchronously instead.
         var result = await service.SynchronizeAsync(
-            new Progress<SyncProgress>(progress.Add));
+            new SynchronousProgress<SyncProgress>(progress.Add));
 
         Assert.True(result.Downloaded);
         Assert.Contains(progress, item => item.CardsProcessed == 1);
@@ -304,4 +305,10 @@ public sealed class Slice5ScryfallSyncServiceTests
             }
         }
     }
+}
+
+/// \brief Reports progress on the caller's thread, so a test sees every report as soon as the work returns.
+internal sealed class SynchronousProgress<T>(Action<T> report) : IProgress<T>
+{
+    public void Report(T value) => report(value);
 }

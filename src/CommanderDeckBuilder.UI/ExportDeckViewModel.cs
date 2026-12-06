@@ -55,11 +55,19 @@ public sealed partial class ExportDeckViewModel : ObservableObject
 
     partial void OnIsPlainTextChanged(bool value) => CurrentRefresh = RefreshAsync();
 
+    /// \brief Copies the text; a clipboard held by another program is reported, never a crash.
     [RelayCommand]
     private void Copy()
     {
-        _clipboard.SetText(Text);
-        Status = "Copied to the clipboard.";
+        try
+        {
+            _clipboard.SetText(Text);
+            Status = "Copied to the clipboard.";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            Status = "The clipboard is busy (another program is using it). Try Copy again.";
+        }
     }
 }
 
@@ -71,9 +79,27 @@ public interface IClipboard
     void SetText(string text);
 }
 
-/// \brief The WPF clipboard.
+/// \brief The WPF clipboard; retries briefly while another program holds it.
 public sealed class WpfClipboard : IClipboard
 {
+    private const int Attempts = 5;
+
     /// <inheritdoc />
-    public void SetText(string text) => System.Windows.Clipboard.SetText(text);
+    /// \exception ExternalException The clipboard stayed busy for every attempt.
+    public void SetText(string text)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                // copy: false skips the Flush that fails when a clipboard viewer is reading at the same time.
+                System.Windows.Clipboard.SetDataObject(text, copy: false);
+                return;
+            }
+            catch (System.Runtime.InteropServices.ExternalException) when (attempt < Attempts)
+            {
+                Thread.Sleep(50);
+            }
+        }
+    }
 }

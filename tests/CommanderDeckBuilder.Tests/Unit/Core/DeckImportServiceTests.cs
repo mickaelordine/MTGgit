@@ -45,6 +45,27 @@ public sealed class DeckImportServiceTests
     }
 
     [Fact]
+    public async Task TheSamePrintingInTwoSectionsGivesTwoEntriesFlaggedOverTheCopyLimit()
+    {
+        var catalog = Catalog();
+
+        var result = await new DeckImportService(catalog).ImportAsync("""
+            Commander:
+            1 Krenko, Mob Boss
+            Deck:
+            1 Sol Ring (CMM) 214
+            Sideboard:
+            2 Sol Ring (CMM) 214
+            """);
+
+        var deck = Assert.IsType<Deck>(result.Deck);
+        Assert.Empty(result.Problems);
+        var rings = deck.Entries.Where(entry => entry.CardName == "Sol Ring").OrderBy(entry => entry.Zone).ToArray();
+        Assert.Equal([(DeckZone.Mainboard, 1), (DeckZone.Sideboard, 2)], rings.Select(entry => (entry.Zone, entry.Quantity)));
+        Assert.All(rings, entry => Assert.True(entry.HasCopyLimitViolation));
+    }
+
+    [Fact]
     public async Task AnUnknownPrintingFallsBackToTheLatestPrintingOfTheName()
     {
         var catalog = Catalog();

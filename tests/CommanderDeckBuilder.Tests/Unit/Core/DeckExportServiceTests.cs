@@ -47,6 +47,16 @@ public sealed class DeckExportServiceTests
     }
 
     [Fact]
+    public async Task ACommanderWithoutAPrintingIsStillInTheMoxfieldCommanderSection()
+    {
+        var deck = Deck.Create(new DeckCommander("Krenko, Mob Boss", ColorIdentity.Parse("R")));
+
+        var text = await new DeckExportService(new FakePrintingService()).ToMoxfieldAsync(deck);
+
+        Assert.Equal("COMMANDER:" + NewLine + "1 Krenko, Mob Boss", text);
+    }
+
+    [Fact]
     public async Task ThePlainTextExportListsCommandersThenTheMainboardByNameWithTotals()
     {
         var world = new World();

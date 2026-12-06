@@ -8,90 +8,89 @@ namespace CommanderDeckBuilder.UI;
 /// \param Top The distance from the top of the column.
 public readonly record struct ColumnSlot(int Column, double Top);
 
-/// \brief The column-flow rule: groups stack top to bottom; a group that does not fit the rest of the column starts the next one.
+/// \brief The column-flow rule: as many columns as fit the width; each group goes to the shortest column, so the
+///        view only grows downwards (never sideways) and a group is never split.
 public static class ColumnFlow
 {
-    /// \brief Places groups in columns, never splitting a group.
+    /// \brief How many columns of at least the given width fit.
+    /// \param width The available width; unknown or too small means one column.
+    /// \param minColumnWidth The narrowest a column may be.
+    /// \return At least one.
+    public static int ColumnsFor(double width, double minColumnWidth) =>
+        double.IsFinite(width) && minColumnWidth > 0 && width >= minColumnWidth
+            ? (int)Math.Floor(width / minColumnWidth)
+            : 1;
+
+    /// \brief Places groups, in display order, each into the currently shortest column (leftmost on a tie).
     /// \param heights The group heights, in display order.
-    /// \param columnHeight The column height; without a usable height every group stays in one column.
+    /// \param columns The number of columns (at least one).
     /// \return One slot per group.
-    public static IReadOnlyList<ColumnSlot> Place(IReadOnlyList<double> heights, double columnHeight)
+    public static IReadOnlyList<ColumnSlot> Place(IReadOnlyList<double> heights, int columns)
     {
         ArgumentNullException.ThrowIfNull(heights);
-        var bounded = double.IsFinite(columnHeight) && columnHeight > 0;
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        var bottoms = new double[columns];
         var slots = new ColumnSlot[heights.Count];
-        var column = 0;
-        var top = 0d;
         for (var i = 0; i < heights.Count; i++)
         {
-            if (bounded && top > 0 && top + heights[i] > columnHeight)
-            {
-                column++;
-                top = 0;
-            }
-
-            slots[i] = new ColumnSlot(column, top);
-            top += heights[i];
+            var column = Array.IndexOf(bottoms, bottoms.Min());
+            slots[i] = new ColumnSlot(column, bottoms[column]);
+            bottoms[column] += heights[i];
         }
 
         return slots;
     }
 }
 
-/// \brief Lays out deck groups in fixed-width columns that grow to the right (see ColumnFlow).
+/// \brief Lays out deck groups in columns that share the available width (see ColumnFlow); it never asks for more width.
 public sealed class ColumnFlowPanel : Panel
 {
-    /// \brief The width of every column.
-    public static readonly DependencyProperty ColumnWidthProperty = DependencyProperty.Register(
-        nameof(ColumnWidth), typeof(double), typeof(ColumnFlowPanel),
+    /// \brief The narrowest a column may be.
+    public static readonly DependencyProperty MinColumnWidthProperty = DependencyProperty.Register(
+        nameof(MinColumnWidth), typeof(double), typeof(ColumnFlowPanel),
         new FrameworkPropertyMetadata(280d, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
-    /// \brief The height groups fill before starting a new column (usually the visible height).
-    public static readonly DependencyProperty ColumnHeightProperty = DependencyProperty.Register(
-        nameof(ColumnHeight), typeof(double), typeof(ColumnFlowPanel),
-        new FrameworkPropertyMetadata(double.PositiveInfinity, FrameworkPropertyMetadataOptions.AffectsMeasure));
-
-    /// \brief Gets or sets the width of every column.
-    public double ColumnWidth
+    /// \brief Gets or sets the narrowest a column may be.
+    public double MinColumnWidth
     {
-        get => (double)GetValue(ColumnWidthProperty);
-        set => SetValue(ColumnWidthProperty, value);
-    }
-
-    /// \brief Gets or sets the height groups fill before starting a new column.
-    public double ColumnHeight
-    {
-        get => (double)GetValue(ColumnHeightProperty);
-        set => SetValue(ColumnHeightProperty, value);
+        get => (double)GetValue(MinColumnWidthProperty);
+        set => SetValue(MinColumnWidthProperty, value);
     }
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
+        var columns = ColumnFlow.ColumnsFor(availableSize.Width, MinColumnWidth);
+        var columnWidth = ColumnWidth(availableSize.Width, columns);
         foreach (UIElement child in InternalChildren)
         {
-            child.Measure(new Size(ColumnWidth, double.PositiveInfinity));
+            child.Measure(new Size(columnWidth, double.PositiveInfinity));
         }
 
-        var slots = Place();
-        var columns = slots.Count == 0 ? 0 : slots.Max(slot => slot.Column) + 1;
+        var slots = Place(columns);
         var height = slots.Select((slot, i) => slot.Top + InternalChildren[i].DesiredSize.Height).DefaultIfEmpty(0).Max();
-        return new Size(columns * ColumnWidth, height);
+        return new Size(columns * columnWidth, height);
     }
 
     /// <inheritdoc />
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var slots = Place();
+        var columns = ColumnFlow.ColumnsFor(finalSize.Width, MinColumnWidth);
+        var columnWidth = ColumnWidth(finalSize.Width, columns);
+        var slots = Place(columns);
         for (var i = 0; i < slots.Count; i++)
         {
             var child = InternalChildren[i];
-            child.Arrange(new Rect(slots[i].Column * ColumnWidth, slots[i].Top, ColumnWidth, child.DesiredSize.Height));
+            child.Arrange(new Rect(slots[i].Column * columnWidth, slots[i].Top, columnWidth, child.DesiredSize.Height));
         }
 
         return finalSize;
     }
 
-    private IReadOnlyList<ColumnSlot> Place() =>
-        ColumnFlow.Place(InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Height).ToArray(), ColumnHeight);
+    /// \brief The columns share the width; with no known width a column is MinColumnWidth wide.
+    private double ColumnWidth(double width, int columns) =>
+        double.IsFinite(width) && width >= MinColumnWidth ? width / columns : MinColumnWidth;
+
+    private IReadOnlyList<ColumnSlot> Place(int columns) =>
+        ColumnFlow.Place(InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Height).ToArray(), columns);
 }

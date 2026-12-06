@@ -285,6 +285,17 @@ public sealed partial class HomeViewModel : ObservableObject
                 : null,
             "The deck could not be moved");
 
+    /// \brief Deletes a deck (cards and history included) after the user confirms.
+    [RelayCommand]
+    private Task DeleteDeckAsync(DeckListItem? deck) =>
+        ChangeLibraryAsync(
+            () => deck is not null && _dialogs.Confirm(
+                    "Delete deck",
+                    $"Delete \"{deck.Name}\"? Its cards and its whole history will be lost. This cannot be undone.")
+                ? _decks.DeleteDeckAsync(deck.Id)
+                : null,
+            "The deck could not be deleted");
+
     [RelayCommand]
     private Task ToggleFavoriteAsync(DeckListItem? item) =>
         ChangeLibraryAsync(

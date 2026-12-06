@@ -1,17 +1,16 @@
-<Window x:Class="CommanderDeckBuilder.UI.HistoryWindow"
+<UserControl x:Class="CommanderDeckBuilder.UI.HistoryView"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
         mc:Ignorable="d"
-        d:DataContext="{d:DesignInstance Type=local:HistoryViewModel}"
-        Title="Deck history" Height="640" Width="1040" WindowStartupLocation="CenterOwner"
+        d:DataContext="{d:DesignInstance Type=local:HistoryViewModel}" Height="640" Width="1040"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource WindowForegroundBrush}">
-    <Window.Resources>
+    <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
-    </Window.Resources>
+    </UserControl.Resources>
     <Grid Margin="16">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="5*" />
@@ -116,7 +115,7 @@
                 <RadioButton Content="Diff with Working Copy" IsChecked="{Binding CompareWithWorkingCopy}" GroupName="DiffMode"
                              Foreground="{DynamicResource WindowForegroundBrush}" />
             </StackPanel>
-            <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" HorizontalAlignment="Right" Padding="14,4" Margin="0,12,0,0" />
+            <Button DockPanel.Dock="Bottom" Content="Close" Command="{x:Static local:DialogCommands.Cancel}" HorizontalAlignment="Right" Padding="14,4" Margin="0,12,0,0" />
             <ListBox ItemsSource="{Binding DiffRows}" HorizontalContentAlignment="Stretch">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type local:DiffRowViewModel}">
@@ -152,8 +151,8 @@
                             </TextBlock>
                             <TextBlock Grid.Column="1" Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <Button Grid.Column="2" Padding="8,1" Margin="8,2,0,2"
-                                    Content="{Binding DataContext.RestoreCardLabel, RelativeSource={RelativeSource AncestorType=Window}}"
-                                    Command="{Binding DataContext.RestoreCardCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    Content="{Binding DataContext.RestoreCardLabel, RelativeSource={RelativeSource AncestorType=local:HistoryView}}"
+                                    Command="{Binding DataContext.RestoreCardCommand, RelativeSource={RelativeSource AncestorType=local:HistoryView}}"
                                     CommandParameter="{Binding}" />
                         </Grid>
                     </DataTemplate>
@@ -161,4 +160,4 @@
             </ListBox>
         </DockPanel>
     </Grid>
-</Window>
+</UserControl>

@@ -111,23 +111,38 @@
         <Setter Property="Padding" Value="8,4" />
     </Style>
 
-    <!-- The default TabControl style forces black text on its content (the card lists): use the theme text color. -->
+    <!-- Zone switcher: the tabs sit in one rounded segmented strip above the content; theme text color
+         (the default TabControl style forces black text on its content, the card lists). -->
     <Style TargetType="TabControl">
         <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Margin="0,0,0,10" Padding="3"
+                                Background="{DynamicResource SurfaceAltBrush}" CornerRadius="10"
+                                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
+                            <TabPanel IsItemsHost="True" />
+                        </Border>
+                        <ContentPresenter ContentSource="SelectedContent" />
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
-    <!-- Zone tabs: flat, the selected one underlined with the identity accent. -->
+    <!-- One zone of the switcher: a pill; the selected one is raised and outlined with the identity accent. -->
     <Style TargetType="TabItem">
         <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
-        <Setter Property="Padding" Value="16,7" />
+        <Setter Property="Padding" Value="16,6" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,3"
-                            CornerRadius="6,6,0,0" Padding="{TemplateBinding Padding}" Margin="0,0,4,0">
+                    <Border x:Name="Frame" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
+                            CornerRadius="8" Padding="{TemplateBinding Padding}" Margin="1,0">
                         <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -136,8 +151,37 @@
                             <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+                            <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SurfaceBrush}" />
                             <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- On/off option shown as a pill (e.g. "Group by #tag"): outlined with the identity accent when on. -->
+    <Style x:Key="PillToggle" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
+        <Setter Property="Padding" Value="14,6" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Frame" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                            BorderThickness="1" CornerRadius="16" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
+                            <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SurfaceBrush}" />
                             <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
                             <Setter Property="FontWeight" Value="SemiBold" />
                         </Trigger>

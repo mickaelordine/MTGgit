@@ -37,6 +37,14 @@ public sealed class DeckExportService
                 lines.Add(await MoxfieldLineAsync(entry));
             }
 
+            if (zone == DeckZone.Commander)
+            {
+                // A Commander whose printing was unknown at creation has no Commander-zone entry: write it by name.
+                lines.AddRange(deck.Commanders
+                    .Where(commander => !deck.Entries.Any(entry => entry.Zone == DeckZone.Commander && entry.CardName == commander.Name))
+                    .Select(commander => $"1 {commander.Name}"));
+            }
+
             if (lines.Count > 1)
             {
                 blocks.Add(string.Join(Environment.NewLine, lines));

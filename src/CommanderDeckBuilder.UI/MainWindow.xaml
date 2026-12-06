@@ -78,5 +78,32 @@
                 </Button>
             </DockPanel>
         </Border>
+
+        <!-- Dialogs: shown inside this window over a dimmed backdrop, the last one on top (DialogHost). -->
+        <ItemsControl x:Name="DialogLayer" Grid.RowSpan="2" ItemsSource="{Binding Frames}" Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <Grid />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid Tag="{Binding}" Loaded="DialogFrame_Loaded" KeyboardNavigation.TabNavigation="Cycle"
+                          KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
+                        <Rectangle Fill="{DynamicResource OverlayBackdropBrush}" />
+                        <Viewbox StretchDirection="DownOnly" Margin="32">
+                            <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                                    BorderThickness="1" CornerRadius="12" Padding="4">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                               Margin="16,12,16,0" Foreground="{DynamicResource WindowForegroundBrush}" />
+                                    <ContentPresenter Content="{Binding Content}" />
+                                </DockPanel>
+                            </Border>
+                        </Viewbox>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
     </Grid>
 </Window>

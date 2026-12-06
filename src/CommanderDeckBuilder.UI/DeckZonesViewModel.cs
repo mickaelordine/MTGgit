@@ -34,6 +34,10 @@ public sealed partial class DeckZonesViewModel : ObservableObject
         Refresh();
     }
 
+    /// \brief Gets the cards not in the last commit (their rows are green).
+    [ObservableProperty]
+    private IReadOnlySet<string> _newCardIds = new HashSet<string>();
+
     /// \brief Gets the zone tabs (Mainboard, Sideboard, Considering); empty while no deck is open.
     public ObservableCollection<DeckListViewModel> Tabs { get; } = [];
 
@@ -59,6 +63,9 @@ public sealed partial class DeckZonesViewModel : ObservableObject
 
     private void Refresh()
     {
+        NewCardIds = _session.Deck is { } deck && _session.Head is { } head
+            ? head.Snapshot.NewCardsIn(deck)
+            : new HashSet<string>();
         if (!ReferenceEquals(_shownDeck, _session.Deck))
         {
             _shownDeck = _session.Deck;
@@ -86,7 +93,7 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     private static bool IsInThe99(DeckCardEntry? entry) => entry is not null && entry.Zone != DeckZone.Commander;
 
     [RelayCommand(CanExecute = nameof(IsInThe99))]
-    private void Increment(DeckCardEntry? entry) => Edit(entry, (deck, printing) => deck.IncrementCard(printing));
+    private void Increment(DeckCardEntry? entry) => Edit(entry, (deck, printing, zone) => deck.IncrementCard(printing, zone));
 
     [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void AddMore(DeckCardEntry? entry)
@@ -98,17 +105,17 @@ public sealed partial class DeckZonesViewModel : ObservableObject
 
         if (CopyCountPrompt.TryAsk(_dialogs, entry.CardName, out var count, out var error))
         {
-            Edit(entry, (deck, printing) => deck.AddCopies(printing, count));
+            Edit(entry, (deck, printing, zone) => deck.AddCopies(printing, count, zone));
         }
 
         ErrorMessage = error;
     }
 
     [RelayCommand(CanExecute = nameof(IsInThe99))]
-    private void Decrement(DeckCardEntry? entry) => Edit(entry, (deck, printing) => deck.DecrementCard(printing));
+    private void Decrement(DeckCardEntry? entry) => Edit(entry, (deck, printing, zone) => deck.DecrementCard(printing, zone));
 
     [RelayCommand(CanExecute = nameof(IsInThe99))]
-    private void Remove(DeckCardEntry? entry) => Edit(entry, (deck, printing) => deck.RemoveCard(printing));
+    private void Remove(DeckCardEntry? entry) => Edit(entry, (deck, printing, zone) => deck.RemoveCard(printing, zone));
 
     [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void MoveToMainboard(DeckCardEntry? entry) => Move(entry, DeckZone.Mainboard);
@@ -138,19 +145,20 @@ public sealed partial class DeckZonesViewModel : ObservableObject
         var chosen = selector.SelectedOption.Printing.ScryfallId.ToString("D");
         if (chosen != current)
         {
-            _session.Edit(deck => deck.ChangePrinting(current, chosen));
+            _session.Edit(deck => deck.ChangePrinting(current, chosen, entry.Zone));
         }
     }
 
     private void Move(DeckCardEntry? entry, DeckZone zone) =>
-        Edit(entry, (deck, printing) => deck.MoveCard(printing, zone));
+        Edit(entry, (deck, printing, from) => deck.MoveCard(printing, zone, from));
 
-    private void Edit(DeckCardEntry? entry, Action<Deck, string> change)
+    /// \brief Applies a change to one entry, identified by its printing and its zone.
+    private void Edit(DeckCardEntry? entry, Action<Deck, string, DeckZone> change)
     {
         ErrorMessage = null;
         if (entry is not null)
         {
-            _session.Edit(deck => change(deck, entry.SelectedPrintingScryfallId));
+            _session.Edit(deck => change(deck, entry.SelectedPrintingScryfallId, entry.Zone));
         }
     }
 }

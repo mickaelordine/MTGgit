@@ -197,6 +197,27 @@ public sealed class SqliteDeckRepository : IDeckRepository
             cancellationToken: cancellationToken));
     }
 
+    /// <inheritdoc />
+    /// \details One transaction; the history tables (DeckCommits, DeckBranches) live in the same database.
+    public async Task DeleteDeckAsync(Guid deckId, CancellationToken cancellationToken = default)
+    {
+        var arguments = new { Id = deckId.ToString("D") };
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        foreach (var sql in new[]
+        {
+            "DELETE FROM DeckCards WHERE DeckId = @Id",
+            "DELETE FROM DeckBranches WHERE DeckId = @Id",
+            "DELETE FROM DeckCommits WHERE DeckId = @Id",
+            "DELETE FROM Decks WHERE Id = @Id",
+        })
+        {
+            await connection.ExecuteAsync(new CommandDefinition(sql, arguments, transaction, cancellationToken: cancellationToken));
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     private const string SelectDecks =
         """
         SELECT

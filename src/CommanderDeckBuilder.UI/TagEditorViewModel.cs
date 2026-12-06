@@ -107,7 +107,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
         var usage = new TagUsage(tag.Value, deckId, _time.GetUtcNow());
         ErrorMessage = null;
         NewTag = string.Empty;
-        _session.Edit(deck => deck.AddTag(entry.SelectedPrintingScryfallId, usage.Tag));
+        _session.Edit(deck => deck.AddTag(entry.SelectedPrintingScryfallId, usage.Tag, entry.Zone));
         try
         {
             await _usages.RecordAsync(usage);
@@ -139,7 +139,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
     {
         if (SelectedEntry is { } entry && tag is not null)
         {
-            _session.Edit(deck => deck.RemoveTag(entry.SelectedPrintingScryfallId, tag));
+            _session.Edit(deck => deck.RemoveTag(entry.SelectedPrintingScryfallId, tag, entry.Zone));
         }
     }
 

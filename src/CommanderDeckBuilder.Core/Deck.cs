@@ -127,7 +127,8 @@ public sealed class Deck
     }
 
     /// <summary>
-    /// Adds a card to a zone, incrementing an existing entry for the same oracle and printing.
+    /// Adds a card to a zone, incrementing the existing entry for the same printing in that zone.
+    /// The same printing in another zone is a separate entry (copies still count across zones).
     /// </summary>
     public void AddCard(
         string oracleId,
@@ -159,7 +160,8 @@ public sealed class Deck
 
         var existingEntry = _entries.SingleOrDefault(entry =>
             entry.OracleId.Equals(oracleId, StringComparison.Ordinal)
-            && entry.SelectedPrintingScryfallId.Equals(selectedPrintingScryfallId, StringComparison.Ordinal));
+            && entry.SelectedPrintingScryfallId.Equals(selectedPrintingScryfallId, StringComparison.Ordinal)
+            && entry.Zone == zone);
 
         if (existingEntry is not null)
         {
@@ -189,17 +191,20 @@ public sealed class Deck
     /// <summary>
     /// Increments the quantity of the entry for the selected printing.
     /// </summary>
-    public void IncrementCard(string selectedPrintingScryfallId) => AddCopies(selectedPrintingScryfallId, 1);
+    /// <param name="selectedPrintingScryfallId">The entry's printing.</param>
+    /// <param name="zone">The entry's zone; needed only when the printing sits in more than one zone.</param>
+    public void IncrementCard(string selectedPrintingScryfallId, DeckZone? zone = null) => AddCopies(selectedPrintingScryfallId, 1, zone);
 
     /// <summary>
     /// Adds several copies to the entry for the selected printing.
     /// </summary>
     /// <param name="selectedPrintingScryfallId">The entry's printing.</param>
     /// <param name="count">How many copies to add (at least one).</param>
-    public void AddCopies(string selectedPrintingScryfallId, int count)
+    /// <param name="zone">The entry's zone; needed only when the printing sits in more than one zone.</param>
+    public void AddCopies(string selectedPrintingScryfallId, int count, DeckZone? zone = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
-        var entry = GetNonCommanderEntry(selectedPrintingScryfallId);
+        var entry = GetNonCommanderEntry(selectedPrintingScryfallId, zone);
         for (var copy = 0; copy < count; copy++)
         {
             entry.IncrementQuantity();
@@ -213,9 +218,9 @@ public sealed class Deck
     /// Decrements the quantity of the entry for the selected printing.
     /// The entry is removed when its last copy is decremented.
     /// </summary>
-    public void DecrementCard(string selectedPrintingScryfallId)
+    public void DecrementCard(string selectedPrintingScryfallId, DeckZone? zone = null)
     {
-        var entry = GetNonCommanderEntry(selectedPrintingScryfallId);
+        var entry = GetNonCommanderEntry(selectedPrintingScryfallId, zone);
         if (!entry.DecrementQuantity())
         {
             _entries.Remove(entry);
@@ -227,41 +232,64 @@ public sealed class Deck
     /// <summary>
     /// Removes every copy represented by the entry for the selected printing.
     /// </summary>
-    public void RemoveCard(string selectedPrintingScryfallId)
+    public void RemoveCard(string selectedPrintingScryfallId, DeckZone? zone = null)
     {
-        _entries.Remove(GetNonCommanderEntry(selectedPrintingScryfallId));
+        _entries.Remove(GetNonCommanderEntry(selectedPrintingScryfallId, zone));
         MarkDirty();
         Revalidate();
     }
 
     /// <summary>
-    /// Moves an entry to another deck zone without changing its card data.
+    /// Moves an entry to another deck zone without changing its card data;
+    /// when the destination already holds the same printing the two entries merge.
     /// </summary>
-    public void MoveCard(string selectedPrintingScryfallId, DeckZone destination)
+    /// <param name="selectedPrintingScryfallId">The entry's printing.</param>
+    /// <param name="destination">The zone to move to.</param>
+    /// <param name="zone">The entry's current zone; needed only when the printing sits in more than one zone.</param>
+    public void MoveCard(string selectedPrintingScryfallId, DeckZone destination, DeckZone? zone = null)
     {
-        var entry = GetNonCommanderEntry(selectedPrintingScryfallId);
+        var entry = GetNonCommanderEntry(selectedPrintingScryfallId, zone);
         if (destination == DeckZone.Commander)
         {
             throw new InvalidOperationException(OnlyCommandersMessage);
         }
 
-        MarkDirtyIf(entry.Zone != destination);
-        entry.MoveTo(destination);
+        if (entry.Zone == destination)
+        {
+            return;
+        }
+
+        if (FindEntry(selectedPrintingScryfallId, destination) is { } target)
+        {
+            target.MergeFrom(entry);
+            _entries.Remove(entry);
+        }
+        else
+        {
+            entry.MoveTo(destination);
+        }
+
+        MarkDirty();
         Revalidate();
     }
 
     /// <summary>
     /// Changes the selected printing for an existing entry.
     /// </summary>
+    /// <param name="currentPrintingScryfallId">The entry's printing.</param>
+    /// <param name="selectedPrintingScryfallId">The printing to switch to; an entry already using it in the same zone absorbs this one.</param>
+    /// <param name="zone">The entry's zone; needed only when the printing sits in more than one zone.</param>
     public void ChangePrinting(
         string currentPrintingScryfallId,
-        string selectedPrintingScryfallId)
+        string selectedPrintingScryfallId,
+        DeckZone? zone = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(selectedPrintingScryfallId);
 
-        var source = GetEntry(currentPrintingScryfallId);
+        var source = GetEntry(currentPrintingScryfallId, zone);
         var target = _entries.SingleOrDefault(entry =>
             !ReferenceEquals(entry, source)
+            && entry.Zone == source.Zone
             && entry.SelectedPrintingScryfallId.Equals(
                 selectedPrintingScryfallId,
                 StringComparison.Ordinal));
@@ -289,14 +317,14 @@ public sealed class Deck
     /// <summary>
     /// Adds a custom tag to an existing entry.
     /// </summary>
-    public void AddTag(string selectedPrintingScryfallId, string tag) =>
-        MarkDirtyIf(GetEntry(selectedPrintingScryfallId).AddTag(tag));
+    public void AddTag(string selectedPrintingScryfallId, string tag, DeckZone? zone = null) =>
+        MarkDirtyIf(GetEntry(selectedPrintingScryfallId, zone).AddTag(tag));
 
     /// <summary>
     /// Removes a custom tag from an existing entry.
     /// </summary>
-    public void RemoveTag(string selectedPrintingScryfallId, string tag) =>
-        MarkDirtyIf(GetEntry(selectedPrintingScryfallId).RemoveTag(tag));
+    public void RemoveTag(string selectedPrintingScryfallId, string tag, DeckZone? zone = null) =>
+        MarkDirtyIf(GetEntry(selectedPrintingScryfallId, zone).RemoveTag(tag));
 
     /// <summary>
     /// Replaces every entry with a stored state (a commit being restored); the deck is dirty only if something differs.
@@ -390,25 +418,36 @@ public sealed class Deck
     /// <summary>
     /// Gets an entry whose quantity or zone may change: the Commander card stays in its zone with one copy.
     /// </summary>
-    private DeckCardEntry GetNonCommanderEntry(string selectedPrintingScryfallId)
+    private DeckCardEntry GetNonCommanderEntry(string selectedPrintingScryfallId, DeckZone? zone)
     {
-        var entry = GetEntry(selectedPrintingScryfallId);
+        var entry = GetEntry(selectedPrintingScryfallId, zone);
         return entry.Zone == DeckZone.Commander
             ? throw new InvalidOperationException($"{entry.CardName} is the Commander: it stays in the Commander zone.")
             : entry;
     }
 
-    private DeckCardEntry GetEntry(string selectedPrintingScryfallId)
+    /// <summary>
+    /// Finds the entry of a printing; the zone picks one when the printing sits in several zones.
+    /// </summary>
+    private DeckCardEntry GetEntry(string selectedPrintingScryfallId, DeckZone? zone)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(selectedPrintingScryfallId);
 
-        return _entries.SingleOrDefault(entry =>
-            entry.SelectedPrintingScryfallId.Equals(
-                selectedPrintingScryfallId,
-                StringComparison.Ordinal))
-            ?? throw new InvalidOperationException(
-                $"No deck card entry uses printing '{selectedPrintingScryfallId}'.");
+        var matches = _entries.Where(entry =>
+            entry.SelectedPrintingScryfallId.Equals(selectedPrintingScryfallId, StringComparison.Ordinal)
+            && (zone is null || entry.Zone == zone)).ToArray();
+        return matches.Length switch
+        {
+            1 => matches[0],
+            0 => throw new InvalidOperationException($"No deck card entry uses printing '{selectedPrintingScryfallId}'."),
+            _ => throw new InvalidOperationException($"{matches[0].CardName} uses this printing in more than one zone: say which zone."),
+        };
     }
+
+    private DeckCardEntry? FindEntry(string selectedPrintingScryfallId, DeckZone zone) =>
+        _entries.SingleOrDefault(entry =>
+            entry.SelectedPrintingScryfallId.Equals(selectedPrintingScryfallId, StringComparison.Ordinal)
+            && entry.Zone == zone);
 
     /// <summary>
     /// Determines whether Commander and Mainboard entries total exactly 100 cards.

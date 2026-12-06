@@ -1,12 +1,11 @@
-<Window x:Class="CommanderDeckBuilder.UI.ImportDeckWindow"
+<UserControl x:Class="CommanderDeckBuilder.UI.ImportDeckView"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
         mc:Ignorable="d"
-        d:DataContext="{d:DesignInstance Type=local:ImportDeckViewModel}"
-        Title="Import a deck" Height="560" Width="620" WindowStartupLocation="CenterOwner"
+        d:DataContext="{d:DesignInstance Type=local:ImportDeckViewModel}" Height="560" Width="620"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource WindowForegroundBrush}">
     <DockPanel Margin="16">
@@ -17,7 +16,7 @@
             <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Leave empty to name the deck after its Commander" />
         </DockPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Content="Close" IsCancel="True" Padding="14,4" Margin="0,0,8,0" />
+            <Button Content="Close" Command="{x:Static local:DialogCommands.Cancel}" Padding="14,4" Margin="0,0,8,0" />
             <Button Content="Import" IsDefault="True" Padding="14,4" Command="{Binding ImportCommand}"
                     Background="{DynamicResource ThemeAccentBrush}" />
         </StackPanel>
@@ -37,4 +36,4 @@
         <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="False"
                  VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" />
     </DockPanel>
-</Window>
+</UserControl>

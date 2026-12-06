@@ -7,9 +7,10 @@
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}">
     <UserControl.Resources>
+        <local:SetContainsConverter x:Key="SetContains" />
         <!-- One deck entry row: violation dot, quantity, name; actions on right-click. -->
         <DataTemplate x:Key="DeckEntryTemplate">
-            <Border BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="3,0,0,0"
+            <Border BorderThickness="3,0,0,0"
                     CornerRadius="4" Margin="0,1" Padding="8,4" Cursor="Hand"
                     MouseEnter="DeckEntry_MouseEnter"
                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}">
@@ -17,7 +18,20 @@
                     <!-- Hover feedback; right-click opens the actions. -->
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource ThemeCardBorderBrush}" />
                         <Style.Triggers>
+                            <!-- A card that is not in the last commit is green until it is committed. -->
+                            <DataTrigger Value="True">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource SetContains}">
+                                        <Binding Path="OracleId" />
+                                        <Binding Path="Tag.Zones.NewCardIds" RelativeSource="{RelativeSource Self}" />
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter Property="Background" Value="{DynamicResource AddedBackgroundBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource AddedBrush}" />
+                                <Setter Property="ToolTip" Value="New since the last commit" />
+                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
                             </Trigger>
@@ -277,12 +291,13 @@
                         </TextBlock.Style>
                     </TextBlock>
 
-                    <DockPanel Visibility="{Binding HasDeck, Converter={StaticResource BoolToVisibility}}">
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-                        <CheckBox Content="Group by #tag" IsChecked="{Binding Zones.TagsEnabled}" VerticalAlignment="Center"
-                                  Foreground="{DynamicResource WindowForegroundBrush}" />
-                        <TextBlock Text="{Binding Zones.ErrorMessage}" Margin="16,0,0,0" VerticalAlignment="Center"
+                    <Grid Visibility="{Binding HasDeck, Converter={StaticResource BoolToVisibility}}">
+                    <!-- Same row as the zone switcher (top right): the grouping toggle and the last refused action. -->
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="1">
+                        <TextBlock Text="{Binding Zones.ErrorMessage}" Margin="0,0,12,0" VerticalAlignment="Center"
                                    FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                        <ToggleButton Content="#  Group by tag" IsChecked="{Binding Zones.TagsEnabled}" Style="{StaticResource PillToggle}"
+                                      ToolTip="Group the cards by #tag instead of by card type" />
                     </StackPanel>
                     <TabControl ItemsSource="{Binding Zones.Tabs}" SelectedItem="{Binding Zones.SelectedTab}" Background="Transparent" BorderThickness="0">
                         <TabControl.ItemContainerStyle>
@@ -293,13 +308,12 @@
                         </TabControl.ItemContainerStyle>
                         <TabControl.ContentTemplate>
                             <DataTemplate>
-                                <!-- Groups flow down, then into new columns to the right (never split). -->
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                                <!-- Groups fill the columns that fit the width (shortest column first); only vertical scrolling. -->
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                     <ItemsControl ItemsSource="{Binding Groups}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <local:ColumnFlowPanel ColumnWidth="280"
-                                                                       ColumnHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+                                                <local:ColumnFlowPanel MinColumnWidth="280" />
                                             </ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
@@ -316,7 +330,7 @@
                             </DataTemplate>
                         </TabControl.ContentTemplate>
                     </TabControl>
-                    </DockPanel>
+                    </Grid>
                 </Grid>
             </Border>
         </Grid>

@@ -67,4 +67,9 @@ public interface IDeckRepository
     /// \param folderId The destination folder, or null for the top level.
     /// \param cancellationToken Cancels the database work.
     Task MoveDeckAsync(Guid deckId, Guid? folderId, CancellationToken cancellationToken = default);
+
+    /// \brief Deletes a deck for good: the deck, its cards and its whole version history.
+    /// \param deckId The deck.
+    /// \param cancellationToken Cancels the database work.
+    Task DeleteDeckAsync(Guid deckId, CancellationToken cancellationToken = default);
 }

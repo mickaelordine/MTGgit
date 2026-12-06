@@ -155,7 +155,7 @@ public sealed class DeckCardOperationsTests
     public void ChangePrintingMergesWhenTargetPrintingAlreadyExists()
     {
         var deck = CreateDeck();
-        deck.AddCard("Card", "printing-1", DeckZone.Mainboard, ["#Ramp"]);
+        deck.AddCard("Card", "printing-1", DeckZone.Sideboard, ["#Ramp"]);
         deck.AddCard("Card", "printing-2", DeckZone.Sideboard, ["#Tutor"]);
 
         deck.ChangePrinting("printing-1", "printing-2");
@@ -415,7 +415,7 @@ public sealed class DeckCardOperationsTests
         deck.AddCard(
             "Card",
             "printing-1",
-            DeckZone.Sideboard,
+            DeckZone.Mainboard,
             ["#Ramp"]);
 
         Assert.True(deck.IsDirty);
@@ -427,7 +427,7 @@ public sealed class DeckCardOperationsTests
     {
         var deck = CreateDeck();
         deck.AddCard("Card", "printing-1", DeckZone.Mainboard);
-        deck.AddCard("Card", "printing-2", DeckZone.Sideboard, ["#Wincon"]);
+        deck.AddCard("Card", "printing-2", DeckZone.Mainboard, ["#Wincon"]);
         deck.MarkAsClean();
 
         deck.ChangePrinting("printing-2", "printing-1");

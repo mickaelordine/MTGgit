@@ -187,7 +187,7 @@ public sealed class DeckSession
             deck.AddCard(card.OracleId, printingId, DeckZone.Mainboard, oracleCard: OracleCard.From(card));
             if (count > 1)
             {
-                deck.AddCopies(printingId, count - 1);
+                deck.AddCopies(printingId, count - 1, DeckZone.Mainboard);
             }
         });
     }

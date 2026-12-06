@@ -210,7 +210,17 @@ internal sealed class FakeClipboard : IClipboard
 {
     public string? Text { get; private set; }
 
-    public void SetText(string text) => Text = text;
+    public bool Fails { get; set; }
+
+    public void SetText(string text)
+    {
+        if (Fails)
+        {
+            throw new System.Runtime.InteropServices.COMException("OpenClipboard failed", unchecked((int)0x800401D0));
+        }
+
+        Text = text;
+    }
 }
 
 /// \brief Builds the main view model over fakes so tests only state what they care about.
@@ -357,6 +367,13 @@ internal sealed class FakeDeckRepository : IDeckRepository
     public Task MoveDeckAsync(Guid deckId, Guid? folderId, CancellationToken cancellationToken = default)
     {
         DeckFolders[deckId] = folderId;
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteDeckAsync(Guid deckId, CancellationToken cancellationToken = default)
+    {
+        Saved.Remove(deckId);
+        DeckFolders.Remove(deckId);
         return Task.CompletedTask;
     }
 
