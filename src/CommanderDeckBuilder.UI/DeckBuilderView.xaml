@@ -49,12 +49,18 @@
                     </ContextMenu>
                 </Border.ContextMenu>
                 <DockPanel>
-                    <Ellipse Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center"
-                             Fill="#FF3B30"
+                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center"
+                             Fill="{DynamicResource ViolationBrush}"
                              ToolTip="Color Identity Violation: Card colors exceed Commander's Color Identity"
                              Visibility="{Binding HasColorIdentityViolation, Converter={StaticResource BoolToVisibility}}" />
-                    <TextBlock Text="{Binding Quantity}" Width="24" VerticalAlignment="Center" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding CardName}" VerticalAlignment="Center" />
+                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center"
+                             Fill="{DynamicResource WarningBrush}"
+                             ToolTip="Exceeds the copy limit"
+                             Visibility="{Binding HasCopyLimitViolation, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding Quantity}" Width="26" VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
+                               Foreground="{DynamicResource ThemeAccentBrush}" />
+                    <TextBlock Text="{Binding CardName}" VerticalAlignment="Center" FontSize="14"
+                               Foreground="{DynamicResource WindowForegroundBrush}" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
             </Border>
         </DataTemplate>

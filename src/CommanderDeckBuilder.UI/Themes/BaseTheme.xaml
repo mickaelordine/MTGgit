@@ -9,6 +9,9 @@
     <SolidColorBrush x:Key="MutedForegroundBrush" Color="#FF9AA0A6" />
     <SolidColorBrush x:Key="DividerBrush" Color="#FF3C4043" />
     <SolidColorBrush x:Key="AccentBrush" Color="#FF8AB4F8" />
+    <!-- Deck entry dots: red = color identity violation, yellow = over the copy limit. -->
+    <SolidColorBrush x:Key="ViolationBrush" Color="#FFFF453A" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FFFFD60A" />
 
     <!-- Commander identity palette: design-time defaults mirroring IdentityPalette's Colorless palette. Replaced at runtime by ColorIdentityThemeService. -->
     <SolidColorBrush x:Key="ThemePrimaryBrush" Color="#FFA6A6A6" />

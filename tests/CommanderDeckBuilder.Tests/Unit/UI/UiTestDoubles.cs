@@ -236,7 +236,7 @@ internal sealed class UiHarness
 
     public CardSearchViewModel CreateCardSearch() => new(Session, Search, Printings, Dialogs, Time);
 
-    public NewDeckViewModel CreateNewDeck() => new(Search);
+    public NewDeckViewModel CreateNewDeck() => new(Search, Time);
 
     /// \brief Opens the builder on a new deck led by the Commander, named after it.
     public static async Task<MainWindowViewModel> WithCommanderAsync(UiHarness harness, CardSearchResult commander)

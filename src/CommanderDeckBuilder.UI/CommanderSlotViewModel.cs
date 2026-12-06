@@ -5,29 +5,35 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CommanderDeckBuilder.UI;
 
-/// \brief One Commander slot of the new-deck dialog: searches the Commander catalog and reports the chosen card.
+/// \brief One Commander slot of the new-deck dialog: suggests Commanders as the user types and reports the chosen card.
 public sealed partial class CommanderSlotViewModel : ObservableObject
 {
     private static readonly ColorIdentity AnyIdentity = ColorIdentity.Parse("W,U,B,R,G");
 
-    private readonly ICardSearchService _search;
     private readonly Action<CardSearchResult> _onSelected;
     private readonly Func<CardSearchResult, bool> _accepts;
+    private readonly DebouncedSearch _debounce;
 
     /// \brief Creates a Commander slot.
     /// \param search The card search service.
     /// \param onSelected Called with the Commander the user picks.
+    /// \param time The clock driving the typing pause (same delay as the card search).
     /// \param accepts Optional filter on the Commanders this slot offers (e.g. only valid partners).
     public CommanderSlotViewModel(
         ICardSearchService search,
         Action<CardSearchResult> onSelected,
+        TimeProvider time,
         Func<CardSearchResult, bool>? accepts = null)
     {
         ArgumentNullException.ThrowIfNull(search);
         ArgumentNullException.ThrowIfNull(onSelected);
-        _search = search;
+        ArgumentNullException.ThrowIfNull(time);
         _onSelected = onSelected;
         _accepts = accepts ?? (_ => true);
+        _debounce = new DebouncedSearch(
+            time,
+            query => search.SearchCardsAsync(query, AnyIdentity, enforceColorIdentity: false, onlyCommanders: true),
+            Show);
     }
 
     /// \brief Gets or sets the text typed in the slot's search box.
@@ -37,20 +43,13 @@ public sealed partial class CommanderSlotViewModel : ObservableObject
     /// \brief Gets the Commanders matching the last search.
     public ObservableCollection<CardSearchResult> Results { get; } = [];
 
-    [RelayCommand]
-    private async Task SearchAsync()
-    {
-        if (string.IsNullOrWhiteSpace(Query))
-        {
-            Results.Clear();
-            return;
-        }
+    /// \brief Gets the search started by the last change of the query (completed when idle).
+    public Task CurrentSearch => _debounce.Current;
 
-        var results = await _search.SearchCardsAsync(
-            Query,
-            AnyIdentity,
-            enforceColorIdentity: false,
-            onlyCommanders: true);
+    partial void OnQueryChanged(string value) => _debounce.Submit(value);
+
+    private void Show(IReadOnlyList<CardSearchResult> results)
+    {
         Results.Clear();
         foreach (var result in results.Where(_accepts))
         {
@@ -73,8 +72,10 @@ public sealed partial class CommanderSlotViewModel : ObservableObject
             return;
         }
 
-        Results.Clear();
+        // The box now shows the picked Commander: that is not a search.
         Query = commander.Name;
+        _debounce.Invalidate();
+        Results.Clear();
         _onSelected(commander);
     }
 }

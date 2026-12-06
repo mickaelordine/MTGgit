@@ -13,11 +13,12 @@ public sealed partial class NewDeckViewModel : ObservableObject
 
     /// \brief Creates the dialog.
     /// \param search The card search service (Commander search).
-    public NewDeckViewModel(ICardSearchService search)
+    /// \param time The clock driving the search-as-you-type pause.
+    public NewDeckViewModel(ICardSearchService search, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(search);
-        PrimaryCommander = new CommanderSlotViewModel(search, SelectPrimary);
-        SecondaryCommander = new CommanderSlotViewModel(search, SelectSecondary, IsValidSecond);
+        PrimaryCommander = new CommanderSlotViewModel(search, SelectPrimary, time);
+        SecondaryCommander = new CommanderSlotViewModel(search, SelectSecondary, time, IsValidSecond);
     }
 
     /// \brief Gets the primary Commander slot.

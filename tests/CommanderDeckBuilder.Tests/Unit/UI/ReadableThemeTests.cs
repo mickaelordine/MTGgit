@@ -29,7 +29,35 @@ public sealed class ReadableThemeTests
         });
     }
 
+    [Fact]
+    public void TheZoneTabsShowTheirCardsInTheThemeTextColor()
+    {
+        Sta.Run(() =>
+        {
+            var panel = new Border();
+            panel.Resources.MergedDictionaries.Add(Dictionary("Themes/BaseTheme.xaml"));
+            panel.Resources.MergedDictionaries.Add(Dictionary("Themes/Controls.xaml"));
+            panel.Style = (Style)panel.FindResource("PanelBorder");
+            var tabs = new TabControl();
+            panel.Child = tabs;
+
+            // The TabControl's default style sets black text, which every card name in a tab inherits.
+            Assert.Equal(((SolidColorBrush)panel.FindResource("WindowForegroundBrush")).Color, ((SolidColorBrush)tabs.Foreground).Color);
+        });
+    }
+
+    [Fact]
+    public void CardNamesInTheDeckAreDrawnInTheThemeTextColor()
+    {
+        var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
+        var name = view.Descendants(Presentation + "TextBlock").Single(text => (string?)text.Attribute("Text") == "{Binding CardName}");
+
+        Assert.Equal("{DynamicResource WindowForegroundBrush}", (string?)name.Attribute("Foreground"));
+        Assert.Equal("14", (string?)name.Attribute("FontSize"));
+    }
+
     [Theory]
+    [InlineData("TabControl")]
     [InlineData("Button")]
     [InlineData("TabItem")]
     [InlineData("ContextMenu")]

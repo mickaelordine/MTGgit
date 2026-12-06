@@ -9,15 +9,13 @@ namespace CommanderDeckBuilder.UI;
 public sealed partial class CardSearchViewModel : ObservableObject
 {
     /// \brief How long typing must pause before a search runs.
-    public static readonly TimeSpan DebounceDelay = TimeSpan.FromMilliseconds(250);
+    public static readonly TimeSpan DebounceDelay = DebouncedSearch.Delay;
 
     private readonly DeckSession _session;
     private readonly ICardSearchService _search;
     private readonly IPrintingService _printings;
     private readonly IDialogService _dialogs;
-    private readonly TimeProvider _time;
-    private CancellationTokenSource? _pending;
-    private long _searchVersion;
+    private readonly DebouncedSearch _debounce;
 
     /// \brief Creates the search bar view model.
     /// \param session The open-deck session.
@@ -40,7 +38,7 @@ public sealed partial class CardSearchViewModel : ObservableObject
         _search = search;
         _printings = printings;
         _dialogs = dialogs;
-        _time = time;
+        _debounce = new DebouncedSearch(time, query => _search.SearchCardsAsync(query, _session.EffectiveColorIdentity), Show);
     }
 
     /// \brief Gets or sets the text typed in the search bar; each change restarts the debounce.
@@ -55,38 +53,13 @@ public sealed partial class CardSearchViewModel : ObservableObject
     public ObservableCollection<CardSearchResult> Results { get; } = [];
 
     /// \brief Gets the search started by the latest query change (completed when idle); lets callers await it.
-    public Task CurrentSearch { get; private set; } = Task.CompletedTask;
+    public Task CurrentSearch => _debounce.Current;
 
-    partial void OnQueryChanged(string value)
+    partial void OnQueryChanged(string value) => _debounce.Submit(value);
+
+    /// \brief Shows the results, without the deck's own Commanders.
+    private void Show(IReadOnlyList<CardSearchResult> results)
     {
-        _pending?.Cancel();
-        _pending = new CancellationTokenSource();
-        CurrentSearch = DebounceAndSearchAsync(value, ++_searchVersion, _pending.Token);
-    }
-
-    private async Task DebounceAndSearchAsync(string query, long version, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(query))
-        {
-            Results.Clear();
-            return;
-        }
-
-        try
-        {
-            await Task.Delay(DebounceDelay, _time, cancellationToken);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        var results = await _search.SearchCardsAsync(query, _session.EffectiveColorIdentity);
-        if (version != _searchVersion)
-        {
-            return;
-        }
-
         Results.Clear();
         foreach (var result in results.Where(result => _session.Deck?.IsCommanderCard(result.OracleId, result.Name) != true))
         {

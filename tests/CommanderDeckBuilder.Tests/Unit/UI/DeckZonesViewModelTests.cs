@@ -130,12 +130,12 @@ public sealed class DeckZonesViewModelTests
     }
 
     [Fact]
-    public void ViolationDotIsARedEllipseWithTooltipBoundToTheViolationFlag()
+    public void ViolationDotUsesTheThemeViolationBrushWithTooltipBoundToTheViolationFlag()
     {
         var window = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
 
         var dot = Assert.Single(window.Descendants().Where(element => element.Name.LocalName == "Ellipse"
-            && (string?)element.Attribute("Fill") == "#FF3B30"));
+            && (string?)element.Attribute("Fill") == "{DynamicResource ViolationBrush}"));
         Assert.Equal(
             "Color Identity Violation: Card colors exceed Commander's Color Identity",
             (string?)dot.Attribute("ToolTip"));

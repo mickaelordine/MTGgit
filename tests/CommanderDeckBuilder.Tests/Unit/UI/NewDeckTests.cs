@@ -16,7 +16,7 @@ public sealed class NewDeckTests
         var dialog = harness.CreateNewDeck();
 
         dialog.PrimaryCommander.Query = "atraxa";
-        await dialog.PrimaryCommander.SearchCommand.ExecuteAsync(null);
+        await SearchedAsync(harness, dialog.PrimaryCommander);
 
         var call = Assert.Single(harness.Search.Calls);
         Assert.True(call.OnlyCommanders);
@@ -31,10 +31,10 @@ public sealed class NewDeckTests
         harness.Search.Catalog.Add(Atraxa);
         var dialog = harness.CreateNewDeck();
         dialog.PrimaryCommander.Query = "atraxa";
-        await dialog.PrimaryCommander.SearchCommand.ExecuteAsync(null);
+        await SearchedAsync(harness, dialog.PrimaryCommander);
 
         dialog.PrimaryCommander.Query = "   ";
-        await dialog.PrimaryCommander.SearchCommand.ExecuteAsync(null);
+        await SearchedAsync(harness, dialog.PrimaryCommander);
 
         Assert.Single(harness.Search.Calls);
         Assert.Empty(dialog.PrimaryCommander.Results);
@@ -78,7 +78,7 @@ public sealed class NewDeckTests
         await ChooseAsync(harness, dialog.PrimaryCommander, Tymna);
 
         dialog.SecondaryCommander.Query = "a";
-        await dialog.SecondaryCommander.SearchCommand.ExecuteAsync(null);
+        await SearchedAsync(harness, dialog.SecondaryCommander);
 
         Assert.Equal([Kraum], dialog.SecondaryCommander.Results);
     }
@@ -106,7 +106,7 @@ public sealed class NewDeckTests
         await ChooseAsync(harness, dialog.PrimaryCommander, Wilson);
 
         dialog.SecondaryCommander.Query = "a";
-        await dialog.SecondaryCommander.SearchCommand.ExecuteAsync(null);
+        await SearchedAsync(harness, dialog.SecondaryCommander);
 
         Assert.Equal([RaisedByGiants], dialog.SecondaryCommander.Results);
     }
@@ -230,6 +230,54 @@ public sealed class NewDeckTests
             || attribute.Value.Contains("SecondaryCommander"));
     }
 
+    [Fact]
+    public async Task TheCommanderSearchSuggestsAfterAShortPauseInTyping()
+    {
+        var harness = new UiHarness();
+        harness.Search.Catalog.Add(Atraxa);
+        var dialog = harness.CreateNewDeck();
+
+        dialog.PrimaryCommander.Query = "atr";
+        dialog.PrimaryCommander.Query = "atraxa";
+        Assert.Empty(harness.Search.Calls);
+
+        await SearchedAsync(harness, dialog.PrimaryCommander);
+
+        Assert.Equal("atraxa", Assert.Single(harness.Search.Calls).Query);
+        Assert.Equal([Atraxa], dialog.PrimaryCommander.Results);
+    }
+
+    [Fact]
+    public async Task PickingACommanderClosesTheSuggestionsWithoutSearchingAgain()
+    {
+        var harness = new UiHarness();
+        var dialog = harness.CreateNewDeck();
+
+        await ChooseAsync(harness, dialog.PrimaryCommander, Atraxa);
+        harness.Time.Advance(CardSearchViewModel.DebounceDelay);
+        await dialog.PrimaryCommander.CurrentSearch;
+
+        Assert.Single(harness.Search.Calls);
+        Assert.Empty(dialog.PrimaryCommander.Results);
+        Assert.Equal(Atraxa.Name, dialog.PrimaryCommander.Query);
+    }
+
+    [Fact]
+    public void TheDialogHasNoSearchButton()
+    {
+        var window = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/NewDeckWindow.xaml"));
+
+        Assert.DoesNotContain(window.Descendants().Attributes(), attribute => attribute.Value.Contains("SearchCommand"));
+        Assert.DoesNotContain(window.Descendants().Attributes(), attribute => attribute.Name.LocalName == "Content" && attribute.Value == "Search");
+    }
+
+    /// \brief Lets the slot's typing pause elapse and waits for its search.
+    internal static async Task SearchedAsync(UiHarness harness, CommanderSlotViewModel slot)
+    {
+        harness.Time.Advance(CardSearchViewModel.DebounceDelay);
+        await slot.CurrentSearch;
+    }
+
     internal static async Task ChooseAsync(UiHarness harness, CommanderSlotViewModel slot, CardSearchResult commander)
     {
         if (!harness.Search.Catalog.Contains(commander))
@@ -238,7 +286,7 @@ public sealed class NewDeckTests
         }
 
         slot.Query = commander.Name;
-        await slot.SearchCommand.ExecuteAsync(null);
+        await SearchedAsync(harness, slot);
         slot.SelectCommand.Execute(slot.Results.Single(result => result == commander));
     }
 }

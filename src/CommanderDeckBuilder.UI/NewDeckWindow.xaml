@@ -11,18 +11,11 @@
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource WindowForegroundBrush}">
     <Window.Resources>
-        <!-- One Commander slot: search box + popup with the matching Commanders. -->
+        <!-- One Commander slot: search box (suggests as you type) + popup with the matching Commanders. -->
         <DataTemplate DataType="{x:Type local:CommanderSlotViewModel}">
             <Grid>
-                <StackPanel Orientation="Horizontal">
-                    <TextBox x:Name="QueryBox" Width="260"
-                             Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}">
-                        <TextBox.InputBindings>
-                            <KeyBinding Key="Enter" Command="{Binding SearchCommand}" />
-                        </TextBox.InputBindings>
-                    </TextBox>
-                    <Button Content="Search" Command="{Binding SearchCommand}" />
-                </StackPanel>
+                <TextBox x:Name="QueryBox" Width="340"
+                         Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" />
                 <Popup PlacementTarget="{Binding ElementName=QueryBox}" Placement="Bottom" StaysOpen="False"
                        AllowsTransparency="True">
                     <Popup.Style>
