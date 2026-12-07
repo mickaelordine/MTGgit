@@ -44,6 +44,11 @@ public interface IDeckRepository
     /// \return The deck, or null when no deck has this identifier.
     Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// \brief Lists every tag on the cards of every deck of the library, once each.
+    /// \param cancellationToken Cancels the database work.
+    /// \return The tags, as stored (normalized).
+    Task<IReadOnlyList<string>> ListTagsAsync(CancellationToken cancellationToken = default);
+
     /// \brief Lists every deck of the library.
     /// \param cancellationToken Cancels the database work.
     /// \return One summary per deck.

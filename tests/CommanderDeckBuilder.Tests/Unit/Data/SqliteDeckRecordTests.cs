@@ -50,3 +50,27 @@ public sealed class SqliteDeckRecordTests
         Assert.Equal(GameRecord.None, (await repository.LoadAsync(id))!.Record);
     }
 }
+
+/// \brief Every tag used in the library, for the global tags offered in every deck (round 7, R4).
+public sealed class SqliteDeckTagsTests
+{
+    private static readonly DeckCommander Krenko = new("Krenko, Mob Boss", ColorIdentity.Parse("R"));
+
+    [Fact]
+    public async Task TheTagsOfEveryDeckAreListedOnce()
+    {
+        using var fixture = new SearchStorageFixture();
+        fixture.Initialize();
+        var repository = new SqliteDeckRepository(fixture.Paths);
+        var first = Deck.Create(Krenko);
+        first.AddCard("o-ring", "p-ring", DeckZone.Mainboard, ["#!ramp", "#goblins"]);
+        var second = Deck.Create(Krenko);
+        second.AddCard("o-ring", "p-ring", DeckZone.Mainboard, ["#!ramp", "#!mill"]);
+        await repository.SaveAsync(Guid.NewGuid(), "One", first);
+        await repository.SaveAsync(Guid.NewGuid(), "Two", second);
+
+        var tags = await repository.ListTagsAsync();
+
+        Assert.Equal(["#!mill", "#!ramp", "#goblins"], tags.Order(StringComparer.Ordinal));
+    }
+}

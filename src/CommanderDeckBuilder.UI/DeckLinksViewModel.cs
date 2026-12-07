@@ -5,24 +5,38 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CommanderDeckBuilder.UI;
 
-/// \brief A site that rates a deck's power level.
-/// \details Neither site documents a way to pass a deck in the address, so the deck list goes through the clipboard.
-/// \param Name The site name shown on screen.
-/// \param Address The page where a deck list is pasted.
-public sealed record PowerLevelSite(string Name, Uri Address)
+/// \brief How a deck list is written for a site.
+public enum DeckListFormat
 {
-    /// \brief Gets edhpowerlevel.com.
-    public static PowerLevelSite EdhPowerLevel { get; } = new("EDH Power Level", new Uri("https://edhpowerlevel.com/"));
+    /// \brief "1 Sol Ring" lines: Commanders and Mainboard.
+    PlainText,
 
-    /// \brief Gets commandersalt.com.
-    public static PowerLevelSite CommanderSalt { get; } = new("Commander Salt", new Uri("https://www.commandersalt.com/"));
-
-    /// \brief Gets every site, in the order of the header buttons.
-    public static IReadOnlyList<PowerLevelSite> All { get; } = [EdhPowerLevel, CommanderSalt];
+    /// \brief Moxfield lines with printings, tags and every zone.
+    Moxfield,
 }
 
-/// \brief Opens a power-level site with the open deck: the deck is copied as plain text and the site opens in the browser.
-public sealed partial class PowerLevelViewModel : ObservableObject
+/// \brief A site the open deck can be taken to.
+/// \details None of them takes a deck in the address, so the deck list goes through the clipboard.
+/// \param Name The site name shown on screen.
+/// \param Address The page where the deck list is pasted.
+/// \param Format How the deck list is written for it.
+/// \param PasteHint What to do on the site once it is open.
+public sealed record DeckSite(string Name, Uri Address, DeckListFormat Format, string PasteHint)
+{
+    /// \brief Gets edhpowerlevel.com (power level of the deck).
+    public static DeckSite EdhPowerLevel { get; } =
+        new("EDH Power Level", new Uri("https://edhpowerlevel.com/"), DeckListFormat.PlainText, "paste it on EDH Power Level");
+
+    /// \brief Gets Moxfield, where the deck is created from the pasted list.
+    public static DeckSite Moxfield { get; } =
+        new("Moxfield", new Uri("https://moxfield.com/decks/personal"), DeckListFormat.Moxfield, "on Moxfield choose Create Deck > Import and paste it");
+
+    /// \brief Gets every site, in the order of the header buttons.
+    public static IReadOnlyList<DeckSite> All { get; } = [EdhPowerLevel, Moxfield];
+}
+
+/// \brief Takes the open deck to a site: the deck list is copied in the site's format and the site opens in the browser.
+public sealed partial class DeckLinksViewModel : ObservableObject
 {
     private readonly DeckSession _session;
     private readonly DeckExportService _exporter;
@@ -31,10 +45,10 @@ public sealed partial class PowerLevelViewModel : ObservableObject
 
     /// \brief Creates the links.
     /// \param session Holds the open deck.
-    /// \param exporter Writes the deck as plain text.
+    /// \param exporter Writes the deck list.
     /// \param clipboard Receives the deck list.
     /// \param browser Opens the site.
-    public PowerLevelViewModel(DeckSession session, DeckExportService exporter, IClipboard clipboard, IBrowser browser)
+    public DeckLinksViewModel(DeckSession session, DeckExportService exporter, IClipboard clipboard, IBrowser browser)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(exporter);
@@ -51,17 +65,18 @@ public sealed partial class PowerLevelViewModel : ObservableObject
     private string? _status;
 
     [RelayCommand]
-    private void Open(PowerLevelSite? site)
+    private async Task OpenAsync(DeckSite? site)
     {
         if (site is null || _session.Deck is not { } deck)
         {
             return;
         }
 
+        var list = site.Format == DeckListFormat.Moxfield ? await _exporter.ToMoxfieldAsync(deck) : _exporter.ToPlainText(deck);
         try
         {
-            _clipboard.SetText(_exporter.ToPlainText(deck));
-            Status = $"Deck list copied: paste it on {site.Name}.";
+            _clipboard.SetText(list);
+            Status = $"Deck list copied: {site.PasteHint}.";
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {

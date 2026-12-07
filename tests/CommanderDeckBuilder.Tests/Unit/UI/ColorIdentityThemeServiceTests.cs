@@ -40,20 +40,24 @@ public sealed class ColorIdentityThemeServiceTests
     }
 
     [Fact]
-    public void HeaderGradientBrushCarriesThePaletteStops()
+    public void HeaderBrushPaintsEachPaletteColorAsASolidBand()
     {
+        // Round 8 (R4): crisp bands with a short blend instead of one long gradient.
         Sta.Run(() =>
         {
             var resources = new ResourceDictionary();
             new ColorIdentityThemeService(resources).Apply(ColorIdentity.Parse("B,R,G"));
 
-            var gradient = (LinearGradientBrush)resources["ThemeHeaderGradientBrush"];
+            var stops = ((LinearGradientBrush)resources["ThemeHeaderGradientBrush"]).GradientStops;
 
-            Assert.Equal(
-                IdentityPalette.For(ColorIdentity.Parse("B,R,G")).HeaderGradient,
-                gradient.GradientStops.Select(stop => stop.Color).ToArray());
-            Assert.Equal(0.0, gradient.GradientStops.First().Offset);
-            Assert.Equal(1.0, gradient.GradientStops.Last().Offset);
+            var palette = IdentityPalette.For(ColorIdentity.Parse("B,R,G")).HeaderGradient;
+            Assert.Equal(palette.SelectMany(color => new[] { color, color }), stops.Select(stop => stop.Color));
+            Assert.Equal(0.0, stops.First().Offset);
+            Assert.Equal(1.0, stops.Last().Offset);
+            for (var band = 0; band < palette.Count; band++)
+            {
+                Assert.True(stops[(2 * band) + 1].Offset - stops[2 * band].Offset >= 0.8 / palette.Count, $"band {band} is solid for most of its width");
+            }
         });
     }
 

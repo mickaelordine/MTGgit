@@ -8,15 +8,43 @@ namespace CommanderDeckBuilder.Data;
 /// \brief Finds deck-list cards in the local SQLite catalog (OracleCards + CardPrintings).
 public sealed class SqliteDeckCardCatalog : IDeckCardCatalog
 {
-    private const string SelectCard = """
+    private const string Columns = """
         SELECT
             OracleCards.OracleId, OracleCards.Name, OracleCards.NormalizedName, OracleCards.ColorIdentity,
             OracleCards.TypeLine, OracleCards.OracleText, OracleCards.Cmc AS ManaValue,
             EXISTS (SELECT 1 FROM Commanders WHERE Commanders.OracleId = OracleCards.OracleId) AS IsPossibleCommander,
             CardPrintings.ScryfallId, CardPrintings.SetCode, CardPrintings.SetName, CardPrintings.CollectorNumber,
             CardPrintings.ReleasedAt, CardPrintings.ImageUriNormal, CardPrintings.ImageUriArtCrop
+        """;
+
+    /// \brief Finds one printing by set code (any case) and collector number, through IX_CardPrintings_SetCollector.
+    internal const string PrintingLookupSql = Columns + """
+
         FROM CardPrintings
         JOIN OracleCards ON OracleCards.OracleId = CardPrintings.OracleId
+        WHERE CardPrintings.SetCode = @SetCode COLLATE NOCASE AND CardPrintings.CollectorNumber = @CollectorNumber
+        LIMIT 1
+        """;
+
+    /// \brief Finds the latest printing of a card by name (whole name first, then one face).
+    /// \details The names are matched on OracleCards first; CROSS JOIN keeps that order (SQLite never reorders it), so
+    ///          only the printings of the matching cards are read, through IX_CardPrintings_OracleId. Left to the
+    ///          planner, the query scanned every printing (~0.9 s per line on a full catalog).
+    internal const string NameLookupSql = """
+        WITH Matches AS (
+            SELECT OracleId, NormalizedName = @Key AS IsExact
+            FROM OracleCards
+            WHERE NormalizedName = @Key
+               OR NormalizedName LIKE @FrontFace ESCAPE '\'
+               OR NormalizedName LIKE @BackFace ESCAPE '\'
+        )
+        """ + Columns + """
+
+        FROM Matches
+        CROSS JOIN CardPrintings ON CardPrintings.OracleId = Matches.OracleId
+        JOIN OracleCards ON OracleCards.OracleId = Matches.OracleId
+        ORDER BY Matches.IsExact DESC, CardPrintings.ReleasedAt DESC, CardPrintings.ScryfallId ASC
+        LIMIT 1
         """;
 
     private readonly LocalStoragePaths _paths;
@@ -32,11 +60,7 @@ public sealed class SqliteDeckCardCatalog : IDeckCardCatalog
     /// <inheritdoc />
     public Task<CatalogCard?> FindPrintingAsync(string setCode, string collectorNumber, CancellationToken cancellationToken = default) =>
         QuerySingleAsync(
-            SelectCard + """
-
-                WHERE CardPrintings.SetCode = @SetCode COLLATE NOCASE AND CardPrintings.CollectorNumber = @CollectorNumber
-                LIMIT 1
-                """,
+            PrintingLookupSql,
             new { SetCode = setCode, CollectorNumber = collectorNumber },
             cancellationToken);
 
@@ -47,14 +71,7 @@ public sealed class SqliteDeckCardCatalog : IDeckCardCatalog
         var key = CardNameNormalizer.ToSearchKey(name);
         var escaped = OracleCardSearchRepository.EscapeLikePattern(key);
         return QuerySingleAsync(
-            SelectCard + """
-
-                WHERE OracleCards.NormalizedName = @Key
-                   OR OracleCards.NormalizedName LIKE @FrontFace ESCAPE '\'
-                   OR OracleCards.NormalizedName LIKE @BackFace ESCAPE '\'
-                ORDER BY OracleCards.NormalizedName = @Key DESC, CardPrintings.ReleasedAt DESC, CardPrintings.ScryfallId ASC
-                LIMIT 1
-                """,
+            NameLookupSql,
             new { Key = key, FrontFace = escaped + " // %", BackFace = "% // " + escaped },
             cancellationToken);
     }

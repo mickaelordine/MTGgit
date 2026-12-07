@@ -166,8 +166,8 @@
         </Setter>
     </Style>
 
-    <!-- On/off option shown as a pill (e.g. "Group by #tag"): outlined with the identity accent when on. -->
-    <Style x:Key="PillToggle" TargetType="ToggleButton">
+    <!-- A pill that is filled with the identity accent when on (a mode of the view, e.g. Group by tag). -->
+    <Style x:Key="AccentToggle" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="{DynamicResource MutedForegroundBrush}" />
         <Setter Property="Padding" Value="14,6" />
         <Setter Property="Cursor" Value="Hand" />
@@ -184,10 +184,10 @@
                             <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource ThemeAccentBrush}" />
-                            <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SurfaceBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
-                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter TargetName="Frame" Property="Background" Value="{DynamicResource ThemeAccentBrush}" />
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource ThemePrimaryBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource WindowBackgroundBrush}" />
+                            <Setter Property="FontWeight" Value="Bold" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -233,6 +233,16 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- A removal: red text on hover, so it is never clicked by mistake. -->
+    <Style x:Key="DangerMenuItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+        <Style.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource ViolationBrush}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style TargetType="Separator">

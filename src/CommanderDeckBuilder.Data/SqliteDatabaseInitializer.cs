@@ -109,6 +109,10 @@ public sealed class SqliteDatabaseInitializer
             FOREIGN KEY (OracleId) REFERENCES OracleCards (OracleId)
         );
 
+        -- Deck-list lookups (import, bulk add, printings of a card) reach the printings through these.
+        CREATE INDEX IF NOT EXISTS IX_CardPrintings_OracleId ON CardPrintings (OracleId);
+        CREATE INDEX IF NOT EXISTS IX_CardPrintings_SetCollector ON CardPrintings (SetCode COLLATE NOCASE, CollectorNumber);
+
         CREATE TABLE IF NOT EXISTS Commanders (
             OracleId TEXT NOT NULL PRIMARY KEY,
             FOREIGN KEY (OracleId) REFERENCES OracleCards (OracleId)

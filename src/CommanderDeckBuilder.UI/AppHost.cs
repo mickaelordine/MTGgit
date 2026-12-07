@@ -53,7 +53,7 @@ public static class AppHost
         services.AddSingleton<DeckExportService>();
         services.AddSingleton<IClipboard, WpfClipboard>();
         services.AddSingleton<IBrowser, SystemBrowser>();
-        services.AddSingleton<PowerLevelViewModel>();
+        services.AddSingleton<DeckLinksViewModel>();
         services.AddTransient<ImportDeckViewModel>();
         services.AddSingleton<Func<ImportDeckViewModel>>(provider => provider.GetRequiredService<ImportDeckViewModel>);
         services.AddTransient<ExportDeckViewModel>();

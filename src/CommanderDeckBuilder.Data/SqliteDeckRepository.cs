@@ -132,6 +132,18 @@ public sealed class SqliteDeckRepository : IDeckRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> ListTagsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        var lists = await connection.QueryAsync<string>(new CommandDefinition(
+            "SELECT DISTINCT Tags FROM DeckCards WHERE Tags <> '[]'", cancellationToken: cancellationToken));
+        return lists
+            .SelectMany(list => JsonSerializer.Deserialize<string[]>(list) ?? [])
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DeckSummary>> ListAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenAsync(cancellationToken);

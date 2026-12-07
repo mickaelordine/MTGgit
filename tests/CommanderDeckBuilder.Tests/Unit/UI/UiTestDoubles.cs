@@ -284,8 +284,8 @@ internal sealed class UiHarness
 
     public MainWindowViewModel CreateMainViewModel() =>
         new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
-            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkAdd, Printings,
-            new PowerLevelViewModel(Session, new DeckExportService(Printings), Clipboard, Browser));
+            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Decks, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkAdd, Printings,
+            new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser));
 
     public FakeBrowser Browser { get; } = new();
 
@@ -429,6 +429,11 @@ internal sealed class FakeDeckRepository : IDeckRepository
     }
 
     public Dictionary<Guid, GameRecord> Records { get; } = [];
+
+    public Task<IReadOnlyList<string>> ListTagsAsync(CancellationToken cancellationToken = default) =>
+        ListFails
+            ? Task.FromException<IReadOnlyList<string>>(new InvalidOperationException("database is locked"))
+            : Task.FromResult<IReadOnlyList<string>>(Saved.Values.SelectMany(saved => saved.Deck.Entries).SelectMany(entry => entry.Tags).Distinct().ToArray());
 
     public Task SaveRecordAsync(Guid id, GameRecord record, CancellationToken cancellationToken = default)
     {

@@ -86,12 +86,5 @@ internal sealed class SearchStorageFixture : IDisposable
             });
     }
 
-    public void Dispose()
-    {
-        SqliteConnection.ClearAllPools();
-        if (Directory.Exists(_root))
-        {
-            Directory.Delete(_root, recursive: true);
-        }
-    }
+    public void Dispose() => TempFolder.Delete(_root);
 }

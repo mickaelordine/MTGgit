@@ -222,13 +222,6 @@ public sealed class Slice4ScryfallBulkImporterTests
         public LocalStoragePaths Paths { get; }
         public SqliteDatabaseInitializer Initializer { get; }
 
-        public void Dispose()
-        {
-            SqliteConnection.ClearAllPools();
-            if (Directory.Exists(_root))
-            {
-                Directory.Delete(_root, recursive: true);
-            }
-        }
+        public void Dispose() => TempFolder.Delete(_root);
     }
 }

@@ -33,14 +33,15 @@ public sealed class ZoneSwitcherStyleTests
     }
 
     [Fact]
-    public void GroupByTagIsAPillToggleNextToTheZones()
+    public void GroupByTagIsAnAccentToggleNextToTheZones()
     {
         var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
 
         var toggle = view.Descendants(Presentation + "ToggleButton").Single(button => (string?)button.Attribute("IsChecked") == "{Binding Zones.TagsEnabled}");
-        Assert.Equal("{StaticResource PillToggle}", (string?)toggle.Attribute("Style"));
+        // Round 8 (R5): filled with the identity accent when on (was PillToggle).
+        Assert.Equal("{StaticResource AccentToggle}", (string?)toggle.Attribute("Style"));
         Assert.DoesNotContain(view.Descendants(Presentation + "CheckBox"), box => (string?)box.Attribute("IsChecked") == "{Binding Zones.TagsEnabled}");
-        Assert.Single(Controls().Descendants(Presentation + "Style"), style => (string?)style.Attribute(Xaml + "Key") == "PillToggle");
+        Assert.Single(Controls().Descendants(Presentation + "Style"), style => (string?)style.Attribute(Xaml + "Key") == "AccentToggle");
     }
 
     private static XElement ControlsStyle(string targetType) =>

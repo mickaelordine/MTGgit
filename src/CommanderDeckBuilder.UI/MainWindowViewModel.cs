@@ -15,6 +15,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly Func<BulkAddViewModel> _createBulkAdd;
     private readonly IPrintingService _printings;
     private long _deckPriceVersion;
+    private Guid? _previewedDeckId;
 
     /// \brief Creates the deck builder view model.
     /// \param session The open-deck session shared by every panel.
@@ -27,7 +28,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param createHistory Creates the history window.
     /// \param createBulkAdd Creates the bulk-add dialog.
     /// \param printings Gives the prices of the deck's printings.
-    /// \param powerLevel The links to the power-level sites.
+    /// \param links The links that take the deck to a site (EDH Power Level, Moxfield).
     public MainWindowViewModel(
         DeckSession session,
         CardPreviewViewModel preview,
@@ -39,7 +40,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Func<HistoryViewModel> createHistory,
         Func<BulkAddViewModel> createBulkAdd,
         IPrintingService printings,
-        PowerLevelViewModel powerLevel)
+        DeckLinksViewModel links)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(preview);
@@ -51,14 +52,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(createHistory);
         ArgumentNullException.ThrowIfNull(createBulkAdd);
         ArgumentNullException.ThrowIfNull(printings);
-        ArgumentNullException.ThrowIfNull(powerLevel);
+        ArgumentNullException.ThrowIfNull(links);
         _session = session;
         _dialogs = dialogs;
         _createExportDeck = createExportDeck;
         _createHistory = createHistory;
         _createBulkAdd = createBulkAdd;
         _printings = printings;
-        PowerLevel = powerLevel;
+        Links = links;
         Preview = preview;
         CardSearch = cardSearch;
         Zones = zones;
@@ -86,8 +87,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \brief Raised when the user goes back to the deck list.
     public event EventHandler? BackRequested;
 
-    /// \brief Gets the links to the power-level sites.
-    public PowerLevelViewModel PowerLevel { get; }
+    /// \brief Shows the Commander in the preview when another deck is opened (edits of the open deck keep the card shown).
+    private void ShowCommanderOfANewlyOpenedDeck()
+    {
+        if (_session.DeckId == _previewedDeckId)
+        {
+            return;
+        }
+
+        _previewedDeckId = _session.DeckId;
+        if (_session.Deck?.Entries.FirstOrDefault(entry => entry.Zone == DeckZone.Commander) is { } commander)
+        {
+            PreviewUpdate = Preview.ShowEntryCommand.ExecuteAsync(commander);
+        }
+    }
+
+    /// \brief Gets the links that take the deck to a site.
+    public DeckLinksViewModel Links { get; }
 
     /// \brief Gets the zone tabs of the open deck.
     public DeckZonesViewModel Zones { get; }
@@ -265,6 +281,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void OnDeckChanged()
     {
+        ShowCommanderOfANewlyOpenedDeck();
         OnPropertyChanged(nameof(HasDeck));
         OnPropertyChanged(nameof(DeckName));
         OnPropertyChanged(nameof(CommanderNames));

@@ -69,10 +69,16 @@ public sealed class ColorIdentityThemeService : IColorIdentityThemeService
         return brush;
     }
 
+    /// \brief Each color is a solid band, blended with its neighbours over a short edge only (a long gradient washed the colors out).
     private static LinearGradientBrush Gradient(IReadOnlyList<Color> colors)
     {
-        var stops = new GradientStopCollection(colors.Select(
-            (color, index) => new GradientStop(color, (double)index / (colors.Count - 1))));
+        var width = 1.0 / colors.Count;
+        var blend = colors.Count > 1 ? width * 0.08 : 0;
+        var stops = new GradientStopCollection(colors.SelectMany((color, index) => new[]
+        {
+            new GradientStop(color, index == 0 ? 0 : (index * width) + blend),
+            new GradientStop(color, index == colors.Count - 1 ? 1 : ((index + 1) * width) - blend),
+        }));
         var brush = new LinearGradientBrush(stops, new Point(0, 0), new Point(1, 0));
         brush.Freeze();
         return brush;
