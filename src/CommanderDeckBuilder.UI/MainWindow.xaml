@@ -40,6 +40,10 @@
                 <CheckBox DockPanel.Dock="Left" Content="Light theme" VerticalAlignment="Center"
                           IsChecked="{Binding Settings.IsLightTheme}"
                           Foreground="{DynamicResource WindowForegroundBrush}" />
+                <TextBlock DockPanel.Dock="Left" Margin="24,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                           Text="{Binding Builder.DeckPriceText}" Foreground="{DynamicResource WindowForegroundBrush}"
+                           ToolTip="Commander and Mainboard at the price of their printings (last catalog sync)"
+                           Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}" />
                 <ProgressBar DockPanel.Dock="Left" Width="90" Height="6" Margin="24,0,8,0" VerticalAlignment="Center"
                              IsIndeterminate="True" Foreground="{DynamicResource ThemeAccentBrush}"
                              Visibility="{Binding CatalogSync.IsSyncing, Converter={StaticResource BoolToVisibility}}" />

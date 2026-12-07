@@ -120,6 +120,38 @@ public sealed class SqliteDeckHistoryResetTests
         Assert.Equal("aaaaaaaa", (await store.GetHeadAsync(DeckId))!.Id);
     }
 
+    [Fact]
+    public async Task DeletingACommitRelinksItsChildInSqlite()
+    {
+        using var fixture = new SearchStorageFixture();
+        fixture.Initialize();
+        var store = new SqliteDeckHistoryStore(fixture.Paths);
+        await store.AppendAsync(Commit("aaaaaaaa", null));
+        await store.AppendAsync(Commit("bbbbbbbb", "aaaaaaaa"));
+        await store.AppendAsync(Commit("cccccccc", "bbbbbbbb"));
+
+        await store.DeleteAsync(DeckId, "bbbbbbbb");
+
+        Assert.Equal([("cccccccc", (string?)"aaaaaaaa"), ("aaaaaaaa", null)],
+            (await store.ListAsync(DeckId)).Select(commit => (commit.Id, commit.ParentId)));
+        Assert.Null(await store.GetAsync(DeckId, "bbbbbbbb"));
+    }
+
+    [Fact]
+    public async Task DeletingHeadInSqliteMovesHeadToItsParent()
+    {
+        using var fixture = new SearchStorageFixture();
+        fixture.Initialize();
+        var store = new SqliteDeckHistoryStore(fixture.Paths);
+        await store.AppendAsync(Commit("aaaaaaaa", null));
+        await store.AppendAsync(Commit("bbbbbbbb", "aaaaaaaa"));
+
+        await store.DeleteAsync(DeckId, "bbbbbbbb");
+
+        Assert.Equal("aaaaaaaa", (await store.GetHeadAsync(DeckId))!.Id);
+        Assert.Equal(["aaaaaaaa"], (await store.ListAsync(DeckId)).Select(commit => commit.Id));
+    }
+
     private static DeckCommit Commit(string id, string? parent) =>
         new(id, DeckId, parent, "main", "msg " + id, DateTimeOffset.UnixEpoch, DeckSnapshot.FromEntries([]));
 }

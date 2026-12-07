@@ -217,6 +217,23 @@ public sealed partial class HistoryViewModel : ObservableObject
         await RefreshAsync();
     }
 
+    /// \brief Every commit but the initial one can be deleted.
+    private static bool CanDeleteCommit(HistoryRowViewModel? row) => row?.Commit?.ParentId is not null;
+
+    /// \brief Asks first, then deletes a commit that is not worth keeping; the deck itself does not change.
+    [RelayCommand(CanExecute = nameof(CanDeleteCommit))]
+    private async Task DeleteCommitAsync(HistoryRowViewModel? row)
+    {
+        if (!CanDeleteCommit(row)
+            || !_dialogs.Confirm("Delete commit", $"Delete the commit \"{row!.Message}\"? Its changes stay in the deck and are shown with the next commit."))
+        {
+            return;
+        }
+
+        await _session.DeleteCommitAsync(row.Commit!.Id);
+        await RefreshAsync();
+    }
+
     /// \brief Puts one card back to the selected commit (HEAD for the uncommitted row).
     [RelayCommand]
     private async Task RestoreCardAsync(DiffRowViewModel? change)

@@ -122,6 +122,29 @@ public sealed class SqliteDeckHistoryStore : IDeckHistoryStore
         await transaction.CommitAsync(cancellationToken);
     }
 
+    /// <inheritdoc />
+    public async Task DeleteAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken);
+        var history = await ChainAsync(connection, transaction, deckId, cancellationToken);
+        var commit = history.FirstOrDefault(candidate => candidate.Id == commitId)
+            ?? throw new InvalidOperationException("The commit is not in the history of main.");
+        var arguments = new { DeckId = Key(deckId), CommitId = commitId, commit.ParentId };
+        await connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE DeckCommits SET ParentCommitId = @ParentId WHERE DeckId = @DeckId AND ParentCommitId = @CommitId",
+            arguments, transaction, cancellationToken: cancellationToken));
+        if (history[0].Id == commitId && commit.ParentId is not null)
+        {
+            await SetHeadAsync(connection, transaction, deckId, DeckVersionControlService.MainBranch, commit.ParentId, cancellationToken);
+        }
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            "DELETE FROM DeckCommits WHERE DeckId = @DeckId AND CommitId = @CommitId",
+            arguments, transaction, cancellationToken: cancellationToken));
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     private static Task SetHeadAsync(SqliteConnection connection, SqliteTransaction transaction, Guid deckId, string branch, string commitId, CancellationToken cancellationToken) =>
         connection.ExecuteAsync(new CommandDefinition(
             """

@@ -35,7 +35,9 @@ public sealed class PrintingService : IPrintingService
                 CollectorNumber,
                 ReleasedAt,
                 ImageUriNormal,
-                ImageUriArtCrop
+                ImageUriArtCrop,
+                PriceEur,
+                PriceUsd
             FROM CardPrintings
             WHERE OracleId = @OracleId
             ORDER BY ReleasedAt DESC, ScryfallId ASC
@@ -50,9 +52,34 @@ public sealed class PrintingService : IPrintingService
                 row.CollectorNumber,
                 ParseReleasedAt(row.ReleasedAt),
                 row.ImageUriNormal,
-                row.ImageUriArtCrop))
+                row.ImageUriArtCrop,
+                PriceOf(row.PriceEur, row.PriceUsd)))
             .ToArray();
     }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<Guid, CardPrice>> GetPricesAsync(IEnumerable<Guid> scryfallIds)
+    {
+        ArgumentNullException.ThrowIfNull(scryfallIds);
+        var ids = scryfallIds.Distinct().Select(id => id.ToString("D")).ToArray();
+        if (ids.Length == 0)
+        {
+            return new Dictionary<Guid, CardPrice>();
+        }
+
+        await using var connection = new SqliteConnection(_paths.ConnectionString);
+        await connection.OpenAsync();
+        var rows = await connection.QueryAsync<PriceRow>(
+            "SELECT ScryfallId, PriceEur, PriceUsd FROM CardPrintings WHERE ScryfallId IN @Ids",
+            new { Ids = ids });
+        return rows.ToDictionary(row => Guid.Parse(row.ScryfallId), row => PriceOf(row.PriceEur, row.PriceUsd));
+    }
+
+    /// \brief Reads the stored prices (invariant decimal text, or null).
+    private static CardPrice PriceOf(string? eur, string? usd) => new(Parse(eur), Parse(usd));
+
+    private static decimal? Parse(string? price) =>
+        price is null ? null : decimal.Parse(price, NumberStyles.Number, CultureInfo.InvariantCulture);
 
     /// <inheritdoc />
     public async Task<bool> IsPrintingForCardAsync(Guid oracleId, Guid scryfallId)
@@ -99,5 +126,9 @@ public sealed class PrintingService : IPrintingService
         string CollectorNumber,
         string? ReleasedAt,
         string? ImageUriNormal,
-        string? ImageUriArtCrop);
+        string? ImageUriArtCrop,
+        string? PriceEur,
+        string? PriceUsd);
+
+    private sealed record PriceRow(string ScryfallId, string? PriceEur, string? PriceUsd);
 }

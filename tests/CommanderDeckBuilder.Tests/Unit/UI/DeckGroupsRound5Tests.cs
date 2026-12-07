@@ -59,7 +59,7 @@ public sealed class DeckGroupsRound5Tests
             .Where(binding => (string?)binding.Attribute("Converter") == "{StaticResource TagColor}")
             .ToArray();
 
-        Assert.Equal(3, colored.Length);
+        Assert.Equal(4, colored.Length); // group dot, group title (round 6), card-row dots, popup chips
         Assert.All(colored, binding => Assert.Contains(binding.Elements(Presentation + "Binding"), inner =>
             (string?)inner.Attribute("Path") == "DataContext.Zones.TagColors"));
     }
@@ -72,7 +72,7 @@ public sealed class DeckGroupsRound5Tests
         var groups = GroupTemplate();
 
         Assert.Contains(groups.Descendants(Presentation + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding CardCount}");
-        Assert.Contains(groups.Descendants(Presentation + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding Name}");
+        Assert.Contains(groups.Descendants(Presentation + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding Title}");
     }
 
     // ---- R5: drag a card onto a tag group ----
@@ -140,6 +140,34 @@ public sealed class DeckGroupsRound5Tests
         Assert.Contains(header.Descendants(Presentation + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding Name}");
         Assert.Contains(header.Descendants(Presentation + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding CardCount}");
     }
+
+    // ---- Round 6, R5/R6: group titles ----
+
+    [Fact]
+    public void AGroupTitleIsBigAndShowsTheTitleNotTheRawName()
+    {
+        var title = GroupTitle();
+
+        Assert.Equal("17", (string?)title.Attribute("FontSize"));
+        Assert.DoesNotContain(GroupTemplate().Descendants(Presentation + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding Name}");
+    }
+
+    [Fact]
+    public void ATagGroupTitleTakesTheColorOfItsTagAndOtherGroupsKeepTheAccent()
+    {
+        var style = GroupTitle().Descendants(Presentation + "Style").Single();
+
+        var foreground = style.Elements(Presentation + "Setter").Single(setter => (string?)setter.Attribute("Property") == "Foreground");
+        var colored = foreground.Descendants(Presentation + "MultiBinding").Single();
+        Assert.Equal("{StaticResource TagColor}", (string?)colored.Attribute("Converter"));
+        Assert.Equal("Tag", (string?)colored.Elements(Presentation + "Binding").First().Attribute("Path"));
+        var untagged = style.Descendants(Presentation + "DataTrigger").Single();
+        Assert.Equal(("{Binding Tag}", "{x:Null}"), ((string?)untagged.Attribute("Binding"), (string?)untagged.Attribute("Value")));
+        Assert.Equal("{DynamicResource ThemeAccentBrush}", (string?)untagged.Element(Presentation + "Setter")!.Attribute("Value"));
+    }
+
+    private static XElement GroupTitle() =>
+        GroupTemplate().Descendants(Presentation + "TextBlock").Single(text => (string?)text.Attribute("Text") == "{Binding Title}");
 
     private static DeckViewGroup Group(MainWindowViewModel main, string name) =>
         DeckZonesViewModelTests.Tab(main, DeckZone.Mainboard).Groups.Single(group => group.Name == name);

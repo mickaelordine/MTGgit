@@ -51,6 +51,19 @@ public partial class DeckBuilderView : UserControl
         }
     }
 
+    /// \brief While a card is dragged, its position in the card area scrolls it (top: up, bottom: down, middle: still).
+    /// \details Nothing is accepted here by default; a tag group under the mouse decides in Group_DragOver.
+    private void CardArea_PreviewDragOver(object sender, DragEventArgs e)
+    {
+        var area = (ScrollViewer)sender;
+        e.Effects = DragDropEffects.None;
+        var step = DragAutoScroll.StepFor(e.GetPosition(area).Y, area.ActualHeight);
+        if (step != 0)
+        {
+            area.ScrollToVerticalOffset(area.VerticalOffset + step);
+        }
+    }
+
     /// \brief A tag group accepts a card that does not have its tag yet, and lights up while the card is over it.
     private void Group_DragOver(object sender, DragEventArgs e)
     {

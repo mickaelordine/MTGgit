@@ -237,6 +237,69 @@ public sealed class HistoryViewModelTests
         Assert.Contains(harness.Session.Deck!.Entries, entry => entry.CardName == "Lightning Bolt");
     }
 
+    // ---- Round 6, R9: delete a commit ----
+
+    [Fact]
+    public async Task DeleteCommitAsksFirstThenRemovesTheCommit()
+    {
+        var (harness, main) = await TwoCommitsAsync();
+        var history = await OpenHistoryAsync(harness);
+        string? warning = null;
+        harness.Dialogs.OnConfirm = (_, message) => { warning = message; return true; };
+
+        await history.DeleteCommitCommand.ExecuteAsync(history.Rows[1]);
+
+        Assert.Equal("Delete the commit \"Add ramp\"? Its changes stay in the deck and are shown with the next commit.", warning);
+        Assert.Equal(["Add bolt", "Initial deck creation"], history.Rows.Select(row => row.Message));
+        Assert.Contains(harness.Session.Deck!.Entries, entry => entry.CardName == "Sol Ring");
+        Assert.False(main.HasPendingChanges);
+    }
+
+    [Fact]
+    public async Task DeletingHeadLeavesItsChangesUncommitted()
+    {
+        var (harness, main) = await TwoCommitsAsync();
+        var history = await OpenHistoryAsync(harness);
+        harness.Dialogs.OnConfirm = (_, _) => true;
+
+        await history.DeleteCommitCommand.ExecuteAsync(history.Rows[0]);
+
+        Assert.Equal(["Uncommitted changes", "Add ramp", "Initial deck creation"], history.Rows.Select(row => row.Message));
+        Assert.True(history.Rows[1].IsHead);
+        Assert.Contains(harness.Session.Deck!.Entries, entry => entry.CardName == "Lightning Bolt");
+        Assert.True(main.HasPendingChanges);
+    }
+
+    [Fact]
+    public async Task ARefusedDeleteChangesNothing()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var history = await OpenHistoryAsync(harness);
+
+        await history.DeleteCommitCommand.ExecuteAsync(history.Rows[1]);
+
+        Assert.Equal(3, history.Rows.Count);
+    }
+
+    [Fact]
+    public async Task TheInitialCommitOffersNoDelete()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var history = await OpenHistoryAsync(harness);
+
+        Assert.False(history.DeleteCommitCommand.CanExecute(history.Rows[2]));
+        Assert.True(history.DeleteCommitCommand.CanExecute(history.Rows[1]));
+    }
+
+    [Fact]
+    public void TheRowMenuOffersDeleteCommit()
+    {
+        var items = Xaml("HistoryView.xaml").Descendants(Presentation + "MenuItem")
+            .Select(item => ((string?)item.Attribute("Header"), (string?)item.Attribute("Command"))).ToArray();
+
+        Assert.Contains(("Delete Commit…", "{Binding DeleteCommitCommand}"), items);
+    }
+
     [Fact]
     public void TheRowContextMenuOffersBothRollbacks()
     {

@@ -43,7 +43,7 @@ internal sealed class FakePrintingService : IPrintingService
 {
     public Dictionary<Guid, List<CardPrinting>> Printings { get; } = [];
 
-    public CardPrinting Add(CardSearchResult card, string setCode, string collectorNumber, DateOnly releasedAt)
+    public CardPrinting Add(CardSearchResult card, string setCode, string collectorNumber, DateOnly releasedAt, CardPrice price = default)
     {
         var printing = new CardPrinting(
             Cards.GuidFor($"{card.Name}|{setCode}|{collectorNumber}"),
@@ -52,7 +52,8 @@ internal sealed class FakePrintingService : IPrintingService
             collectorNumber,
             releasedAt,
             $"https://cards.test/{setCode}/{collectorNumber}.jpg",
-            null);
+            null,
+            price);
         var oracleId = Guid.Parse(card.OracleId);
         if (!Printings.TryGetValue(oracleId, out var list))
         {
@@ -62,6 +63,15 @@ internal sealed class FakePrintingService : IPrintingService
         list.Add(printing);
         list.Sort((left, right) => Nullable.Compare(right.ReleasedAt, left.ReleasedAt));
         return printing;
+    }
+
+    public Task<IReadOnlyDictionary<Guid, CardPrice>> GetPricesAsync(IEnumerable<Guid> scryfallIds)
+    {
+        var wanted = scryfallIds.ToHashSet();
+        IReadOnlyDictionary<Guid, CardPrice> prices = Printings.Values.SelectMany(list => list)
+            .Where(printing => wanted.Contains(printing.ScryfallId))
+            .ToDictionary(printing => printing.ScryfallId, printing => printing.Price);
+        return Task.FromResult(prices);
     }
 
     /// \brief Optional gate awaited before answering, to let tests reorder responses.
@@ -192,6 +202,10 @@ internal sealed class FakeDialogService : IDialogService
 
     public void ShowImportDeck(ImportDeckViewModel dialog) => OnImportDeck(dialog);
 
+    public Action<BulkAddViewModel> OnBulkAdd { get; set; } = _ => { };
+
+    public void ShowBulkAdd(BulkAddViewModel dialog) => OnBulkAdd(dialog);
+
     public Action<ExportDeckViewModel> OnExportDeck { get; set; } = _ => { };
 
     public void ShowExportDeck(ExportDeckViewModel dialog) => OnExportDeck(dialog);
@@ -203,6 +217,14 @@ internal sealed class FakeDialogService : IDialogService
     public Func<string, string, bool> OnConfirm { get; set; } = (_, _) => false;
 
     public bool Confirm(string title, string message) => OnConfirm(title, message);
+}
+
+/// \brief Browser fake: remembers the opened addresses.
+internal sealed class FakeBrowser : IBrowser
+{
+    public List<Uri> Opened { get; } = [];
+
+    public void Open(Uri address) => Opened.Add(address);
 }
 
 /// \brief Clipboard fake: remembers the copied text.
@@ -262,7 +284,12 @@ internal sealed class UiHarness
 
     public MainWindowViewModel CreateMainViewModel() =>
         new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
-            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Time), Dialogs, CreateExportDeck, CreateHistory);
+            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkAdd, Printings,
+            new PowerLevelViewModel(Session, new DeckExportService(Printings), Clipboard, Browser));
+
+    public FakeBrowser Browser { get; } = new();
+
+    public BulkAddViewModel CreateBulkAdd() => new(new DeckImportService(Catalog), Session);
 
     public ShellViewModel CreateShell(bool start = true)
     {
@@ -277,7 +304,7 @@ internal sealed class UiHarness
     }
 
     public DeckZonesViewModel CreateZones() =>
-        new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache), new TagColorBook(TagColors));
+        new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache), new TagColorBook(TagColors), Clipboard);
 
     public CardSearchViewModel CreateCardSearch() => new(Session, Search, Printings, Dialogs, Time);
 
@@ -401,10 +428,23 @@ internal sealed class FakeDeckRepository : IDeckRepository
         return Task.CompletedTask;
     }
 
+    public Dictionary<Guid, GameRecord> Records { get; } = [];
+
+    public Task SaveRecordAsync(Guid id, GameRecord record, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        Records[id] = record;
+        return Task.CompletedTask;
+    }
+
     public Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default) =>
         LoadFails
             ? Task.FromException<SavedDeck?>(new InvalidOperationException("database is locked"))
-            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck) : null);
+            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck, Records.GetValueOrDefault(id)) : null);
 
     public Task<IReadOnlyList<DeckSummary>> ListAsync(CancellationToken cancellationToken = default) =>
         ListFails

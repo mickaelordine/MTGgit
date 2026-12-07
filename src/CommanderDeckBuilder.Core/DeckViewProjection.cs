@@ -141,6 +141,9 @@ public sealed record DeckViewGroup(
     /// \brief Gets the tag this group stands for (tag grouping only), or null for type, untagged and Commander groups.
     public string? Tag { get; init; }
 
+    /// \brief Gets the title shown on screen: a tag group's tag name without its # or #! prefix, else the group name.
+    public string Title => Tag is null ? Name : Core.Tag.Parse(Tag).Name;
+
     /// \brief Gets whether this is the group of the lands ("Land", or "Untagged: Land" when grouping by tag).
     public bool IsLand { get; init; }
 

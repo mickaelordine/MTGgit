@@ -80,6 +80,16 @@ public sealed class SqliteDeckRepository : IDeckRepository
     }
 
     /// <inheritdoc />
+    public async Task SaveRecordAsync(Guid id, GameRecord record, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE Decks SET Wins = @Wins, Losses = @Losses WHERE Id = @Id",
+            new { Id = id.ToString("D"), record.Wins, record.Losses },
+            cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenAsync(cancellationToken);
@@ -118,7 +128,7 @@ public sealed class SqliteDeckRepository : IDeckRepository
             entries,
             isDirty: deckRow.HasPendingChanges != 0);
 
-        return new SavedDeck(id, deckRow.Name, deck);
+        return new SavedDeck(id, deckRow.Name, deck, new GameRecord((int)deckRow.Wins, (int)deckRow.Losses));
     }
 
     /// <inheritdoc />
@@ -223,7 +233,7 @@ public sealed class SqliteDeckRepository : IDeckRepository
         SELECT
             Id, Name, PrimaryCommanderName, PrimaryCommanderIdentity,
             SecondaryCommanderName, SecondaryCommanderIdentity, SecondaryCommanderMechanic,
-            HasPendingChanges, UpdatedAt, FavoriteRank, FolderId
+            HasPendingChanges, UpdatedAt, FavoriteRank, FolderId, Wins, Losses
         FROM Decks
         """;
 
@@ -281,7 +291,9 @@ public sealed class SqliteDeckRepository : IDeckRepository
         long HasPendingChanges,
         string UpdatedAt,
         long? FavoriteRank = null,
-        string? FolderId = null);
+        string? FolderId = null,
+        long Wins = 0,
+        long Losses = 0);
 
     private sealed record FolderRow(string Id, string Name, string? ParentId);
 

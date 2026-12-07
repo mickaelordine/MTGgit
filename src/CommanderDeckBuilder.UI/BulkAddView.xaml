@@ -1,0 +1,38 @@
+<UserControl x:Class="CommanderDeckBuilder.UI.BulkAddView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=local:BulkAddViewModel}" Height="520" Width="560"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource WindowForegroundBrush}">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,0,8">
+            <Run Text="Paste one card per line (1 Sol Ring), e.g. a list copied from EDHREC. Every card goes to the" />
+            <Run Text="{Binding Zone, Mode=OneWay}" FontWeight="SemiBold" />
+            <Run Text="; section headers are ignored." />
+        </TextBlock>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Close" Command="{x:Static local:DialogCommands.Cancel}" Padding="14,4" Margin="0,0,8,0" />
+            <Button Content="Add" IsDefault="True" Padding="14,4" Command="{Binding AddCommand}"
+                    Background="{DynamicResource ThemeAccentBrush}" />
+        </StackPanel>
+        <!-- Outcome: how many cards were added and which lines were skipped. -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Problems}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+        <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="False"
+                 VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" />
+    </DockPanel>
+</UserControl>

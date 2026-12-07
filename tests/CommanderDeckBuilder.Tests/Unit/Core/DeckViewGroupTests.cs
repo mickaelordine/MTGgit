@@ -61,6 +61,31 @@ public sealed class DeckViewGroupTests
         Assert.Equal(["Land"], byType.Where(group => group.IsLand).Select(group => group.Name));
     }
 
+    [Fact]
+    public void ATagGroupIsTitledWithTheTagNameWithoutItsPrefix()
+    {
+        var deck = NewDeck();
+        deck.AddCard("Signet", "printing-signet", DeckZone.Mainboard, ["#Ramp", "#!Staples"], oracleCard: Signet);
+
+        var groups = new DeckViewProjection().GetGroups(deck, tagsEnabled: true);
+
+        Assert.Equal([("#!staples", "staples"), ("#ramp", "ramp")],
+            groups.Where(group => group.Tag is not null).Select(group => (group.Name, group.Title)));
+    }
+
+    [Fact]
+    public void TypeUntaggedAndCommanderGroupsAreTitledWithTheirName()
+    {
+        var deck = NewDeck();
+        deck.AddCard("Forest", "printing-forest", DeckZone.Mainboard, oracleCard: Forest);
+
+        var byType = new DeckViewProjection().GetGroups(deck, tagsEnabled: false);
+        var byTag = new DeckViewProjection().GetGroups(deck, tagsEnabled: true);
+
+        Assert.Equal(["Commander", "Land"], byType.Select(group => group.Title));
+        Assert.Equal(["Commander", "Untagged: Land"], byTag.Select(group => group.Title));
+    }
+
     private static Deck NewDeck()
     {
         var deck = Deck.Create(new DeckCommander("Omnath", ColorIdentity.Parse("G")));

@@ -14,6 +14,7 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly Func<PrintingSelectorViewModel> _createPrintingSelector;
     private readonly TagColorBook _tagColorBook;
+    private readonly IClipboard _clipboard;
     private Deck? _shownDeck;
 
     /// \brief Creates the zone tabs over the open-deck session.
@@ -21,16 +22,20 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     /// \param dialogs Opens the printing selector modal.
     /// \param createPrintingSelector Creates a fresh printing selector for each opening.
     /// \param tagColors Gives every tag its lasting color.
+    /// \param clipboard Receives a copied card name.
     public DeckZonesViewModel(
         DeckSession session,
         IDialogService dialogs,
         Func<PrintingSelectorViewModel> createPrintingSelector,
-        TagColorBook tagColors)
+        TagColorBook tagColors,
+        IClipboard clipboard)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(createPrintingSelector);
         ArgumentNullException.ThrowIfNull(tagColors);
+        ArgumentNullException.ThrowIfNull(clipboard);
+        _clipboard = clipboard;
         _session = session;
         _dialogs = dialogs;
         _createPrintingSelector = createPrintingSelector;
@@ -168,6 +173,26 @@ public sealed partial class DeckZonesViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void MoveToConsidering(DeckCardEntry? entry) => Move(entry, DeckZone.Considering);
+
+    /// \brief Copies the card's name; a clipboard held by another program is reported, never a crash.
+    [RelayCommand]
+    private void CopyName(DeckCardEntry? entry)
+    {
+        if (entry is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _clipboard.SetText(entry.CardName);
+            ErrorMessage = null;
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ErrorMessage = "The clipboard is busy (another program is using it). Try again.";
+        }
+    }
 
     [RelayCommand]
     private async Task ChangePrintingAsync(DeckCardEntry? entry)

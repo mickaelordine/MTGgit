@@ -46,6 +46,9 @@ public sealed class DeckSession
     /// \brief Gets the display name of the open deck.
     public string? DeckName { get; private set; }
 
+    /// \brief Gets the open deck's wins and losses at your table.
+    public GameRecord Record { get; private set; }
+
     /// \brief Gets the HEAD commit of the open deck's main branch, or null when no deck is open.
     public DeckCommit? Head { get; private set; }
 
@@ -112,6 +115,14 @@ public sealed class DeckSession
         NotifyAndSave();
     }
 
+    /// \brief Deletes a commit of the open deck; the deck itself is untouched (deleting HEAD leaves its changes uncommitted).
+    public async Task DeleteCommitAsync(string commitId)
+    {
+        Head = await _versionControl.DeleteCommitAsync(DeckId!.Value, commitId);
+        RefreshUncommittedChanges();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// \brief Puts one card of the open deck back to its state in a commit.
     public async Task RestoreCardAsync(string commitId, string oracleId)
     {
@@ -156,7 +167,18 @@ public sealed class DeckSession
     {
         ArgumentNullException.ThrowIfNull(saved);
         var head = await _versionControl.InitializeAsync(saved.Id, saved.Deck);
-        SetOpenDeck(saved.Deck, saved.Id, saved.Name, head);
+        SetOpenDeck(saved.Deck, saved.Id, saved.Name, head, saved.Record);
+    }
+
+    /// \brief Replaces the open deck's win/loss record and saves it; the deck itself does not change (not dirty, not versioned).
+    /// \param change Gives the new record from the current one.
+    public async Task ChangeRecordAsync(Func<GameRecord, GameRecord> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var id = DeckId ?? throw new InvalidOperationException("Open a deck first.");
+        Record = change(Record);
+        Changed?.Invoke(this, EventArgs.Empty);
+        await SaveUnderLockAsync(() => _decks.SaveRecordAsync(id, Record));
     }
 
     /// \brief Closes the open deck (back to the Home); the theme returns to Colorless.
@@ -201,8 +223,9 @@ public sealed class DeckSession
         NotifyAndSave();
     }
 
-    private void SetOpenDeck(Deck? deck, Guid? id, string? name, DeckCommit? head)
+    private void SetOpenDeck(Deck? deck, Guid? id, string? name, DeckCommit? head, GameRecord record = default)
     {
+        Record = record;
         Deck = deck;
         DeckId = id;
         DeckName = name;
@@ -222,13 +245,15 @@ public sealed class DeckSession
         PendingSave = SaveAsync(DeckId!.Value, DeckName!, Deck!);
     }
 
+    private Task SaveAsync(Guid id, string name, Deck deck) => SaveUnderLockAsync(() => _decks.SaveAsync(id, name, deck));
+
     /// \brief Saves one change at a time; a failure is reported through SaveError, never thrown.
-    private async Task SaveAsync(Guid id, string name, Deck deck)
+    private async Task SaveUnderLockAsync(Func<Task> save)
     {
         await _saveLock.WaitAsync();
         try
         {
-            await _decks.SaveAsync(id, name, deck);
+            await save();
             SetSaveError(null);
         }
         catch (Exception exception)

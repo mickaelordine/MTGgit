@@ -26,6 +26,8 @@ public sealed class SqliteDatabaseInitializer
             HasPendingChanges INTEGER NOT NULL,
             FavoriteRank INTEGER,
             FolderId TEXT,
+            Wins INTEGER NOT NULL DEFAULT 0,
+            Losses INTEGER NOT NULL DEFAULT 0,
             CreatedAt TEXT NOT NULL,
             UpdatedAt TEXT NOT NULL
         );
@@ -102,6 +104,8 @@ public sealed class SqliteDatabaseInitializer
             ImageUriNormal TEXT,
             ImageUriArtCrop TEXT,
             BackImageUriNormal TEXT,
+            PriceEur TEXT,
+            PriceUsd TEXT,
             FOREIGN KEY (OracleId) REFERENCES OracleCards (OracleId)
         );
 

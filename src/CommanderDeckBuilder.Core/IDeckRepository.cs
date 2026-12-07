@@ -4,7 +4,8 @@ namespace CommanderDeckBuilder.Core;
 /// \param Id The library identifier of the deck.
 /// \param Name The display name chosen by the user.
 /// \param Deck The deck working state.
-public sealed record SavedDeck(Guid Id, string Name, Deck Deck);
+/// \param Record The deck's wins and losses at your table.
+public sealed record SavedDeck(Guid Id, string Name, Deck Deck, GameRecord Record = default);
 
 /// \brief One row of the deck library, enough to list a deck without loading its cards.
 /// \param Id The library identifier of the deck.
@@ -30,6 +31,12 @@ public interface IDeckRepository
     /// \param deck The deck working state; it is read before the method first yields.
     /// \param cancellationToken Cancels the database work.
     Task SaveAsync(Guid id, string name, Deck deck, CancellationToken cancellationToken = default);
+
+    /// \brief Replaces the win/loss record of a deck (the deck's cards and dirty state are untouched).
+    /// \param id The library identifier of the deck.
+    /// \param record The new record.
+    /// \param cancellationToken Cancels the database work.
+    Task SaveRecordAsync(Guid id, GameRecord record, CancellationToken cancellationToken = default);
 
     /// \brief Loads a deck, rebuilding card data from the local catalog.
     /// \param id The library identifier of the deck.

@@ -74,6 +74,8 @@ public static class ScryfallBulkParser
             ReleasedAt = source.ReleasedAt,
             ImageUriNormal = source.ImageUris?.Normal,
             ImageUriArtCrop = source.ImageUris?.ArtCrop,
+            PriceEur = PriceOf(source.Prices?.Eur),
+            PriceUsd = PriceOf(source.Prices?.Usd),
             Faces = source.Faces?.Select(face => new ScryfallFaceDocument
             {
                 Name = face.Name ?? string.Empty,
@@ -140,7 +142,26 @@ public static class ScryfallBulkParser
 
         [JsonPropertyName("card_faces")]
         public JsonFace[]? Faces { get; init; }
+
+        [JsonPropertyName("prices")]
+        public JsonPrices? Prices { get; init; }
     }
+
+    /// \brief Represents the non-foil prices of a printing in Scryfall JSON (decimal strings, or null).
+    private sealed class JsonPrices
+    {
+        [JsonPropertyName("eur")]
+        public string? Eur { get; init; }
+
+        [JsonPropertyName("usd")]
+        public string? Usd { get; init; }
+    }
+
+    /// \brief Reads a Scryfall price string ("1.20"); a missing or unreadable price is null.
+    private static decimal? PriceOf(string? text) =>
+        decimal.TryParse(text, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var price)
+            ? price
+            : null;
 
     /// \brief Represents one Scryfall face JSON object.
     private sealed class JsonFace //JsonfACE ;)

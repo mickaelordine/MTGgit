@@ -12,6 +12,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly Func<ExportDeckViewModel> _createExportDeck;
     private readonly Func<HistoryViewModel> _createHistory;
+    private readonly Func<BulkAddViewModel> _createBulkAdd;
+    private readonly IPrintingService _printings;
+    private long _deckPriceVersion;
 
     /// \brief Creates the deck builder view model.
     /// \param session The open-deck session shared by every panel.
@@ -22,6 +25,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param dialogs Opens the export and history windows and asks the commit message.
     /// \param createExportDeck Creates the export dialog.
     /// \param createHistory Creates the history window.
+    /// \param createBulkAdd Creates the bulk-add dialog.
+    /// \param printings Gives the prices of the deck's printings.
+    /// \param powerLevel The links to the power-level sites.
     public MainWindowViewModel(
         DeckSession session,
         CardPreviewViewModel preview,
@@ -30,7 +36,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         TagEditorViewModel tagEditor,
         IDialogService dialogs,
         Func<ExportDeckViewModel> createExportDeck,
-        Func<HistoryViewModel> createHistory)
+        Func<HistoryViewModel> createHistory,
+        Func<BulkAddViewModel> createBulkAdd,
+        IPrintingService printings,
+        PowerLevelViewModel powerLevel)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(preview);
@@ -40,10 +49,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(createExportDeck);
         ArgumentNullException.ThrowIfNull(createHistory);
+        ArgumentNullException.ThrowIfNull(createBulkAdd);
+        ArgumentNullException.ThrowIfNull(printings);
+        ArgumentNullException.ThrowIfNull(powerLevel);
         _session = session;
         _dialogs = dialogs;
         _createExportDeck = createExportDeck;
         _createHistory = createHistory;
+        _createBulkAdd = createBulkAdd;
+        _printings = printings;
+        PowerLevel = powerLevel;
         Preview = preview;
         CardSearch = cardSearch;
         Zones = zones;
@@ -71,6 +86,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \brief Raised when the user goes back to the deck list.
     public event EventHandler? BackRequested;
 
+    /// \brief Gets the links to the power-level sites.
+    public PowerLevelViewModel PowerLevel { get; }
+
     /// \brief Gets the zone tabs of the open deck.
     public DeckZonesViewModel Zones { get; }
 
@@ -96,6 +114,51 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// \brief Gets the name of the deck's color identity (e.g. "Azorius").
     public string IdentityName => ColorIdentityName.For(_session.EffectiveColorIdentity);
+
+    /// \brief Gets what the open deck costs (footer, "Deck €12.40 · $14.10"), or null while no deck is open.
+    [ObservableProperty]
+    private string? _deckPriceText;
+
+    /// \brief Gets the latest refresh of DeckPriceText (it reads the printing prices).
+    public Task DeckPriceUpdate { get; private set; } = Task.CompletedTask;
+
+    /// \brief Fetches the prices of the deck being played and writes its total.
+    private async Task RefreshDeckPriceAsync()
+    {
+        var version = ++_deckPriceVersion;
+        if (_session.Deck is not { } deck)
+        {
+            DeckPriceText = null;
+            return;
+        }
+
+        var printings = DeckPrice.PricedEntries(deck)
+            .Select(entry => Guid.TryParse(entry.SelectedPrintingScryfallId, out var id) ? id : Guid.Empty)
+            .ToArray();
+        var prices = await _printings.GetPricesAsync(printings);
+        if (version == _deckPriceVersion)
+        {
+            DeckPriceText = PriceFormat.Deck(DeckPrice.Of(deck, printing =>
+                Guid.TryParse(printing, out var id) ? prices.GetValueOrDefault(id) : CardPrice.None));
+        }
+    }
+
+    /// \brief Gets the open deck's record at your table ("3W – 1L · 75%"), or "No games yet".
+    public string GameRecordText => _session.Record is { Games: > 0 } record
+        ? $"{record.Wins}W – {record.Losses}L · {Math.Round(record.WinRate!.Value * 100, MidpointRounding.AwayFromZero)}%"
+        : "No games yet";
+
+    [RelayCommand]
+    private Task AddWinAsync() => _session.ChangeRecordAsync(record => record.WithWin());
+
+    [RelayCommand]
+    private Task RemoveWinAsync() => _session.ChangeRecordAsync(record => record.WithoutWin());
+
+    [RelayCommand]
+    private Task AddLossAsync() => _session.ChangeRecordAsync(record => record.WithLoss());
+
+    [RelayCommand]
+    private Task RemoveLossAsync() => _session.ChangeRecordAsync(record => record.WithoutLoss());
 
     /// \brief Gets why the last automatic save failed, or null (footer).
     public string? SaveError => _session.SaveError;
@@ -160,6 +223,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _dialogs.ShowExportDeck(dialog);
     }
 
+    /// \brief Opens the bulk-add dialog on the zone being shown (paste a list, e.g. from EDHREC, to fill it).
+    [RelayCommand]
+    private void BulkAdd()
+    {
+        var dialog = _createBulkAdd();
+        dialog.Zone = Zones.SelectedTab?.Zone ?? DeckZone.Mainboard;
+        _dialogs.ShowBulkAdd(dialog);
+    }
+
     private bool CanCommit() => _session.HasUncommittedChanges;
 
     /// \brief Asks the commit message and commits the deck; a blank message is refused with an explanation.
@@ -198,6 +270,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(CommanderNames));
         OnPropertyChanged(nameof(IdentityName));
         OnPropertyChanged(nameof(HasPendingChanges));
+        OnPropertyChanged(nameof(GameRecordText));
+        DeckPriceUpdate = RefreshDeckPriceAsync();
         CommitCommand.NotifyCanExecuteChanged();
     }
 }

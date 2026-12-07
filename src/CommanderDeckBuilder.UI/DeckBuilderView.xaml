@@ -67,6 +67,8 @@
                         <Separator />
                         <MenuItem Header="Add Tag…" Command="{Binding TagEditor.OpenCommand}"
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                        <MenuItem Header="Copy card name" Command="{Binding Zones.CopyNameCommand}"
+                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                     </ContextMenu>
                 </Border.ContextMenu>
                 <DockPanel>
@@ -179,6 +181,19 @@
                         ToolTip="Back to the deck list" Command="{Binding BackToDecksCommand}" />
                 <Button DockPanel.Dock="Right" Content="Export…" VerticalAlignment="Center" Margin="0,0,12,0"
                         ToolTip="Copy the deck as Moxfield or plain text" Command="{Binding ExportCommand}" />
+                <!-- Power level: the deck is copied as plain text and the site opens, ready for a paste. -->
+                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="EDH Power Level ↗" Margin="0,0,6,0"
+                                ToolTip="Copy the deck list and open edhpowerlevel.com, where you paste it"
+                                Command="{Binding PowerLevel.OpenCommand}" CommandParameter="{x:Static local:PowerLevelSite.EdhPowerLevel}" />
+                        <Button Content="Commander Salt ↗"
+                                ToolTip="Copy the deck list and open commandersalt.com, where you paste it"
+                                Command="{Binding PowerLevel.OpenCommand}" CommandParameter="{x:Static local:PowerLevelSite.CommanderSalt}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding PowerLevel.Status}" FontSize="12" Margin="0,4,0,0" MaxWidth="280" TextWrapping="Wrap"
+                               Foreground="{DynamicResource WindowForegroundBrush}" Opacity="0.85" />
+                </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="{Binding DeckName}" FontSize="24" FontWeight="Bold" Cursor="Hand"
                                ToolTip="Click to rename the deck">
@@ -304,7 +319,12 @@
             </Popup>
 
             <Border Grid.Column="0" Style="{StaticResource PanelBorder}" Margin="0,0,12,0">
-                <Image Source="{Binding Preview.SelectedPrintingImagePath}" Stretch="Uniform" VerticalAlignment="Top" />
+                <!-- The card under the mouse and, under it, the price of that printing. -->
+                <StackPanel>
+                    <Image Source="{Binding Preview.SelectedPrintingImagePath}" Stretch="Uniform" />
+                    <TextBlock Text="{Binding Preview.PriceText}" FontSize="16" FontWeight="SemiBold" Margin="4,10,4,0"
+                               HorizontalAlignment="Center" Foreground="{DynamicResource WindowForegroundBrush}" ToolTip="Market price of this printing (last catalog sync)" />
+                </StackPanel>
             </Border>
 
             <Border Grid.Column="1" Style="{StaticResource PanelBorder}" BorderBrush="{DynamicResource ThemeCardBorderBrush}">
@@ -324,14 +344,34 @@
                     </TextBlock>
 
                     <Grid Visibility="{Binding HasDeck, Converter={StaticResource BoolToVisibility}}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <!-- Under the deck: wins and losses at your table and the win rate; − undoes a wrong click. -->
+                    <Border x:Name="GameRecordBar" Grid.Row="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"
+                            Padding="4,8,4,0" Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Games" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"
+                                       Foreground="{DynamicResource MutedForegroundBrush}" />
+                            <TextBlock Text="{Binding GameRecordText}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,16,0"
+                                       Foreground="{DynamicResource ThemeAccentBrush}" />
+                            <Button Content="+ Win" Command="{Binding AddWinCommand}" ToolTip="This deck won a game" />
+                            <Button Content="−" Command="{Binding RemoveWinCommand}" ToolTip="Remove a win (wrong click)" Margin="2,0,12,0" />
+                            <Button Content="+ Loss" Command="{Binding AddLossCommand}" ToolTip="This deck lost a game" />
+                            <Button Content="−" Command="{Binding RemoveLossCommand}" ToolTip="Remove a loss (wrong click)" Margin="2,0,0,0" />
+                        </StackPanel>
+                    </Border>
                     <!-- Same row as the zone switcher (top right): the grouping toggle and the last refused action. -->
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="1">
                         <TextBlock Text="{Binding Zones.ErrorMessage}" Margin="0,0,12,0" VerticalAlignment="Center"
                                    FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                        <Button Content="Bulk add…" Command="{Binding BulkAddCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
+                                ToolTip="Paste a card list (e.g. from EDHREC) into the zone being shown" />
                         <ToggleButton Content="#  Group by tag" IsChecked="{Binding Zones.TagsEnabled}" Style="{StaticResource PillToggle}"
                                       ToolTip="Group the cards by #tag instead of by card type" />
                     </StackPanel>
-                    <TabControl ItemsSource="{Binding Zones.Tabs}" SelectedItem="{Binding Zones.SelectedTab}" Background="Transparent" BorderThickness="0">
+                    <TabControl Grid.Row="0" ItemsSource="{Binding Zones.Tabs}" SelectedItem="{Binding Zones.SelectedTab}" Background="Transparent" BorderThickness="0">
                         <TabControl.ItemContainerStyle>
                             <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
                                 <Setter Property="Header" Value="{Binding}" />
@@ -355,7 +395,9 @@
                         <TabControl.ContentTemplate>
                             <DataTemplate>
                                 <!-- Groups fill the columns that fit the width (shortest column first); only vertical scrolling. -->
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <!-- A card dragged near the top or bottom scrolls the area (DragAutoScroll). -->
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              AllowDrop="True" PreviewDragOver="CardArea_PreviewDragOver">
                                     <ItemsControl ItemsSource="{Binding Groups}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -399,8 +441,26 @@
                                                                     <TextBlock Text="{Binding CardCount}" FontSize="12" FontWeight="SemiBold"
                                                                                Foreground="{DynamicResource MutedForegroundBrush}" />
                                                                 </Border>
-                                                                <TextBlock Text="{Binding Name}" FontWeight="Bold" VerticalAlignment="Center"
-                                                                           Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                                <!-- A tag group's title is in its tag's color; type and untagged groups use the identity accent. -->
+                                                                <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Setter Property="Foreground">
+                                                                                <Setter.Value>
+                                                                                    <MultiBinding Converter="{StaticResource TagColor}">
+                                                                                        <Binding Path="Tag" />
+                                                                                        <Binding Path="DataContext.Zones.TagColors" RelativeSource="{RelativeSource AncestorType=local:DeckBuilderView}" />
+                                                                                    </MultiBinding>
+                                                                                </Setter.Value>
+                                                                            </Setter>
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Tag}" Value="{x:Null}">
+                                                                                    <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
                                                             </DockPanel>
                                                         </Border>
                                                         <ItemsControl ItemsSource="{Binding Entries}" ItemTemplate="{StaticResource DeckEntryTemplate}" />

@@ -40,6 +40,10 @@ public interface IDeckHistoryStore
 
     /// \brief Moves the HEAD of main back to a commit and deletes the commits that came after it (one transaction).
     Task ResetHeadAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default);
+
+    /// \brief Deletes one commit of main: its child now follows its parent, and HEAD moves to the parent when it was HEAD (one transaction).
+    /// \exception InvalidOperationException The commit is not in the history of main.
+    Task DeleteAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default);
 }
 
 /// \brief Git-like version control of a deck: commits on main, diff of the working copy, rollbacks (#8).
@@ -79,6 +83,11 @@ public interface IDeckVersionControlService
 
     /// \brief Puts one card back to its state in a commit (absent there: removed); the other cards are untouched.
     Task RestoreCardAsync(Guid deckId, Deck workingCopy, string commitId, string oracleId);
+
+    /// \brief Deletes a commit that is not worth keeping; the working copy is untouched (deleting HEAD leaves its changes uncommitted).
+    /// \return The HEAD after the deletion.
+    /// \exception InvalidOperationException The commit is the initial one, or not in the deck's history.
+    Task<DeckCommit> DeleteCommitAsync(Guid deckId, string commitId);
 }
 
 /// \brief Version control over an IDeckHistoryStore.
@@ -92,6 +101,9 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
 
     /// \brief Why a commit without a message is refused.
     public const string MissingMessageError = "A commit needs a message.";
+
+    /// \brief Why deleting the initial commit is refused.
+    public const string InitialCommitDeletionError = "The initial commit cannot be deleted.";
 
     private readonly IDeckHistoryStore _store;
     private readonly IDeckDiffService _diff;
@@ -189,6 +201,19 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
         ArgumentNullException.ThrowIfNull(workingCopy);
         var commit = await RequireCommitAsync(deckId, commitId);
         workingCopy.ReplaceCard(oracleId, commit.Snapshot.Entries.Where(entry => entry.OracleId == oracleId).Select(entry => entry.ToEntry()));
+    }
+
+    /// <inheritdoc />
+    public async Task<DeckCommit> DeleteCommitAsync(Guid deckId, string commitId)
+    {
+        var commit = await RequireCommitAsync(deckId, commitId);
+        if (commit.ParentId is null)
+        {
+            throw new InvalidOperationException(InitialCommitDeletionError);
+        }
+
+        await _store.DeleteAsync(deckId, commit.Id);
+        return await RequireHeadAsync(deckId);
     }
 
     /// <inheritdoc />

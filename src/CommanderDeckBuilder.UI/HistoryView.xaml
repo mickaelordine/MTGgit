@@ -27,6 +27,9 @@
                               Command="{Binding RestoreToWorkingCopyCommand}" CommandParameter="{Binding SelectedRow}" />
                     <MenuItem Header="Reset 'main' to this Commit (Hard)"
                               Command="{Binding HardResetCommand}" CommandParameter="{Binding SelectedRow}" />
+                    <Separator />
+                    <MenuItem Header="Delete Commit…"
+                              Command="{Binding DeleteCommitCommand}" CommandParameter="{Binding SelectedRow}" />
                 </ContextMenu>
             </ListBox.ContextMenu>
             <ListBox.ItemTemplate>

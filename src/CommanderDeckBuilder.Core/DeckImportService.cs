@@ -5,6 +5,21 @@ namespace CommanderDeckBuilder.Core;
 /// \param Problems The skipped lines and why, ordered by line.
 public sealed record DeckImportResult(Deck? Deck, IReadOnlyList<DeckListProblem> Problems);
 
+/// \brief A deck list whose lines were looked up in the catalog.
+/// \param Cards The lines found in the catalog, in list order, with their card and printing.
+/// \param Problems The lines that could not be read or found.
+public sealed record DeckListResolution(IReadOnlyList<ResolvedDeckListLine> Cards, IReadOnlyList<DeckListProblem> Problems);
+
+/// \brief One line of a deck list and the catalog card it names.
+/// \param Line The parsed line.
+/// \param Card The card and printing it resolves to.
+public sealed record ResolvedDeckListLine(DeckListLine Line, CatalogCard Card);
+
+/// \brief The outcome of a bulk add into one zone.
+/// \param CardsAdded How many copies were added.
+/// \param Problems The skipped lines and why, ordered by line.
+public sealed record DeckBulkAddResult(int CardsAdded, IReadOnlyList<DeckListProblem> Problems);
+
 /// \brief Builds a deck from a pasted plain-text or Moxfield list (#7).
 /// \details Each line resolves by (SET) collector number first, then by exact name in its latest printing.
 ///          The Commander is the "Commander:" section, or else the first line (and the second when it pairs).
@@ -29,13 +44,52 @@ public sealed class DeckImportService
     public async Task<DeckImportResult> ImportAsync(string text, CancellationToken cancellationToken = default)
     {
         var parsed = DeckListParser.Parse(text);
+        var resolution = await ResolveAsync(parsed, cancellationToken);
+        var problems = new List<DeckListProblem>(resolution.Problems);
+        var cards = resolution.Cards.ToDictionary(resolved => resolved.Line, resolved => resolved.Card);
+        var deck = BuildDeck(parsed.Lines, cards, problems);
+        return new DeckImportResult(deck, problems.OrderBy(problem => problem.LineNumber).ToArray());
+    }
+
+    /// \brief Reads a pasted list and looks every line up in the catalog (nothing is added yet).
+    /// \param text The pasted text.
+    /// \param cancellationToken Cancels the catalog lookups.
+    /// \return The cards found and the lines skipped.
+    public Task<DeckListResolution> ResolveAsync(string text, CancellationToken cancellationToken = default) =>
+        ResolveAsync(DeckListParser.Parse(text), cancellationToken);
+
+    /// \brief Bulk add: puts every resolved line into one zone of an existing deck, whatever section it was written under.
+    /// \details A card already in the zone gets the copies added; a line the deck refuses (e.g. its Commander) is reported.
+    /// \param deck The deck to fill.
+    /// \param resolution The resolved list.
+    /// \param zone The zone to fill (Mainboard, Sideboard or Considering).
+    /// \return How many copies were added and the skipped lines.
+    /// \exception ArgumentException The zone is the Commander zone.
+    public static DeckBulkAddResult AddTo(Deck deck, DeckListResolution resolution, DeckZone zone)
+    {
+        ArgumentNullException.ThrowIfNull(deck);
+        ArgumentNullException.ThrowIfNull(resolution);
+        if (zone == DeckZone.Commander)
+        {
+            throw new ArgumentException("Cards are bulk added to the Mainboard, the Sideboard or Considering.", nameof(zone));
+        }
+
+        var problems = new List<DeckListProblem>(resolution.Problems);
+        var added = resolution.Cards
+            .Where(resolved => Add(deck, resolved.Line, resolved.Card, zone, problems))
+            .Sum(resolved => resolved.Line.Quantity);
+        return new DeckBulkAddResult(added, problems.OrderBy(problem => problem.LineNumber).ToArray());
+    }
+
+    private async Task<DeckListResolution> ResolveAsync(ParsedDeckList parsed, CancellationToken cancellationToken)
+    {
         var problems = new List<DeckListProblem>(parsed.Problems);
-        var cards = new Dictionary<DeckListLine, CatalogCard>();
+        var cards = new List<ResolvedDeckListLine>();
         foreach (var line in parsed.Lines)
         {
             if (await ResolveAsync(line, cancellationToken) is { } card)
             {
-                cards[line] = card;
+                cards.Add(new ResolvedDeckListLine(line, card));
             }
             else
             {
@@ -43,8 +97,7 @@ public sealed class DeckImportService
             }
         }
 
-        var deck = BuildDeck(parsed.Lines, cards, problems);
-        return new DeckImportResult(deck, problems.OrderBy(problem => problem.LineNumber).ToArray());
+        return new DeckListResolution(cards, problems);
     }
 
     private static Deck? BuildDeck(IReadOnlyList<DeckListLine> lines, IReadOnlyDictionary<DeckListLine, CatalogCard> cards, List<DeckListProblem> problems)
@@ -132,7 +185,8 @@ public sealed class DeckImportService
     private static bool CanLeadTogether(CardSearchResult first, CardSearchResult second) =>
         first.IsPossibleCommander && CommanderPairing.SecondaryMechanic(first, second) is not null;
 
-    private static void Add(Deck deck, DeckListLine line, CatalogCard card, DeckZone zone, List<DeckListProblem> problems)
+    /// \return True when the line's copies were added.
+    private static bool Add(Deck deck, DeckListLine line, CatalogCard card, DeckZone zone, List<DeckListProblem> problems)
     {
         var printingId = card.Printing.ScryfallId.ToString("D");
         var oracleCard = OracleCard.From(card.Card);
@@ -143,10 +197,13 @@ public sealed class DeckImportService
             {
                 deck.AddCopies(printingId, line.Quantity - 1, zone);
             }
+
+            return true;
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
         {
             problems.Add(Problem(line, exception.Message));
+            return false;
         }
     }
 

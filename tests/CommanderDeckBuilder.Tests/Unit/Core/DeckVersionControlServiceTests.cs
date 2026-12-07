@@ -171,6 +171,24 @@ internal sealed class InMemoryDeckHistoryStore : IDeckHistoryStore
         _heads[deckId] = commitId;
     }
 
+    public async Task DeleteAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default)
+    {
+        var history = await ListAsync(deckId, cancellationToken);
+        var commit = history.FirstOrDefault(candidate => candidate.Id == commitId)
+            ?? throw new InvalidOperationException("The commit is not in the history of main.");
+        if (history.FirstOrDefault(candidate => candidate.ParentId == commitId) is { } child)
+        {
+            _commits[_commits.IndexOf(child)] = child with { ParentId = commit.ParentId };
+        }
+
+        if (_heads[deckId] == commitId && commit.ParentId is not null)
+        {
+            _heads[deckId] = commit.ParentId;
+        }
+
+        _commits.Remove(commit);
+    }
+
     private DeckCommit? Find(Guid deckId, string commitId) =>
         _commits.SingleOrDefault(commit => commit.DeckId == deckId && commit.Id == commitId);
 }

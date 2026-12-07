@@ -22,6 +22,8 @@ public sealed class ScryfallCardDocument
     public string? ReleasedAt { get; init; }
     public string? ImageUriNormal { get; init; }
     public string? ImageUriArtCrop { get; init; }
+    public decimal? PriceEur { get; init; }
+    public decimal? PriceUsd { get; init; }
     public IReadOnlyList<ScryfallFaceDocument> Faces { get; init; } = [];
 }
 
@@ -60,7 +62,9 @@ public sealed record CardPrintingRecord(
     string? ReleasedAt,
     string? ImageUriNormal,
     string? ImageUriArtCrop,
-    string? BackImageUriNormal);
+    string? BackImageUriNormal,
+    decimal? PriceEur = null,
+    decimal? PriceUsd = null);
 
 /// \brief Couples an oracle card record with one printing record.
 public sealed record MappedScryfallCard(
@@ -167,7 +171,9 @@ public static class ScryfallCardMapper
             source.ReleasedAt,
             frontFace?.ImageUriNormal ?? source.ImageUriNormal,
             frontFace?.ImageUriArtCrop ?? source.ImageUriArtCrop,
-            backFace?.ImageUriNormal);
+            backFace?.ImageUriNormal,
+            source.PriceEur,
+            source.PriceUsd);
 
         return new MappedScryfallCard(oracleCard, printing);
     }

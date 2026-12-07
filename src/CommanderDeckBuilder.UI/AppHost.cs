@@ -52,10 +52,14 @@ public static class AppHost
         services.AddSingleton<DeckImportService>();
         services.AddSingleton<DeckExportService>();
         services.AddSingleton<IClipboard, WpfClipboard>();
+        services.AddSingleton<IBrowser, SystemBrowser>();
+        services.AddSingleton<PowerLevelViewModel>();
         services.AddTransient<ImportDeckViewModel>();
         services.AddSingleton<Func<ImportDeckViewModel>>(provider => provider.GetRequiredService<ImportDeckViewModel>);
         services.AddTransient<ExportDeckViewModel>();
         services.AddSingleton<Func<ExportDeckViewModel>>(provider => provider.GetRequiredService<ExportDeckViewModel>);
+        services.AddTransient<BulkAddViewModel>();
+        services.AddSingleton<Func<BulkAddViewModel>>(provider => provider.GetRequiredService<BulkAddViewModel>);
         services.AddTransient<HistoryViewModel>();
         services.AddSingleton<Func<HistoryViewModel>>(provider => provider.GetRequiredService<HistoryViewModel>);
         services.AddSingleton<HomeViewModel>();
