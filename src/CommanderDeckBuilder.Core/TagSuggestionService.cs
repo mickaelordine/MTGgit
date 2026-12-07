@@ -9,7 +9,8 @@ public sealed class TagSuggestionService : ITagSuggestionService
     public IReadOnlyCollection<string> GetSuggestions(
         Deck currentDeck,
         IEnumerable<Deck>? decks,
-        string? query)
+        string? query,
+        IEnumerable<string>? knownGlobalTags = null)
     {
         ArgumentNullException.ThrowIfNull(currentDeck);
         var normalizedQuery = Tag.Normalize(query);
@@ -45,6 +46,7 @@ public sealed class TagSuggestionService : ITagSuggestionService
             }
         }
 
+        suggestions.UnionWith(GlobalTags.From([], knownGlobalTags ?? []));
         return suggestions
             .Where(tag => tag.Contains(normalizedQuery, StringComparison.Ordinal))
             .OrderBy(tag => tag, StringComparer.Ordinal)

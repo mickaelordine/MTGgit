@@ -32,7 +32,8 @@ internal sealed class SearchStorageFixture : IDisposable
         bool isPossibleCommander,
         string typeLine = "Test",
         string? oracleText = null,
-        string? commanderLegality = null)
+        string? commanderLegality = null,
+        decimal manaValue = 0)
     {
         using var connection = new SqliteConnection(Paths.ConnectionString);
         connection.Open();
@@ -42,7 +43,7 @@ internal sealed class SearchStorageFixture : IDisposable
                 OracleId, Name, NormalizedName, Cmc, TypeLine,
                 OracleText, ColorIdentity, CommanderLegality)
             VALUES (
-                @OracleId, @Name, @NormalizedName, 0, @TypeLine,
+                @OracleId, @Name, @NormalizedName, @ManaValue, @TypeLine,
                 @OracleText, @ColorIdentity, @CommanderLegality)
             """,
             new
@@ -53,7 +54,8 @@ internal sealed class SearchStorageFixture : IDisposable
                 ColorIdentity = colorIdentity,
                 TypeLine = typeLine,
                 OracleText = oracleText,
-                CommanderLegality = commanderLegality
+                CommanderLegality = commanderLegality,
+                ManaValue = manaValue,
             });
         if (isPossibleCommander)
         {
@@ -63,12 +65,26 @@ internal sealed class SearchStorageFixture : IDisposable
         }
     }
 
-    public void Dispose()
+    public void InsertPrinting(string oracleId, string scryfallId, string setCode, string collectorNumber, string? releasedAt)
     {
-        SqliteConnection.ClearAllPools();
-        if (Directory.Exists(_root))
-        {
-            Directory.Delete(_root, recursive: true);
-        }
+        using var connection = new SqliteConnection(Paths.ConnectionString);
+        connection.Open();
+        connection.Execute(
+            """
+            INSERT INTO CardPrintings (ScryfallId, OracleId, SetCode, SetName, CollectorNumber, Rarity, ReleasedAt, ImageUriNormal)
+            VALUES (@ScryfallId, @OracleId, @SetCode, @SetName, @CollectorNumber, 'rare', @ReleasedAt, @Image)
+            """,
+            new
+            {
+                ScryfallId = scryfallId,
+                OracleId = oracleId,
+                SetCode = setCode,
+                SetName = setCode + " set",
+                CollectorNumber = collectorNumber,
+                ReleasedAt = releasedAt,
+                Image = $"https://cards.test/{setCode}/{collectorNumber}.jpg"
+            });
     }
+
+    public void Dispose() => TempFolder.Delete(_root);
 }

@@ -11,5 +11,6 @@ public sealed record CardSearchCandidate(
     string NormalizedName = "",
     string TypeLine = "",
     string? OracleText = null,
-    string? CommanderLegality = null
+    string? CommanderLegality = null,
+    decimal ManaValue = 0
     );

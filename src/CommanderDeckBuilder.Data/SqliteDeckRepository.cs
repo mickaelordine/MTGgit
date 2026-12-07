@@ -80,6 +80,16 @@ public sealed class SqliteDeckRepository : IDeckRepository
     }
 
     /// <inheritdoc />
+    public async Task SaveRecordAsync(Guid id, GameRecord record, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            "UPDATE Decks SET Wins = @Wins, Losses = @Losses WHERE Id = @Id",
+            new { Id = id.ToString("D"), record.Wins, record.Losses },
+            cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenAsync(cancellationToken);
@@ -96,7 +106,7 @@ public sealed class SqliteDeckRepository : IDeckRepository
             """
             SELECT
                 DeckCards.OracleId, DeckCards.PrintingId, DeckCards.Zone, DeckCards.Quantity, DeckCards.Tags,
-                OracleCards.Name AS CardName, OracleCards.TypeLine, OracleCards.ColorIdentity
+                OracleCards.Name AS CardName, OracleCards.TypeLine, OracleCards.ColorIdentity, OracleCards.Cmc AS ManaValue
             FROM DeckCards
             LEFT JOIN OracleCards ON OracleCards.OracleId = DeckCards.OracleId
             WHERE DeckCards.DeckId = @Id
@@ -111,14 +121,26 @@ public sealed class SqliteDeckRepository : IDeckRepository
             (int)card.Quantity,
             Enum.Parse<DeckZone>(card.Zone),
             JsonSerializer.Deserialize<string[]>(card.Tags),
-            card.CardName is null ? null : new OracleCard(card.CardName, card.TypeLine ?? "", ColorIdentity.Parse(card.ColorIdentity ?? ""))));
+            card.CardName is null ? null : new OracleCard(card.CardName, card.TypeLine ?? "", ColorIdentity.Parse(card.ColorIdentity ?? ""), (decimal)(card.ManaValue ?? 0))));
         var deck = Deck.Restore(
             PrimaryCommanderOf(deckRow),
             SecondaryCommanderOf(deckRow),
             entries,
             isDirty: deckRow.HasPendingChanges != 0);
 
-        return new SavedDeck(id, deckRow.Name, deck);
+        return new SavedDeck(id, deckRow.Name, deck, new GameRecord((int)deckRow.Wins, (int)deckRow.Losses));
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> ListTagsAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        var lists = await connection.QueryAsync<string>(new CommandDefinition(
+            "SELECT DISTINCT Tags FROM DeckCards WHERE Tags <> '[]'", cancellationToken: cancellationToken));
+        return lists
+            .SelectMany(list => JsonSerializer.Deserialize<string[]>(list) ?? [])
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
     }
 
     /// <inheritdoc />
@@ -197,12 +219,33 @@ public sealed class SqliteDeckRepository : IDeckRepository
             cancellationToken: cancellationToken));
     }
 
+    /// <inheritdoc />
+    /// \details One transaction; the history tables (DeckCommits, DeckBranches) live in the same database.
+    public async Task DeleteDeckAsync(Guid deckId, CancellationToken cancellationToken = default)
+    {
+        var arguments = new { Id = deckId.ToString("D") };
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        foreach (var sql in new[]
+        {
+            "DELETE FROM DeckCards WHERE DeckId = @Id",
+            "DELETE FROM DeckBranches WHERE DeckId = @Id",
+            "DELETE FROM DeckCommits WHERE DeckId = @Id",
+            "DELETE FROM Decks WHERE Id = @Id",
+        })
+        {
+            await connection.ExecuteAsync(new CommandDefinition(sql, arguments, transaction, cancellationToken: cancellationToken));
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+    }
+
     private const string SelectDecks =
         """
         SELECT
             Id, Name, PrimaryCommanderName, PrimaryCommanderIdentity,
             SecondaryCommanderName, SecondaryCommanderIdentity, SecondaryCommanderMechanic,
-            HasPendingChanges, UpdatedAt, FavoriteRank, FolderId
+            HasPendingChanges, UpdatedAt, FavoriteRank, FolderId, Wins, Losses
         FROM Decks
         """;
 
@@ -260,7 +303,9 @@ public sealed class SqliteDeckRepository : IDeckRepository
         long HasPendingChanges,
         string UpdatedAt,
         long? FavoriteRank = null,
-        string? FolderId = null);
+        string? FolderId = null,
+        long Wins = 0,
+        long Losses = 0);
 
     private sealed record FolderRow(string Id, string Name, string? ParentId);
 
@@ -281,5 +326,6 @@ public sealed class SqliteDeckRepository : IDeckRepository
         string Tags,
         string? CardName,
         string? TypeLine,
-        string? ColorIdentity);
+        string? ColorIdentity,
+        double? ManaValue);
 }

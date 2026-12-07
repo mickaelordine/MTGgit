@@ -42,6 +42,7 @@ public sealed class DeckCardEntry
         CardName = oracleCard.Name;
         CardTypeLine = oracleCard.TypeLine;
         CardColorIdentity = oracleCard.ColorIdentity;
+        ManaValue = oracleCard.ManaValue;
     }
 
     /// <summary>Gets the Scryfall oracle identifier.</summary>
@@ -70,6 +71,9 @@ public sealed class DeckCardEntry
 
     /// <summary>Gets the Scryfall type line for basic-land and copy-limit validation (placeholder: empty).</summary>
     public string CardTypeLine { get; private set; }
+
+    /// \brief Gets the mana value of the card (0 when unknown); groups list their cards from the lowest.
+    public decimal ManaValue { get; private set; }
 
     /// <summary>Gets whether quantity violates Commander copy-limit rules.</summary>
     public bool HasCopyLimitViolation { get; private set; }

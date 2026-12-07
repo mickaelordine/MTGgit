@@ -152,10 +152,10 @@ public sealed class ScryfallBulkImporter
         command.CommandText = """
             INSERT INTO CardPrintings (
                 ScryfallId, OracleId, SetCode, SetName, CollectorNumber, Rarity,
-                ReleasedAt, ImageUriNormal, ImageUriArtCrop, BackImageUriNormal)
+                ReleasedAt, ImageUriNormal, ImageUriArtCrop, BackImageUriNormal, PriceEur, PriceUsd)
             VALUES (
                 $scryfallId, $oracleId, $setCode, $setName, $collectorNumber, $rarity,
-                $releasedAt, $imageUriNormal, $imageUriArtCrop, $backImageUriNormal)
+                $releasedAt, $imageUriNormal, $imageUriArtCrop, $backImageUriNormal, $priceEur, $priceUsd)
             ON CONFLICT (ScryfallId) DO UPDATE SET
                 OracleId = excluded.OracleId,
                 SetCode = excluded.SetCode,
@@ -165,7 +165,9 @@ public sealed class ScryfallBulkImporter
                 ReleasedAt = excluded.ReleasedAt,
                 ImageUriNormal = excluded.ImageUriNormal,
                 ImageUriArtCrop = excluded.ImageUriArtCrop,
-                BackImageUriNormal = excluded.BackImageUriNormal;
+                BackImageUriNormal = excluded.BackImageUriNormal,
+                PriceEur = excluded.PriceEur,
+                PriceUsd = excluded.PriceUsd;
             """;
         AddParameter(command, "$scryfallId", printing.ScryfallId);
         AddParameter(command, "$oracleId", printing.OracleId);
@@ -177,6 +179,8 @@ public sealed class ScryfallBulkImporter
         AddParameter(command, "$imageUriNormal", printing.ImageUriNormal);
         AddParameter(command, "$imageUriArtCrop", printing.ImageUriArtCrop);
         AddParameter(command, "$backImageUriNormal", printing.BackImageUriNormal);
+        AddParameter(command, "$priceEur", printing.PriceEur?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        AddParameter(command, "$priceUsd", printing.PriceUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

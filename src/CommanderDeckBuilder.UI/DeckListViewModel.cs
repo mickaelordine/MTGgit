@@ -41,10 +41,13 @@ public sealed partial class DeckListViewModel : ObservableObject
     /// </summary>
     public int CardCount => ZoneEntries().Sum(entry => entry.Quantity);
 
+    /// \brief Gets the zone name shown on the tab, e.g. "Mainboard" (the count is shown apart, in a badge).
+    public string Name => Zone?.ToString() ?? "Deck";
+
     /// <summary>
     /// Gets the tab title, e.g. "Mainboard (60)".
     /// </summary>
-    public string Title => $"{Zone?.ToString() ?? "Deck"} ({CardCount})";
+    public string Title => $"{Name} ({CardCount})";
 
     /// <summary>
     /// Rebuilds the groups after the deck changed.

@@ -11,19 +11,24 @@ public sealed partial class TagEditorViewModel : ObservableObject
     private readonly DeckSession _session;
     private readonly ITagSuggestionService _suggestions;
     private readonly ITagUsageStore _usages;
+    private readonly IDeckRepository _decks;
     private readonly TimeProvider _time;
+    private IReadOnlyList<string> _knownGlobalTags = [];
 
     /// \brief Creates the tag editor.
     /// \param session The open-deck session.
     /// \param suggestions The tag suggestion service.
     /// \param usages Where tag uses are recorded (recent tags).
+    /// \param decks The deck library (the global tags used in every deck).
     /// \param time The clock stamping tag uses.
-    public TagEditorViewModel(DeckSession session, ITagSuggestionService suggestions, ITagUsageStore usages, TimeProvider time)
+    public TagEditorViewModel(DeckSession session, ITagSuggestionService suggestions, ITagUsageStore usages, IDeckRepository decks, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(suggestions);
         ArgumentNullException.ThrowIfNull(usages);
+        ArgumentNullException.ThrowIfNull(decks);
         ArgumentNullException.ThrowIfNull(time);
+        _decks = decks;
         _session = session;
         _suggestions = suggestions;
         _usages = usages;
@@ -56,6 +61,9 @@ public sealed partial class TagEditorViewModel : ObservableObject
     /// \brief Gets the most recently used tags (global ones of every deck, local ones of this deck), newest first.
     public ObservableCollection<string> RecentTags { get; } = [];
 
+    /// \brief Gets every global tag of the library the card does not have yet (one-click choices).
+    public ObservableCollection<string> GlobalTags { get; } = [];
+
     partial void OnNewTagChanged(string value)
     {
         Suggestions.Clear();
@@ -64,8 +72,8 @@ public sealed partial class TagEditorViewModel : ObservableObject
             return;
         }
 
-        // Only the open deck is in memory, so it is also the source of global tags (recent tags cover the others).
-        foreach (var suggestion in _suggestions.GetSuggestions(deck, [deck], value))
+        // Only the open deck is in memory; the global tags of the other decks come from the library.
+        foreach (var suggestion in _suggestions.GetSuggestions(deck, [deck], value, _knownGlobalTags))
         {
             Suggestions.Add(suggestion);
         }
@@ -85,6 +93,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
         Refresh();
         IsOpen = true;
         await LoadRecentTagsAsync();
+        await LoadGlobalTagsAsync();
     }
 
     [RelayCommand]
@@ -107,7 +116,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
         var usage = new TagUsage(tag.Value, deckId, _time.GetUtcNow());
         ErrorMessage = null;
         NewTag = string.Empty;
-        _session.Edit(deck => deck.AddTag(entry.SelectedPrintingScryfallId, usage.Tag));
+        _session.Edit(deck => deck.AddTag(entry.SelectedPrintingScryfallId, usage.Tag, entry.Zone));
         try
         {
             await _usages.RecordAsync(usage);
@@ -139,7 +148,7 @@ public sealed partial class TagEditorViewModel : ObservableObject
     {
         if (SelectedEntry is { } entry && tag is not null)
         {
-            _session.Edit(deck => deck.RemoveTag(entry.SelectedPrintingScryfallId, tag));
+            _session.Edit(deck => deck.RemoveTag(entry.SelectedPrintingScryfallId, tag, entry.Zone));
         }
     }
 
@@ -168,6 +177,33 @@ public sealed partial class TagEditorViewModel : ObservableObject
         }
     }
 
+    /// \brief Reads the global tags of every deck and every recorded use.
+    /// \details Uses that cannot be read were already reported with the recent tags; the decks' tags still count.
+    private async Task LoadGlobalTagsAsync()
+    {
+        IReadOnlyList<TagUsage> usages;
+        try
+        {
+            usages = await _usages.ListAsync();
+        }
+        catch (Exception)
+        {
+            usages = [];
+        }
+
+        try
+        {
+            _knownGlobalTags = Core.GlobalTags.From(usages, await _decks.ListTagsAsync());
+        }
+        catch (Exception exception)
+        {
+            _knownGlobalTags = Core.GlobalTags.From(usages, []);
+            ErrorMessage = $"Global tags could not be read: {exception.Message}";
+        }
+
+        Refresh();
+    }
+
     private void Refresh()
     {
         if (SelectedEntry is not null && _session.Deck?.Entries.Contains(SelectedEntry) != true)
@@ -180,6 +216,12 @@ public sealed partial class TagEditorViewModel : ObservableObject
         foreach (var tag in SelectedEntry?.Tags ?? [])
         {
             Tags.Add(tag);
+        }
+
+        GlobalTags.Clear();
+        foreach (var tag in _knownGlobalTags.Except(Tags, StringComparer.Ordinal))
+        {
+            GlobalTags.Add(tag);
         }
     }
 }

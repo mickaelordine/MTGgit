@@ -28,5 +28,12 @@ internal static class PrintingImages
     /// \param printing The printing.
     /// \return True when the entry's selected printing is this printing.
     public static bool IsSelectedPrintingOf(this CardPrinting printing, DeckCardEntry entry) =>
-        printing.ScryfallId.ToString("D") == entry.SelectedPrintingScryfallId;
+        printing.HasId(entry.SelectedPrintingScryfallId);
+
+    /// \brief Determines whether a printing has a stored printing id (Scryfall id, "D" format).
+    /// \param printing The printing.
+    /// \param printingId The stored id.
+    /// \return True when they are the same printing.
+    public static bool HasId(this CardPrinting printing, string printingId) =>
+        printing.ScryfallId.ToString("D").Equals(printingId, StringComparison.OrdinalIgnoreCase);
 }

@@ -116,7 +116,7 @@ public sealed class DeckZonesViewModelTests
     }
 
     [Fact]
-    public void OffColorEntriesOfAnOpenedDeckAreFlaggedInTheTabs()
+    public async Task OffColorEntriesOfAnOpenedDeckAreFlaggedInTheTabs()
     {
         var harness = new UiHarness();
         var main = harness.CreateMainViewModel();
@@ -124,7 +124,7 @@ public sealed class DeckZonesViewModelTests
         var shock = new DeckCardEntry(Shock.OracleId, "printing", 1, DeckZone.Mainboard,
             oracleCard: new OracleCard(Shock.Name, Shock.TypeLine, ColorIdentity.Parse(Shock.ColorIdentity)));
 
-        harness.Session.Open(new SavedDeck(Guid.NewGuid(), "Imported", Deck.Restore(brago, null, [shock], isDirty: false)));
+        await harness.Session.OpenAsync(new SavedDeck(Guid.NewGuid(), "Imported", Deck.Restore(brago, null, [shock], isDirty: false)));
 
         Assert.True(Entries(main, DeckZone.Mainboard).Single().HasColorIdentityViolation);
     }

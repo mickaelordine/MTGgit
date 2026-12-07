@@ -1,3 +1,4 @@
+using System.Windows.Threading;
 using System.Windows;
 
 namespace CommanderDeckBuilder.UI;
@@ -21,49 +22,96 @@ public interface IDialogService
     /// \return The typed text, or null when cancelled.
     string? AskText(string title, string initialText);
 
+    /// \brief Shows the import dialog until the user closes it (or it closes itself after a clean import).
+    /// \param dialog The dialog view model.
+    void ShowImportDeck(ImportDeckViewModel dialog);
+
+    /// \brief Shows the bulk-add dialog until the user closes it (or it closes itself after a clean add).
+    /// \param dialog The dialog view model, set on its zone.
+    void ShowBulkAdd(BulkAddViewModel dialog);
+
+    /// \brief Shows the export dialog.
+    /// \param dialog The dialog view model (already filled).
+    void ShowExportDeck(ExportDeckViewModel dialog);
+
     /// \brief Asks for a destination folder.
     /// \param title The question (window title).
     /// \param choices The destinations.
     /// \return The chosen destination, or null when cancelled.
     FolderChoice? ChooseFolder(string title, IReadOnlyList<FolderChoice> choices);
+
+    /// \brief Shows the deck history window (modal).
+    /// \param history The history view model, already loaded.
+    void ShowHistory(HistoryViewModel history);
+
+    /// \brief Asks a yes/no confirmation before a destructive action.
+    /// \param title The window title.
+    /// \param message The warning.
+    /// \return True when the user confirmed.
+    bool Confirm(string title, string message);
 }
 
-/// \brief Opens the dialogs as WPF windows owned by the main window.
+/// \brief Shows the dialogs inside the main window (DialogHost overlay) and waits for them like ShowDialog does.
 public sealed class DialogService : IDialogService
 {
-    /// <inheritdoc />
-    public bool ShowPrintingSelector(PrintingSelectorViewModel selector)
+    private readonly DialogHost _host;
+
+    /// \brief Creates the service.
+    /// \param host The overlay stack of the main window.
+    public DialogService(DialogHost host)
     {
-        var window = new PrintingSelectorWindow
-        {
-            DataContext = selector,
-            Owner = Application.Current?.MainWindow,
-        };
-        return window.ShowDialog() == true;
+        ArgumentNullException.ThrowIfNull(host);
+        _host = host;
     }
 
     /// <inheritdoc />
-    public bool ShowNewDeck(NewDeckViewModel dialog)
-    {
-        var window = new NewDeckWindow
-        {
-            DataContext = dialog,
-            Owner = Application.Current?.MainWindow,
-        };
-        return window.ShowDialog() == true;
-    }
+    public bool ShowPrintingSelector(PrintingSelectorViewModel selector) =>
+        ShowModal($"Choose a printing – {selector.CardName}", new PrintingSelectorView { DataContext = selector });
+
+    /// <inheritdoc />
+    public bool ShowNewDeck(NewDeckViewModel dialog) =>
+        ShowModal("Create a new deck", new NewDeckView { DataContext = dialog });
+
+    /// <inheritdoc />
+    public void ShowImportDeck(ImportDeckViewModel dialog) =>
+        ShowModal("Import a deck", new ImportDeckView { DataContext = dialog }, frame => dialog.Done += (_, _) => _host.Close(frame, true));
+
+    /// <inheritdoc />
+    public void ShowBulkAdd(BulkAddViewModel dialog) =>
+        ShowModal($"Bulk add – {dialog.Zone}", new BulkAddView { DataContext = dialog }, frame => dialog.Done += (_, _) => _host.Close(frame, true));
+
+    /// <inheritdoc />
+    public void ShowExportDeck(ExportDeckViewModel dialog) =>
+        ShowModal("Export the deck", new ExportDeckView { DataContext = dialog });
+
+    /// <inheritdoc />
+    public void ShowHistory(HistoryViewModel history) =>
+        ShowModal("Deck history", new HistoryView { DataContext = history });
+
+    /// <inheritdoc />
+    public bool Confirm(string title, string message) => ShowModal(title, new ConfirmView(message));
 
     /// <inheritdoc />
     public string? AskText(string title, string initialText)
     {
-        var window = new TextPromptWindow(title, initialText) { Owner = Application.Current?.MainWindow };
-        return window.ShowDialog() == true ? window.Text : null;
+        var view = new TextPromptView(initialText);
+        return ShowModal(title, view) ? view.Text : null;
     }
 
     /// <inheritdoc />
     public FolderChoice? ChooseFolder(string title, IReadOnlyList<FolderChoice> choices)
     {
-        var window = new ChooseFolderWindow(title, choices) { Owner = Application.Current?.MainWindow };
-        return window.ShowDialog() == true ? window.Choice : null;
+        var view = new ChooseFolderView(choices);
+        return ShowModal(title, view) ? view.Choice : null;
+    }
+
+    /// \brief Shows the view over the main window and runs a nested dispatcher loop until it closes (like ShowDialog).
+    private bool ShowModal(string title, FrameworkElement view, Action<DialogFrame>? opened = null)
+    {
+        var loop = new DispatcherFrame();
+        var frame = _host.Open(title, view, () => loop.Continue = false);
+        opened?.Invoke(frame);
+        Dispatcher.PushFrame(loop);
+        return frame.Result;
     }
 }

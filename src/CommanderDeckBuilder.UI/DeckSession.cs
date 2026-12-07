@@ -10,20 +10,24 @@ public sealed class DeckSession
     private readonly IColorIdentityThemeService _theme;
     private readonly IDeckRepository _decks;
     private readonly IPrintingService _printings;
+    private readonly IDeckVersionControlService _versionControl;
     private readonly SemaphoreSlim _saveLock = new(1, 1);
 
     /// \brief Creates a session with no open deck and applies the Colorless theme.
     /// \param theme The identity theme service.
     /// \param decks The deck library every change is saved to.
     /// \param printings The printing catalog (a new deck lists its Commanders with their newest printing).
-    public DeckSession(IColorIdentityThemeService theme, IDeckRepository decks, IPrintingService printings)
+    /// \param versionControl The deck history (initial commit, HEAD, commits).
+    public DeckSession(IColorIdentityThemeService theme, IDeckRepository decks, IPrintingService printings, IDeckVersionControlService versionControl)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(decks);
         ArgumentNullException.ThrowIfNull(printings);
+        ArgumentNullException.ThrowIfNull(versionControl);
         _theme = theme;
         _decks = decks;
         _printings = printings;
+        _versionControl = versionControl;
         _theme.Apply(EffectiveColorIdentity);
     }
 
@@ -41,6 +45,15 @@ public sealed class DeckSession
 
     /// \brief Gets the display name of the open deck.
     public string? DeckName { get; private set; }
+
+    /// \brief Gets the open deck's wins and losses at your table.
+    public GameRecord Record { get; private set; }
+
+    /// \brief Gets the HEAD commit of the open deck's main branch, or null when no deck is open.
+    public DeckCommit? Head { get; private set; }
+
+    /// \brief Gets whether the open deck differs from HEAD (a change undone by hand is no change).
+    public bool HasUncommittedChanges { get; private set; }
 
     /// \brief Gets the save started by the last change (completed when nothing is being saved).
     public Task PendingSave { get; private set; } = Task.CompletedTask;
@@ -67,25 +80,109 @@ public sealed class DeckSession
             if (printings.Count > 0)
             {
                 // IPrintingService returns printings newest first.
-                deck.AddCard(commander.OracleId, printings[0].ScryfallId.ToString("D"), DeckZone.Commander, oracleCard: ToOracleCard(commander));
+                deck.AddCard(commander.OracleId, printings[0].ScryfallId.ToString("D"), DeckZone.Commander, oracleCard: OracleCard.From(commander));
             }
         }
 
+        await StartAsync(name, deck);
+    }
+
+    /// \brief Commits the open deck with a message; HEAD moves and the Commit button turns off.
+    /// \param message The commit message (mandatory).
+    /// \exception ArgumentException The message is blank.
+    /// \exception InvalidOperationException Nothing changed since HEAD.
+    public async Task CommitAsync(string message)
+    {
+        Head = await _versionControl.CommitChangesAsync(DeckId!.Value, RequireDeck(), message);
+        NotifyAndSave();
+    }
+
+    /// \brief Lists the history of the open deck, HEAD first (empty when no deck is open).
+    public async Task<IReadOnlyList<DeckCommit>> GetHistoryAsync() =>
+        DeckId is { } id ? await _versionControl.GetHistoryAsync(id) : [];
+
+    /// \brief Puts a commit into the open deck (history kept; the change is ready to commit).
+    public async Task RestoreCommitAsync(string commitId)
+    {
+        await _versionControl.RestoreAsync(DeckId!.Value, RequireDeck(), commitId);
+        NotifyAndSave();
+    }
+
+    /// \brief Moves HEAD back to a commit, deleting the newer ones; the open deck becomes that commit.
+    public async Task HardResetAsync(string commitId)
+    {
+        Head = await _versionControl.HardResetAsync(DeckId!.Value, RequireDeck(), commitId);
+        NotifyAndSave();
+    }
+
+    /// \brief Deletes a commit of the open deck; the deck itself is untouched (deleting HEAD leaves its changes uncommitted).
+    public async Task DeleteCommitAsync(string commitId)
+    {
+        Head = await _versionControl.DeleteCommitAsync(DeckId!.Value, commitId);
+        RefreshUncommittedChanges();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// \brief Puts one card of the open deck back to its state in a commit.
+    public async Task RestoreCardAsync(string commitId, string oracleId)
+    {
+        await _versionControl.RestoreCardAsync(DeckId!.Value, RequireDeck(), commitId, oracleId);
+        NotifyAndSave();
+    }
+
+    /// \brief Computes what the open deck changes compared with a commit (null when no deck is open).
+    public DeckDiffResult? DiffWithWorkingCopy(DeckCommit commit) =>
+        Deck is { } deck ? _versionControl.DiffWith(commit, deck) : null;
+
+    /// \brief Computes what a commit changed compared with its parent.
+    public DeckDiffResult DiffWithParent(DeckCommit commit, IReadOnlyList<DeckCommit> history) =>
+        _versionControl.DiffWithParent(commit, history);
+
+    private Deck RequireDeck() => Deck ?? throw new InvalidOperationException("Open a deck first.");
+
+    /// \brief Opens an imported deck as a new deck of the library; it is saved right away.
+    /// \param name The deck name (trimmed).
+    /// \param deck The imported deck.
+    public Task ImportDeckAsync(string name, Deck deck)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(deck);
+        return StartAsync(name, deck);
+    }
+
+    /// \brief Opens a brand-new deck (clean), starts its main branch with the initial commit and saves it.
+    private async Task StartAsync(string name, Deck deck)
+    {
         deck.MarkAsClean();
-        SetOpenDeck(deck, Guid.NewGuid(), name.Trim());
+        var id = Guid.NewGuid();
+        var head = await _versionControl.InitializeAsync(id, deck);
+        SetOpenDeck(deck, id, name.Trim(), head);
         PendingSave = SaveAsync(DeckId!.Value, DeckName!, Deck!);
     }
 
     /// \brief Opens a deck of the library (nothing is saved: opening is not a change).
+    /// \details A deck saved before version control existed gets its initial commit now.
     /// \param saved The deck loaded from the library.
-    public void Open(SavedDeck saved)
+    public async Task OpenAsync(SavedDeck saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
-        SetOpenDeck(saved.Deck, saved.Id, saved.Name);
+        var head = await _versionControl.InitializeAsync(saved.Id, saved.Deck);
+        SetOpenDeck(saved.Deck, saved.Id, saved.Name, head, saved.Record);
+    }
+
+    /// \brief Replaces the open deck's win/loss record and saves it; the deck itself does not change (not dirty, not versioned).
+    /// \param change Gives the new record from the current one.
+    public async Task ChangeRecordAsync(Func<GameRecord, GameRecord> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var id = DeckId ?? throw new InvalidOperationException("Open a deck first.");
+        Record = change(Record);
+        Changed?.Invoke(this, EventArgs.Empty);
+        await SaveUnderLockAsync(() => _decks.SaveRecordAsync(id, Record));
     }
 
     /// \brief Closes the open deck (back to the Home); the theme returns to Colorless.
-    public void Close() => SetOpenDeck(null, null, null);
+    public void Close() => SetOpenDeck(null, null, null, null);
 
     /// \brief Renames the open deck and saves it; the name is library data, so the deck does not become dirty.
     /// \param name The new name (trimmed).
@@ -109,10 +206,10 @@ public sealed class DeckSession
         var printingId = printing.ScryfallId.ToString("D");
         Edit(deck =>
         {
-            deck.AddCard(card.OracleId, printingId, DeckZone.Mainboard, oracleCard: ToOracleCard(card));
+            deck.AddCard(card.OracleId, printingId, DeckZone.Mainboard, oracleCard: OracleCard.From(card));
             if (count > 1)
             {
-                deck.AddCopies(printingId, count - 1);
+                deck.AddCopies(printingId, count - 1, DeckZone.Mainboard);
             }
         });
     }
@@ -126,33 +223,37 @@ public sealed class DeckSession
         NotifyAndSave();
     }
 
-    private static OracleCard ToOracleCard(CardSearchResult card) =>
-        new(card.Name, card.TypeLine, IdentityOf(card));
-
-    private static ColorIdentity IdentityOf(CardSearchResult card) => ColorIdentity.Parse(card.ColorIdentity);
-
-    private void SetOpenDeck(Deck? deck, Guid? id, string? name)
+    private void SetOpenDeck(Deck? deck, Guid? id, string? name, DeckCommit? head, GameRecord record = default)
     {
+        Record = record;
         Deck = deck;
         DeckId = id;
         DeckName = name;
+        Head = head;
+        RefreshUncommittedChanges();
         _theme.Apply(EffectiveColorIdentity);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    private void RefreshUncommittedChanges() =>
+        HasUncommittedChanges = Deck is not null && Head is not null && !_versionControl.DiffWith(Head, Deck).IsEmpty;
+
     private void NotifyAndSave()
     {
+        RefreshUncommittedChanges();
         Changed?.Invoke(this, EventArgs.Empty);
         PendingSave = SaveAsync(DeckId!.Value, DeckName!, Deck!);
     }
 
+    private Task SaveAsync(Guid id, string name, Deck deck) => SaveUnderLockAsync(() => _decks.SaveAsync(id, name, deck));
+
     /// \brief Saves one change at a time; a failure is reported through SaveError, never thrown.
-    private async Task SaveAsync(Guid id, string name, Deck deck)
+    private async Task SaveUnderLockAsync(Func<Task> save)
     {
         await _saveLock.WaitAsync();
         try
         {
-            await _decks.SaveAsync(id, name, deck);
+            await save();
             SetSaveError(null);
         }
         catch (Exception exception)

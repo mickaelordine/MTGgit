@@ -14,6 +14,22 @@ public sealed class SqliteDeckRepositoryTests
     private static readonly DeckCommander Kraum = new("Kraum, Ludevic's Opus", ColorIdentity.Parse("U,R"), DeckCommanderMechanic.Partner);
 
     [Fact]
+    public async Task TheSamePrintingInTwoZonesIsSavedAsTwoEntries()
+    {
+        using var fixture = CatalogFixture();
+        var repository = new SqliteDeckRepository(fixture.Paths);
+        var id = Guid.NewGuid();
+        var deck = Deck.Create(Tymna, Kraum);
+        deck.AddCard(SolRingId, SolRingPrinting, DeckZone.Mainboard);
+        deck.AddCard(SolRingId, SolRingPrinting, DeckZone.Sideboard);
+
+        await repository.SaveAsync(id, "Two zones", deck);
+
+        var zones = (await repository.LoadAsync(id))!.Deck.Entries.Select(entry => entry.Zone).Order();
+        Assert.Equal([DeckZone.Mainboard, DeckZone.Sideboard], zones);
+    }
+
+    [Fact]
     public async Task ASavedDeckLoadsBackWithItsCommandersCardsZonesQuantitiesAndTags()
     {
         using var fixture = CatalogFixture();
@@ -52,6 +68,7 @@ public sealed class SqliteDeckRepositoryTests
 
         Assert.Equal("Lightning Bolt", bolt.CardName);
         Assert.Equal("Instant", bolt.CardTypeLine);
+        Assert.Equal(1m, bolt.ManaValue);
         Assert.True(bolt.HasColorIdentityViolation);
     }
 
@@ -231,7 +248,7 @@ public sealed class SqliteDeckRepositoryTests
         var fixture = new SearchStorageFixture();
         fixture.Initialize();
         fixture.InsertCard(SolRingId, "Sol Ring", "sol ring", "", false, "Artifact");
-        fixture.InsertCard(LightningBoltId, "Lightning Bolt", "lightning bolt", "R", false, "Instant");
+        fixture.InsertCard(LightningBoltId, "Lightning Bolt", "lightning bolt", "R", false, "Instant", manaValue: 1);
         return fixture;
     }
 }

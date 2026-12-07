@@ -36,6 +36,10 @@ public sealed partial class CardPreviewViewModel : ObservableObject
     [ObservableProperty]
     private Uri? _selectedPrintingImageUri;
 
+    /// \brief Gets the price of the shown printing ("€1.20 · $1.50", "No price"), or null before a card is shown.
+    [ObservableProperty]
+    private string? _priceText;
+
     /// <summary>
     /// Gets the local cached artwork path for the selected printing.
     /// </summary>
@@ -94,6 +98,7 @@ public sealed partial class CardPreviewViewModel : ObservableObject
             return;
         }
 
+        PriceText = printing is null ? null : PriceFormat.Card(printing.Price);
         if (!PrintingImages.TryGetImageUri(printing, out var imageUri))
         {
             SelectedPrintingScryfallId = printing?.ScryfallId;

@@ -8,90 +8,125 @@ namespace CommanderDeckBuilder.UI;
 /// \param Top The distance from the top of the column.
 public readonly record struct ColumnSlot(int Column, double Top);
 
-/// \brief The column-flow rule: groups stack top to bottom; a group that does not fit the rest of the column starts the next one.
+/// \brief The column-flow rule: as many columns as fit the width; each group goes to the shortest column, so the
+///        view only grows downwards (never sideways) and a group is never split.
 public static class ColumnFlow
 {
-    /// \brief Places groups in columns, never splitting a group.
+    /// \brief How many columns of at least the given width fit.
+    /// \param width The available width; unknown or too small means one column.
+    /// \param minColumnWidth The narrowest a column may be.
+    /// \return At least one.
+    public static int ColumnsFor(double width, double minColumnWidth) =>
+        double.IsFinite(width) && minColumnWidth > 0 && width >= minColumnWidth
+            ? (int)Math.Floor(width / minColumnWidth)
+            : 1;
+
+    /// \brief Places groups, in display order, each into the currently shortest column (leftmost on a tie);
+    ///        pinned groups (the lands) close the last column, and the others are balanced as if they were already there.
     /// \param heights The group heights, in display order.
-    /// \param columnHeight The column height; without a usable height every group stays in one column.
+    /// \param columns The number of columns (at least one).
+    /// \param pinned Per group, whether it goes to the end of the last column; null pins none.
     /// \return One slot per group.
-    public static IReadOnlyList<ColumnSlot> Place(IReadOnlyList<double> heights, double columnHeight)
+    public static IReadOnlyList<ColumnSlot> Place(IReadOnlyList<double> heights, int columns, IReadOnlyList<bool>? pinned = null)
     {
         ArgumentNullException.ThrowIfNull(heights);
-        var bounded = double.IsFinite(columnHeight) && columnHeight > 0;
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        bool IsPinned(int i) => pinned is not null && i < pinned.Count && pinned[i];
+
+        var last = columns - 1;
+        var bottoms = new double[columns];
+        var loads = new double[columns];
+        loads[last] = Enumerable.Range(0, heights.Count).Where(IsPinned).Sum(i => heights[i]);
         var slots = new ColumnSlot[heights.Count];
-        var column = 0;
-        var top = 0d;
         for (var i = 0; i < heights.Count; i++)
         {
-            if (bounded && top > 0 && top + heights[i] > columnHeight)
+            if (IsPinned(i))
             {
-                column++;
-                top = 0;
+                continue;
             }
 
-            slots[i] = new ColumnSlot(column, top);
-            top += heights[i];
+            var column = Array.IndexOf(loads, loads.Min());
+            slots[i] = new ColumnSlot(column, bottoms[column]);
+            bottoms[column] += heights[i];
+            loads[column] += heights[i];
+        }
+
+        for (var i = 0; i < heights.Count; i++)
+        {
+            if (IsPinned(i))
+            {
+                slots[i] = new ColumnSlot(last, bottoms[last]);
+                bottoms[last] += heights[i];
+            }
         }
 
         return slots;
     }
 }
 
-/// \brief Lays out deck groups in fixed-width columns that grow to the right (see ColumnFlow).
+/// \brief Lays out deck groups in columns that share the available width (see ColumnFlow); it never asks for more width.
 public sealed class ColumnFlowPanel : Panel
 {
-    /// \brief The width of every column.
-    public static readonly DependencyProperty ColumnWidthProperty = DependencyProperty.Register(
-        nameof(ColumnWidth), typeof(double), typeof(ColumnFlowPanel),
+    /// \brief Marks a child that closes the view: it goes to the end of the last column (the lands).
+    public static readonly DependencyProperty PinToEndProperty = DependencyProperty.RegisterAttached(
+        "PinToEnd", typeof(bool), typeof(ColumnFlowPanel),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure | FrameworkPropertyMetadataOptions.AffectsParentArrange));
+
+    /// \brief Gets whether the child is pinned to the end of the view.
+    public static bool GetPinToEnd(UIElement element) => (bool)element.GetValue(PinToEndProperty);
+
+    /// \brief Sets whether the child is pinned to the end of the view.
+    public static void SetPinToEnd(UIElement element, bool value) => element.SetValue(PinToEndProperty, value);
+
+    /// \brief The narrowest a column may be.
+    public static readonly DependencyProperty MinColumnWidthProperty = DependencyProperty.Register(
+        nameof(MinColumnWidth), typeof(double), typeof(ColumnFlowPanel),
         new FrameworkPropertyMetadata(280d, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
-    /// \brief The height groups fill before starting a new column (usually the visible height).
-    public static readonly DependencyProperty ColumnHeightProperty = DependencyProperty.Register(
-        nameof(ColumnHeight), typeof(double), typeof(ColumnFlowPanel),
-        new FrameworkPropertyMetadata(double.PositiveInfinity, FrameworkPropertyMetadataOptions.AffectsMeasure));
-
-    /// \brief Gets or sets the width of every column.
-    public double ColumnWidth
+    /// \brief Gets or sets the narrowest a column may be.
+    public double MinColumnWidth
     {
-        get => (double)GetValue(ColumnWidthProperty);
-        set => SetValue(ColumnWidthProperty, value);
-    }
-
-    /// \brief Gets or sets the height groups fill before starting a new column.
-    public double ColumnHeight
-    {
-        get => (double)GetValue(ColumnHeightProperty);
-        set => SetValue(ColumnHeightProperty, value);
+        get => (double)GetValue(MinColumnWidthProperty);
+        set => SetValue(MinColumnWidthProperty, value);
     }
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)
     {
+        var columns = ColumnFlow.ColumnsFor(availableSize.Width, MinColumnWidth);
+        var columnWidth = ColumnWidth(availableSize.Width, columns);
         foreach (UIElement child in InternalChildren)
         {
-            child.Measure(new Size(ColumnWidth, double.PositiveInfinity));
+            child.Measure(new Size(columnWidth, double.PositiveInfinity));
         }
 
-        var slots = Place();
-        var columns = slots.Count == 0 ? 0 : slots.Max(slot => slot.Column) + 1;
+        var slots = Place(columns);
         var height = slots.Select((slot, i) => slot.Top + InternalChildren[i].DesiredSize.Height).DefaultIfEmpty(0).Max();
-        return new Size(columns * ColumnWidth, height);
+        return new Size(columns * columnWidth, height);
     }
 
     /// <inheritdoc />
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var slots = Place();
+        var columns = ColumnFlow.ColumnsFor(finalSize.Width, MinColumnWidth);
+        var columnWidth = ColumnWidth(finalSize.Width, columns);
+        var slots = Place(columns);
         for (var i = 0; i < slots.Count; i++)
         {
             var child = InternalChildren[i];
-            child.Arrange(new Rect(slots[i].Column * ColumnWidth, slots[i].Top, ColumnWidth, child.DesiredSize.Height));
+            child.Arrange(new Rect(slots[i].Column * columnWidth, slots[i].Top, columnWidth, child.DesiredSize.Height));
         }
 
         return finalSize;
     }
 
-    private IReadOnlyList<ColumnSlot> Place() =>
-        ColumnFlow.Place(InternalChildren.Cast<UIElement>().Select(child => child.DesiredSize.Height).ToArray(), ColumnHeight);
+    /// \brief The columns share the width; with no known width a column is MinColumnWidth wide.
+    private double ColumnWidth(double width, int columns) =>
+        double.IsFinite(width) && width >= MinColumnWidth ? width / columns : MinColumnWidth;
+
+    private IReadOnlyList<ColumnSlot> Place(int columns)
+    {
+        var children = InternalChildren.Cast<UIElement>().ToArray();
+        return ColumnFlow.Place(children.Select(child => child.DesiredSize.Height).ToArray(), columns, children.Select(GetPinToEnd).ToArray());
+    }
 }

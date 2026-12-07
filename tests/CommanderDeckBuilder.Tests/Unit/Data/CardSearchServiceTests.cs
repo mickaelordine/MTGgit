@@ -13,12 +13,13 @@ public sealed class CardSearchServiceTests
         using var fixture = new SearchStorageFixture();
         fixture.Initialize();
         fixture.InsertCard("oracle-tymna", "Tymna the Weaver", "tymna the weaver", "B,W", true,
-            "Legendary Creature — Human Cleric", "Lifelink\nPartner (You can have two commanders if both have partner.)");
+            "Legendary Creature — Human Cleric", "Lifelink\nPartner (You can have two commanders if both have partner.)", manaValue: 3);
         var service = CreateService(fixture);
 
         var result = Assert.Single(await service.SearchCardsAsync("tymna", ColorIdentity.Parse("W,U,B,R,G")));
 
         Assert.Equal("Legendary Creature — Human Cleric", result.TypeLine);
+        Assert.Equal(3m, result.ManaValue);
         Assert.Equal("Lifelink\nPartner (You can have two commanders if both have partner.)", result.OracleText);
     }
 

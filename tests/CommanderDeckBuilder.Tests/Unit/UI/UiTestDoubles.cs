@@ -43,7 +43,7 @@ internal sealed class FakePrintingService : IPrintingService
 {
     public Dictionary<Guid, List<CardPrinting>> Printings { get; } = [];
 
-    public CardPrinting Add(CardSearchResult card, string setCode, string collectorNumber, DateOnly releasedAt)
+    public CardPrinting Add(CardSearchResult card, string setCode, string collectorNumber, DateOnly releasedAt, CardPrice price = default)
     {
         var printing = new CardPrinting(
             Cards.GuidFor($"{card.Name}|{setCode}|{collectorNumber}"),
@@ -52,7 +52,8 @@ internal sealed class FakePrintingService : IPrintingService
             collectorNumber,
             releasedAt,
             $"https://cards.test/{setCode}/{collectorNumber}.jpg",
-            null);
+            null,
+            price);
         var oracleId = Guid.Parse(card.OracleId);
         if (!Printings.TryGetValue(oracleId, out var list))
         {
@@ -62,6 +63,15 @@ internal sealed class FakePrintingService : IPrintingService
         list.Add(printing);
         list.Sort((left, right) => Nullable.Compare(right.ReleasedAt, left.ReleasedAt));
         return printing;
+    }
+
+    public Task<IReadOnlyDictionary<Guid, CardPrice>> GetPricesAsync(IEnumerable<Guid> scryfallIds)
+    {
+        var wanted = scryfallIds.ToHashSet();
+        IReadOnlyDictionary<Guid, CardPrice> prices = Printings.Values.SelectMany(list => list)
+            .Where(printing => wanted.Contains(printing.ScryfallId))
+            .ToDictionary(printing => printing.ScryfallId, printing => printing.Price);
+        return Task.FromResult(prices);
     }
 
     /// \brief Optional gate awaited before answering, to let tests reorder responses.
@@ -187,6 +197,52 @@ internal sealed class FakeDialogService : IDialogService
     public Func<string, IReadOnlyList<FolderChoice>, FolderChoice?> OnChooseFolder { get; set; } = (_, _) => null;
 
     public FolderChoice? ChooseFolder(string title, IReadOnlyList<FolderChoice> choices) => OnChooseFolder(title, choices);
+
+    public Action<ImportDeckViewModel> OnImportDeck { get; set; } = _ => { };
+
+    public void ShowImportDeck(ImportDeckViewModel dialog) => OnImportDeck(dialog);
+
+    public Action<BulkAddViewModel> OnBulkAdd { get; set; } = _ => { };
+
+    public void ShowBulkAdd(BulkAddViewModel dialog) => OnBulkAdd(dialog);
+
+    public Action<ExportDeckViewModel> OnExportDeck { get; set; } = _ => { };
+
+    public void ShowExportDeck(ExportDeckViewModel dialog) => OnExportDeck(dialog);
+
+    public Action<HistoryViewModel> OnHistory { get; set; } = _ => { };
+
+    public void ShowHistory(HistoryViewModel history) => OnHistory(history);
+
+    public Func<string, string, bool> OnConfirm { get; set; } = (_, _) => false;
+
+    public bool Confirm(string title, string message) => OnConfirm(title, message);
+}
+
+/// \brief Browser fake: remembers the opened addresses.
+internal sealed class FakeBrowser : IBrowser
+{
+    public List<Uri> Opened { get; } = [];
+
+    public void Open(Uri address) => Opened.Add(address);
+}
+
+/// \brief Clipboard fake: remembers the copied text.
+internal sealed class FakeClipboard : IClipboard
+{
+    public string? Text { get; private set; }
+
+    public bool Fails { get; set; }
+
+    public void SetText(string text)
+    {
+        if (Fails)
+        {
+            throw new System.Runtime.InteropServices.COMException("OpenClipboard failed", unchecked((int)0x800401D0));
+        }
+
+        Text = text;
+    }
 }
 
 /// \brief Builds the main view model over fakes so tests only state what they care about.
@@ -206,22 +262,38 @@ internal sealed class UiHarness
 
     public FakeTagUsageStore TagUsages { get; } = new();
 
+    public InMemoryTagColorStore TagColors { get; } = new();
+
+    public FakeDeckCardCatalog Catalog { get; } = new();
+
+    public FakeClipboard Clipboard { get; } = new();
+
     public DeckSession Session { get; }
+
+    public InMemoryDeckHistoryStore History { get; } = new();
+
+    public DeckVersionControlService VersionControl { get; }
 
     public UiHarness()
     {
-        Session = new DeckSession(Theme, Decks, Printings);
+        VersionControl = new DeckVersionControlService(History, new DeckDiffService(), Time);
+        Session = new DeckSession(Theme, Decks, Printings, VersionControl);
     }
 
     public FakeDialogService Dialogs { get; } = new();
 
     public MainWindowViewModel CreateMainViewModel() =>
         new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
-            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Time));
+            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Decks, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkAdd, Printings,
+            new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser));
+
+    public FakeBrowser Browser { get; } = new();
+
+    public BulkAddViewModel CreateBulkAdd() => new(new DeckImportService(Catalog), Session);
 
     public ShellViewModel CreateShell(bool start = true)
     {
-        var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck), CreateMainViewModel(), Session,
+        var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck, () => ImportDeckDialog ?? CreateImportDeck()), CreateMainViewModel(), Session,
             new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()));
         if (start)
         {
@@ -232,11 +304,20 @@ internal sealed class UiHarness
     }
 
     public DeckZonesViewModel CreateZones() =>
-        new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache));
+        new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache), new TagColorBook(TagColors), Clipboard);
 
     public CardSearchViewModel CreateCardSearch() => new(Session, Search, Printings, Dialogs, Time);
 
     public NewDeckViewModel CreateNewDeck() => new(Search, Time);
+
+    /// \brief The import dialog the Home will show, when a test prepared it.
+    public ImportDeckViewModel? ImportDeckDialog { get; set; }
+
+    public ImportDeckViewModel CreateImportDeck() => new(new DeckImportService(Catalog), Session);
+
+    public HistoryViewModel CreateHistory() => new(Session, Printings, ImageCache, Dialogs);
+
+    public ExportDeckViewModel CreateExportDeck() => new(new DeckExportService(Printings), Session, Clipboard);
 
     /// \brief Opens the builder on a new deck led by the Commander, named after it.
     public static async Task<MainWindowViewModel> WithCommanderAsync(UiHarness harness, CardSearchResult commander)
@@ -318,6 +399,13 @@ internal sealed class FakeDeckRepository : IDeckRepository
         return Task.CompletedTask;
     }
 
+    public Task DeleteDeckAsync(Guid deckId, CancellationToken cancellationToken = default)
+    {
+        Saved.Remove(deckId);
+        DeckFolders.Remove(deckId);
+        return Task.CompletedTask;
+    }
+
     public Task SaveFavoritesAsync(FavoriteRanking ranking, CancellationToken cancellationToken = default)
     {
         if (Fails)
@@ -340,10 +428,28 @@ internal sealed class FakeDeckRepository : IDeckRepository
         return Task.CompletedTask;
     }
 
+    public Dictionary<Guid, GameRecord> Records { get; } = [];
+
+    public Task<IReadOnlyList<string>> ListTagsAsync(CancellationToken cancellationToken = default) =>
+        ListFails
+            ? Task.FromException<IReadOnlyList<string>>(new InvalidOperationException("database is locked"))
+            : Task.FromResult<IReadOnlyList<string>>(Saved.Values.SelectMany(saved => saved.Deck.Entries).SelectMany(entry => entry.Tags).Distinct().ToArray());
+
+    public Task SaveRecordAsync(Guid id, GameRecord record, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        Records[id] = record;
+        return Task.CompletedTask;
+    }
+
     public Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default) =>
         LoadFails
             ? Task.FromException<SavedDeck?>(new InvalidOperationException("database is locked"))
-            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck) : null);
+            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck, Records.GetValueOrDefault(id)) : null);
 
     public Task<IReadOnlyList<DeckSummary>> ListAsync(CancellationToken cancellationToken = default) =>
         ListFails

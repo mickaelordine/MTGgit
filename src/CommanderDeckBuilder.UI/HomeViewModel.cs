@@ -59,6 +59,7 @@ public sealed partial class HomeViewModel : ObservableObject
     private readonly DeckSession _session;
     private readonly IDialogService _dialogs;
     private readonly Func<NewDeckViewModel> _createNewDeck;
+    private readonly Func<ImportDeckViewModel> _createImportDeck;
     private FavoriteRanking _favorites = FavoriteRanking.Empty;
     private FolderTree _folderTree = new([]);
     private IReadOnlyList<DeckListItem> _library = [];
@@ -68,16 +69,23 @@ public sealed partial class HomeViewModel : ObservableObject
     /// \param session The session a chosen or created deck is opened in.
     /// \param dialogs Opens the dialogs (new deck, folder name, folder choice).
     /// \param createNewDeck Creates a fresh dialog view model for each new deck.
-    public HomeViewModel(IDeckRepository decks, DeckSession session, IDialogService dialogs, Func<NewDeckViewModel> createNewDeck)
+    public HomeViewModel(
+        IDeckRepository decks,
+        DeckSession session,
+        IDialogService dialogs,
+        Func<NewDeckViewModel> createNewDeck,
+        Func<ImportDeckViewModel> createImportDeck)
     {
         ArgumentNullException.ThrowIfNull(decks);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(createNewDeck);
+        ArgumentNullException.ThrowIfNull(createImportDeck);
         _decks = decks;
         _session = session;
         _dialogs = dialogs;
         _createNewDeck = createNewDeck;
+        _createImportDeck = createImportDeck;
     }
 
     /// \brief Raised after a deck was opened or created in the session (the shell shows the builder).
@@ -192,7 +200,7 @@ public sealed partial class HomeViewModel : ObservableObject
         }
 
         ErrorMessage = null;
-        _session.Open(saved);
+        await _session.OpenAsync(saved);
         DeckOpened?.Invoke(this, EventArgs.Empty);
     }
 
@@ -203,6 +211,18 @@ public sealed partial class HomeViewModel : ObservableObject
         if (_dialogs.ShowNewDeck(dialog) && dialog.CanCreate)
         {
             await _session.CreateDeckAsync(dialog.Name, dialog.PrimaryCard!, dialog.SecondaryCard);
+            DeckOpened?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// \brief Shows the import dialog; a deck it created is opened in the builder.
+    [RelayCommand]
+    private void ImportDeck()
+    {
+        var dialog = _createImportDeck();
+        _dialogs.ShowImportDeck(dialog);
+        if (dialog.DeckCreated)
+        {
             DeckOpened?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -264,6 +284,17 @@ public sealed partial class HomeViewModel : ObservableObject
                 ? _decks.MoveDeckAsync(deck.Id, destination.Id)
                 : null,
             "The deck could not be moved");
+
+    /// \brief Deletes a deck (cards and history included) after the user confirms.
+    [RelayCommand]
+    private Task DeleteDeckAsync(DeckListItem? deck) =>
+        ChangeLibraryAsync(
+            () => deck is not null && _dialogs.Confirm(
+                    "Delete deck",
+                    $"Delete \"{deck.Name}\"? Its cards and its whole history will be lost. This cannot be undone.")
+                ? _decks.DeleteDeckAsync(deck.Id)
+                : null,
+            "The deck could not be deleted");
 
     [RelayCommand]
     private Task ToggleFavoriteAsync(DeckListItem? item) =>

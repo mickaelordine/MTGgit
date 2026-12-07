@@ -22,6 +22,8 @@ public sealed class DeckViewProjection
     /// </summary>
     public const string CommanderGroupName = "Commander";
 
+    private const string LandCategory = "Land";
+
     private static readonly string[] DisplayOrder =
     [
         "Creature",
@@ -44,7 +46,7 @@ public sealed class DeckViewProjection
     {
         ArgumentNullException.ThrowIfNull(deck);
 
-        // The Commander cards always form the first group, whatever the grouping mode.
+        // The Commander cards always form the first group, whatever the grouping mode (primary Commander first).
         var commanders = deck.Entries.Where(entry => entry.Zone == DeckZone.Commander).ToArray();
         var commanderGroup = commanders.Length == 0 ? [] : new[] { new DeckViewGroup(CommanderGroupName, commanders) };
         var others = deck.Entries.Where(entry => entry.Zone != DeckZone.Commander);
@@ -54,7 +56,7 @@ public sealed class DeckViewProjection
             return commanderGroup.Concat(others
                 .GroupBy(GetCategory)
                 .OrderBy(group => Array.IndexOf(DisplayOrder, group.Key))
-                .Select(group => new DeckViewGroup(group.Key, group.ToArray())))
+                .Select(group => new DeckViewGroup(group.Key, InCurveOrder(group)) { IsLand = group.Key == LandCategory }))
                 .ToArray();
         }
 
@@ -63,7 +65,11 @@ public sealed class DeckViewProjection
             .GroupBy(pair => (pair.Key, pair.UntaggedOrder))
             .OrderBy(group => group.Key.UntaggedOrder)
             .ThenBy(group => group.Key.Key, StringComparer.Ordinal)
-            .Select(group => new DeckViewGroup(group.Key.Key, group.Select(pair => pair.Entry).ToArray())))
+            .Select(group => new DeckViewGroup(group.Key.Key, InCurveOrder(group.Select(pair => pair.Entry)))
+            {
+                Tag = group.Key.UntaggedOrder < 0 ? group.Key.Key : null,
+                IsLand = group.Key.UntaggedOrder == Array.IndexOf(DisplayOrder, LandCategory),
+            }))
             .ToArray();
 
         // Tagged groups first (order -1, by name), then the untagged ones in category display order.
@@ -78,6 +84,13 @@ public sealed class DeckViewProjection
             return entry.Tags.Select(tag => (tag, -1, entry));
         }
     }
+
+    /// \brief Orders a group's cards from the lowest mana value to the highest, then by name.
+    private static DeckCardEntry[] InCurveOrder(IEnumerable<DeckCardEntry> entries) =>
+        entries.OrderBy(entry => entry.ManaValue)
+            .ThenBy(entry => entry.CardName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(entry => entry.SelectedPrintingScryfallId, StringComparer.Ordinal)
+            .ToArray();
 
     /// <summary>
     /// Filters deck entries by a normalized tag.
@@ -123,4 +136,17 @@ public sealed class DeckViewProjection
 /// <param name="Entries">The entries contained in this group.</param>
 public sealed record DeckViewGroup(
     string Name,
-    IReadOnlyCollection<DeckCardEntry> Entries);
+    IReadOnlyCollection<DeckCardEntry> Entries)
+{
+    /// \brief Gets the tag this group stands for (tag grouping only), or null for type, untagged and Commander groups.
+    public string? Tag { get; init; }
+
+    /// \brief Gets the title shown on screen: a tag group's tag name without its # or #! prefix, else the group name.
+    public string Title => Tag is null ? Name : Core.Tag.Parse(Tag).Name;
+
+    /// \brief Gets whether this is the group of the lands ("Land", or "Untagged: Land" when grouping by tag).
+    public bool IsLand { get; init; }
+
+    /// \brief Gets how many cards the group holds (quantities summed).
+    public int CardCount => Entries.Sum(entry => entry.Quantity);
+}

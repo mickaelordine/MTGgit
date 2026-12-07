@@ -29,14 +29,16 @@
         </Grid.RowDefinitions>
 
         <!-- Header: title and the new-deck action. -->
-        <!-- The identity gradient is a translucent layer over the window background, so the text stays readable for light identities too. -->
+        <!-- The identity bands are a mostly opaque layer over the window background; the title has a shadow to stay readable on light colors. -->
         <Border Grid.Row="0" Background="{DynamicResource WindowBackgroundBrush}"
                 BorderBrush="{DynamicResource ThemePrimaryBrush}" BorderThickness="0,0,0,3">
             <Grid>
-            <Border Background="{DynamicResource ThemeHeaderGradientBrush}" Opacity="0.45" />
+            <Border Background="{DynamicResource ThemeHeaderGradientBrush}" Opacity="0.85" />
             <DockPanel Margin="16,12">
                 <Button DockPanel.Dock="Right" Content="+ Create a new deck" FontWeight="Bold" Padding="16,6"
                         VerticalAlignment="Center" Command="{Binding NewDeckCommand}" />
+                <Button DockPanel.Dock="Right" Content="Import deck…" Padding="14,6" Margin="0,0,8,0" VerticalAlignment="Center"
+                        ToolTip="Paste a plain-text or Moxfield deck list" Command="{Binding ImportDeckCommand}" />
                 <TextBlock Text="Your decks" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
             </DockPanel>
             </Grid>
@@ -129,6 +131,9 @@
                                                 <Button.ContextMenu>
                                                     <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
                                                         <MenuItem Header="Move to…" Command="{Binding MoveDeckCommand}"
+                                                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                        <Separator />
+                                                        <MenuItem Header="Delete…" Command="{Binding DeleteDeckCommand}"
                                                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                                     </ContextMenu>
                                                 </Button.ContextMenu>

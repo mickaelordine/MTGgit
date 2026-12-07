@@ -40,6 +40,10 @@
                 <CheckBox DockPanel.Dock="Left" Content="Light theme" VerticalAlignment="Center"
                           IsChecked="{Binding Settings.IsLightTheme}"
                           Foreground="{DynamicResource WindowForegroundBrush}" />
+                <TextBlock DockPanel.Dock="Left" Margin="24,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                           Text="{Binding Builder.DeckPriceText}" Foreground="{DynamicResource WindowForegroundBrush}"
+                           ToolTip="Commander and Mainboard at the price of their printings (last catalog sync)"
+                           Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}" />
                 <ProgressBar DockPanel.Dock="Left" Width="90" Height="6" Margin="24,0,8,0" VerticalAlignment="Center"
                              IsIndeterminate="True" Foreground="{DynamicResource ThemeAccentBrush}"
                              Visibility="{Binding CatalogSync.IsSyncing, Converter={StaticResource BoolToVisibility}}" />
@@ -48,8 +52,12 @@
                            Foreground="{DynamicResource MutedForegroundBrush}" />
                 <TextBlock DockPanel.Dock="Left" Margin="16,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"
                            Text="{Binding Builder.SaveError}" Foreground="{DynamicResource AccentBrush}" />
-                <!-- Commit: muted while the deck is clean, accent glow when it has pending changes.
-                     Click stays disabled until the version-control engine (#8) exists. -->
+                <TextBlock DockPanel.Dock="Left" Margin="16,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                           Text="{Binding Builder.CommitError}" Foreground="{DynamicResource ViolationBrush}" />
+                <!-- Commit: muted and disabled while the deck equals HEAD, accent glow when it has uncommitted changes. -->
+                <Button DockPanel.Dock="Right" Content="History…" Command="{Binding Builder.ShowHistoryCommand}"
+                        Padding="14,6" Margin="8,0,0,0"
+                        Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}" />
                 <Button DockPanel.Dock="Right" Content="Commit" Command="{Binding Builder.CommitCommand}"
                         FontWeight="Bold" Padding="22,6" ToolTipService.ShowOnDisabled="True"
                         Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}">
@@ -60,7 +68,7 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Builder.HasPendingChanges}" Value="True">
                                     <Setter Property="Opacity" Value="1" />
-                                    <Setter Property="ToolTip" Value="Uncommitted changes (commit arrives with version control, #8)" />
+                                    <Setter Property="ToolTip" Value="Commit the uncommitted changes" />
                                     <Setter Property="Effect">
                                         <Setter.Value>
                                             <DropShadowEffect ShadowDepth="0" BlurRadius="18" Opacity="0.9"
@@ -74,5 +82,32 @@
                 </Button>
             </DockPanel>
         </Border>
+
+        <!-- Dialogs: shown inside this window over a dimmed backdrop, the last one on top (DialogHost). -->
+        <ItemsControl x:Name="DialogLayer" Grid.RowSpan="2" ItemsSource="{Binding Frames}" Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <Grid />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid Tag="{Binding}" Loaded="DialogFrame_Loaded" KeyboardNavigation.TabNavigation="Cycle"
+                          KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
+                        <Rectangle Fill="{DynamicResource OverlayBackdropBrush}" />
+                        <Viewbox StretchDirection="DownOnly" Margin="32">
+                            <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                                    BorderThickness="1" CornerRadius="12" Padding="4">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                               Margin="16,12,16,0" Foreground="{DynamicResource WindowForegroundBrush}" />
+                                    <ContentPresenter Content="{Binding Content}" />
+                                </DockPanel>
+                            </Border>
+                        </Viewbox>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
     </Grid>
 </Window>

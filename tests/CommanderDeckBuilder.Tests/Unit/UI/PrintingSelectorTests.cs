@@ -99,11 +99,11 @@ public sealed class PrintingSelectorTests
     }
 
     [Fact]
-    public void ThePrintingSelectorWindowLoadsItsXaml()
+    public void ThePrintingSelectorViewLoadsItsXaml()
     {
         Sta.Run(() =>
         {
-            var window = new PrintingSelectorWindow();
+            var window = new PrintingSelectorView();
 
             Assert.NotNull(window.Content);
         });

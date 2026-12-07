@@ -44,7 +44,8 @@ public sealed class Slice2LocalStorageTests
         Assert.Contains("Cards", tables);
         Assert.Contains("Decks", tables);
         Assert.Contains("DeckCards", tables);
-        Assert.Contains("Commits", tables);
+        Assert.Contains("DeckCommits", tables);
+        Assert.Contains("DeckBranches", tables);
     }
 
     [Fact]
@@ -82,13 +83,6 @@ public sealed class Slice2LocalStorageTests
         public LocalStoragePaths Paths { get; }
         public SqliteDatabaseInitializer Initializer { get; }
 
-        public void Dispose()
-        {
-            SqliteConnection.ClearAllPools();
-            if (Directory.Exists(_root))
-            {
-                Directory.Delete(_root, recursive: true);
-            }
-        }
+        public void Dispose() => TempFolder.Delete(_root);
     }
 }

@@ -265,7 +265,7 @@ public sealed class NewDeckTests
     [Fact]
     public void TheDialogHasNoSearchButton()
     {
-        var window = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/NewDeckWindow.xaml"));
+        var window = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/NewDeckView.xaml"));
 
         Assert.DoesNotContain(window.Descendants().Attributes(), attribute => attribute.Value.Contains("SearchCommand"));
         Assert.DoesNotContain(window.Descendants().Attributes(), attribute => attribute.Name.LocalName == "Content" && attribute.Value == "Search");

@@ -27,7 +27,7 @@ public sealed class EntryContextMenuTests
                 ("Move to Considering", "{Binding Zones.MoveToConsideringCommand}"),
                 ("✕ Remove from deck", "{Binding Zones.RemoveCommand}"),
             ],
-            items.Where(item => item.Item1 != "Add Tag…"));
+            items.Where(item => item.Item1 is not ("Add Tag…" or "Copy card name")));
         Assert.All(menu.Elements(Presentation + "MenuItem"), item => Assert.Equal(
             "{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}",
             (string?)item.Attribute("CommandParameter")));

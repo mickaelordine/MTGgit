@@ -18,6 +18,11 @@ public interface IPrintingService
     /// <param name="scryfallId">The Scryfall printing identifier.</param>
     /// <returns>True when the printing belongs to the Oracle card.</returns>
     Task<bool> IsPrintingForCardAsync(Guid oracleId, Guid scryfallId);
+
+    /// \brief Gets the prices of several printings at once (e.g. every card of a deck).
+    /// \param scryfallIds The printings.
+    /// \return The price of every known printing; unknown printings are left out.
+    Task<IReadOnlyDictionary<Guid, CardPrice>> GetPricesAsync(IEnumerable<Guid> scryfallIds);
 }
 
 /// <summary>
@@ -30,4 +35,5 @@ public sealed record CardPrinting(
     string CollectorNumber,
     DateOnly? ReleasedAt,
     string? ImageUriNormal,
-    string? ImageUriArtCrop);
+    string? ImageUriArtCrop,
+    CardPrice Price = default);
