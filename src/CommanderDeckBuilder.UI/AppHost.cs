@@ -26,6 +26,8 @@ public static class AppHost
         services.AddSingleton<ScryfallBulkMetadataClient>();
         services.AddSingleton<IScryfallSyncService, ScryfallSyncService>();
         services.AddSingleton<CatalogSyncViewModel>();
+        services.AddSingleton<IAppUpdateService, VelopackUpdateService>();
+        services.AddSingleton<AppUpdateViewModel>();
         services.AddSingleton<IDeckRepository, SqliteDeckRepository>();
         services.AddSingleton<ITagUsageStore, SqliteTagUsageStore>();
         services.AddSingleton<ITagColorStore, SqliteTagColorStore>();

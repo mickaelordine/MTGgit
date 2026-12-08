@@ -26,3 +26,10 @@ all:
 
 run:
     dotnet run --project src\CommanderDeckBuilder.UI\CommanderDeckBuilder.UI.csproj
+
+# Publishes a self-contained win-x64 build and packs it with Velopack into Releases\ (Setup.exe, portable zip, update
+# packages). Local only: the GitHub release is made by .github/workflows/release.yml when a vX.Y.Z tag is pushed.
+pack version="0.1.0":
+    dotnet publish src\CommanderDeckBuilder.UI\CommanderDeckBuilder.UI.csproj -c Release -r win-x64 --self-contained -p:Version={{version}} -o publish
+    dotnet tool restore
+    dotnet vpk pack --packId MTGgit --packVersion {{version}} --runtime win-x64 --packDir publish --mainExe CommanderDeckBuilder.UI.exe --packTitle MTGgit --icon src\CommanderDeckBuilder.UI\Assets\app.ico --outputDir Releases

@@ -142,17 +142,49 @@ public sealed class SqliteDatabaseInitializer
         );
         """;
 
+    /// \brief The schema version of the baseline above (every table of the first public release).
+    private const int BaselineVersion = 1;
+
+    /// \brief The changes made to the schema after the baseline, in order. From the first public release on, a schema
+    /// change is never an edit of the baseline: it is a new migration at the end of this list (version + 1).
+    private static readonly SchemaMigration[] Migrations = [];
+
     private readonly LocalStoragePaths _paths;
+    private readonly IReadOnlyList<SchemaMigration> _migrations;
 
     /// \brief Initializes the database initializer.
     /// \param paths The local storage paths used for database creation.
     public SqliteDatabaseInitializer(LocalStoragePaths paths)
+        : this(paths, Migrations)
     {
-        _paths = paths;
     }
 
-    /// \brief Creates required directories and all missing SQLite tables.
-    /// \return This method completes after schema initialization.
+    /// \brief Initializes the database initializer with its own migrations (tests).
+    /// \param paths The local storage paths used for database creation.
+    /// \param migrations The migrations after the baseline, versions 2, 3, … in order.
+    internal SqliteDatabaseInitializer(LocalStoragePaths paths, IReadOnlyList<SchemaMigration> migrations)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(migrations);
+        if (migrations.Select((migration, index) => migration.Version != BaselineVersion + 1 + index).Any(wrong => wrong))
+        {
+            throw new ArgumentException("Migrations must be numbered 2, 3, … in order.", nameof(migrations));
+        }
+
+        _paths = paths;
+        _migrations = migrations;
+    }
+
+    /// \brief Gets the schema version this app writes.
+    public static int LatestVersion => LatestOf(Migrations);
+
+    /// \brief The version a database reaches with the baseline and these migrations.
+    private static int LatestOf(IReadOnlyCollection<SchemaMigration> migrations) => BaselineVersion + migrations.Count;
+
+    /// \brief Creates the required directories, then brings the database to the latest schema version: a new or
+    /// pre-release database (version 0) gets the baseline, then every missing migration runs in order, each in its own
+    /// transaction (a failing one leaves the database at the previous version).
+    /// \exception NewerDatabaseSchemaException Thrown when the database was written by a newer version of the app.
     public void Initialize()
     {
         Directory.CreateDirectory(_paths.DatabaseDirectory);
@@ -160,8 +192,57 @@ public sealed class SqliteDatabaseInitializer
 
         using var connection = new SqliteConnection(_paths.ConnectionString);
         connection.Open();
+        var version = ReadVersion(connection);
+        var latest = LatestOf(_migrations);
+        if (version > latest)
+        {
+            throw new NewerDatabaseSchemaException(version, latest);
+        }
+
+        if (version < BaselineVersion)
+        {
+            Apply(connection, new SchemaMigration(BaselineVersion, Schema));
+        }
+
+        foreach (var migration in _migrations.Where(migration => migration.Version > version))
+        {
+            Apply(connection, migration);
+        }
+    }
+
+    private static int ReadVersion(SqliteConnection connection)
+    {
         using var command = connection.CreateCommand();
-        command.CommandText = Schema;
+        command.CommandText = "PRAGMA user_version";
+        return Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// \brief Runs one migration and records its version, all or nothing.
+    private static void Apply(SqliteConnection connection, SchemaMigration migration)
+    {
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = $"{migration.Sql}\nPRAGMA user_version = {migration.Version};";
         command.ExecuteNonQuery();
+        transaction.Commit();
     }
 }
+
+/// \brief The local database was written by a newer version of the app: it is left untouched, the app must be updated.
+public sealed class NewerDatabaseSchemaException : InvalidOperationException
+{
+    /// \brief Creates the exception.
+    /// \param databaseVersion The schema version of the database.
+    /// \param appVersion The newest schema version this app knows.
+    public NewerDatabaseSchemaException(int databaseVersion, int appVersion)
+        : base($"The local database (schema version {databaseVersion}) was written by a newer version of MTGgit, which " +
+               $"knows up to version {appVersion}. Update the app to open it.")
+    {
+    }
+}
+
+/// \brief One change of the local database schema.
+/// \param Version The schema version it brings the database to.
+/// \param Sql The statements of the change.
+public sealed record SchemaMigration(int Version, string Sql);

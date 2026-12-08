@@ -1,0 +1,50 @@
+# Releases the app when a version tag is pushed: git tag v1.2.0 && git push origin v1.2.0
+# Builds and tests on Windows, publishes a self-contained win-x64 exe, packs it with Velopack (Setup.exe, portable zip,
+# full and delta update packages) and uploads everything as the GitHub release the app updates from.
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Version from the tag
+        shell: pwsh
+        run: echo "VERSION=$($env:GITHUB_REF_NAME.TrimStart('v'))" >> $env:GITHUB_ENV
+
+      - name: Restore
+        run: |
+          dotnet restore CommanderDeckBuilder.sln
+          dotnet tool restore
+
+      - name: Unit tests
+        run: dotnet test tests/CommanderDeckBuilder.Tests/CommanderDeckBuilder.Tests.csproj --no-restore
+
+      # The previous release lets Velopack build a small delta package next to the full one. The very first release
+      # has none, so this step may fail without failing the job.
+      - name: Previous release
+        continue-on-error: true
+        run: dotnet vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --outputDir Releases
+
+      - uses: extractions/setup-just@v2
+
+      # The same recipe as a local `just pack`: publish win-x64 self-contained, then vpk pack into Releases (one place
+      # for the package identity, which is the update channel).
+      - name: Publish and pack
+        run: just pack ${{ env.VERSION }}
+
+      - name: GitHub release
+        run: dotnet vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --outputDir Releases --publish --releaseName "MTGgit ${{ env.VERSION }}" --tag ${{ github.ref_name }}

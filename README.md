@@ -59,3 +59,21 @@ CommanderDeckBuilder.sln
 │   └── CommanderDeckBuilder.UI/            # Desktop UI (.exe), ViewModels, Views, Dynamic Theme dictionaries
 └── tests/
     └── CommanderDeckBuilder.Tests/         # Unit tests for Diff Engine, Moxfield Parser, Search Ranking, CI Validation
+
+## 3. Install, Releases & Updates
+
+- **Download:** every release on the [GitHub Releases page](https://github.com/mickaelordine/MTGgit/releases) has
+  `MTGgit-win-Setup.exe` (installs per user in `%LocalAppData%`, no admin rights) and a portable zip. The build is
+  self-contained: no .NET runtime to install. Releases are not code-signed yet, so Windows SmartScreen may warn on the
+  first run ("More info" → "Run anyway").
+- **Updates:** the installed app checks GitHub Releases at startup; when a newer version exists a banner offers
+  "Update and restart". Decks and the card catalog live in `%LocalAppData%/CommanderDeckBuilder` and are kept.
+- **Making a release:** bump nothing by hand — push a version tag:
+  `git tag v0.2.0 && git push origin v0.2.0`. The `Release` workflow (`.github/workflows/release.yml`) runs the unit
+  tests, publishes a win-x64 build, packs it with [Velopack](https://velopack.io) (`vpk`, a local dotnet tool) and
+  uploads the release with full and delta update packages. `just pack 0.2.0` builds the same packages locally in
+  `Releases/` (nothing is uploaded).
+- **Database schema:** the local SQLite database is versioned (`PRAGMA user_version`). Once a release is out, a schema
+  change is a new migration appended in `SqliteDatabaseInitializer`, never an edit of the baseline; a database written
+  by a newer version is refused instead of being damaged.
+- **Icon:** `tools/icon/make-icon.ps1` draws the app icon and writes `src/CommanderDeckBuilder.UI/Assets/app.ico`.
