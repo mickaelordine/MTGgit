@@ -14,13 +14,15 @@ public sealed partial class ShellViewModel : ObservableObject
     /// \param settings The application settings (base theme).
     /// \param catalogSync The startup Scryfall catalog sync.
     /// \param playtest The playtest table.
+    /// \param updates The newer releases of the app (banner and version in the footer).
     public ShellViewModel(
         HomeViewModel home,
         MainWindowViewModel builder,
         DeckSession session,
         SettingsViewModel settings,
         CatalogSyncViewModel catalogSync,
-        PlaytestViewModel playtest)
+        PlaytestViewModel playtest,
+        AppUpdateViewModel updates)
     {
         ArgumentNullException.ThrowIfNull(home);
         ArgumentNullException.ThrowIfNull(builder);
@@ -28,6 +30,8 @@ public sealed partial class ShellViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(catalogSync);
         ArgumentNullException.ThrowIfNull(playtest);
+        ArgumentNullException.ThrowIfNull(updates);
+        Updates = updates;
         Home = home;
         Builder = builder;
         _session = session;
@@ -55,6 +59,9 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// \brief Gets the application settings.
     public SettingsViewModel Settings { get; }
+
+    /// \brief Gets the newer releases of the app (update banner, version in the footer).
+    public AppUpdateViewModel Updates { get; }
 
     /// \brief Gets the Scryfall catalog sync state (footer).
     public CatalogSyncViewModel CatalogSync { get; }

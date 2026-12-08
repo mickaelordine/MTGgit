@@ -14,7 +14,17 @@ public partial class App : Application
         base.OnStartup(e);
 
         var serviceProvider = AppHost.CreateServiceProvider();
-        serviceProvider.GetRequiredService<SqliteDatabaseInitializer>().Initialize();
+        try
+        {
+            serviceProvider.GetRequiredService<SqliteDatabaseInitializer>().Initialize();
+        }
+        catch (NewerDatabaseSchemaException exception)
+        {
+            // A database written by a newer version is never touched: the user updates the app instead.
+            MessageBox.Show(exception.Message, "MTGgit", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Shutdown();
+            return;
+        }
         var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
         MainWindow = mainWindow;
         mainWindow.Show();
@@ -22,6 +32,9 @@ public partial class App : Application
 
         // Fire and forget: StartAsync never throws and reports its state in the footer.
         _ = serviceProvider.GetRequiredService<CatalogSyncViewModel>().StartAsync();
+
+        // Fire and forget: CheckAsync never throws; a newer release shows a banner.
+        _ = serviceProvider.GetRequiredService<AppUpdateViewModel>().CheckAsync();
     }
 }
 

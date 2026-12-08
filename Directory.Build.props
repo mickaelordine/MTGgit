@@ -1,0 +1,8 @@
+<Project>
+  <!-- The app version. A release build overrides it with the tag's version (-p:Version=X.Y.Z, see justfile and
+       .github/workflows/release.yml). -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Product>MTGgit</Product>
+  </PropertyGroup>
+</Project>

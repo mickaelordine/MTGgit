@@ -1,4 +1,4 @@
-<Window x:Class="CommanderDeckBuilder.UI.MainWindow"
+﻿<Window x:Class="CommanderDeckBuilder.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=local:ShellViewModel}"
-        Title="MTGgit – Commander DeckBuilder" Height="860" Width="1400"
+        Title="MTGgit – Commander DeckBuilder" Height="860" Width="1400" Icon="Assets/app.ico"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource WindowForegroundBrush}">
     <Window.Resources>
@@ -34,7 +34,26 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ContentControl Grid.Row="0" Content="{Binding CurrentPage}" />
+        <DockPanel Grid.Row="0">
+            <!-- A newer release: its version and Update (download with progress, then restart into it). -->
+            <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="0,0,0,1" Padding="16,8"
+                    Visibility="{Binding Updates.IsUpdateAvailable, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel LastChildFill="False">
+                    <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontWeight="SemiBold"
+                               Text="{Binding Updates.AvailableVersion, StringFormat=MTGgit {0} is available.}"
+                               Foreground="{DynamicResource WindowForegroundBrush}" />
+                    <TextBlock DockPanel.Dock="Left" Margin="12,0,0,0" VerticalAlignment="Center" Text="{Binding Updates.StatusMessage}"
+                               Foreground="{DynamicResource ViolationBrush}" />
+                    <Button DockPanel.Dock="Right" Content="Update and restart" Command="{Binding Updates.UpdateCommand}" FontWeight="SemiBold"
+                            ToolTip="Download the new version, then restart into it (your decks are kept)" />
+                    <ProgressBar DockPanel.Dock="Right" Width="140" Height="6" Margin="0,0,12,0" VerticalAlignment="Center"
+                                 Maximum="100" Value="{Binding Updates.DownloadProgress}" Foreground="{DynamicResource AccentBrush}"
+                                 Visibility="{Binding Updates.IsDownloading, Converter={StaticResource BoolToVisibility}}" />
+                </DockPanel>
+            </Border>
+            <ContentControl Content="{Binding CurrentPage}" />
+        </DockPanel>
 
         <!-- Footer: settings, catalog sync and save state (left), Commit in the builder (right). -->
         <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}"
@@ -58,6 +77,8 @@
                 <TextBlock DockPanel.Dock="Left" Margin="16,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"
                            Text="{Binding Builder.CommitError}" Foreground="{DynamicResource ViolationBrush}" />
                 <!-- Commit: muted and disabled while the deck equals HEAD, accent glow when it has uncommitted changes. -->
+                <TextBlock DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Text="{Binding Updates.CurrentVersionText}"
+                           Foreground="{DynamicResource MutedForegroundBrush}" ToolTip="The version of MTGgit" />
                 <Button DockPanel.Dock="Right" Content="History…" Command="{Binding Builder.ShowHistoryCommand}"
                         Padding="14,6" Margin="8,0,0,0"
                         Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}" />
