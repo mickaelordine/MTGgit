@@ -64,6 +64,8 @@ public static class ScryfallBulkParser
             Cmc = source.Cmc,
             TypeLine = source.TypeLine ?? string.Empty,
             OracleText = source.OracleText,
+            Power = source.Power,
+            Toughness = source.Toughness,
             ColorIdentity = source.ColorIdentity ?? [],
             CommanderLegality = source.Legalities?.Commander,
             ScryfallId = source.ScryfallId ?? string.Empty,
@@ -82,10 +84,16 @@ public static class ScryfallBulkParser
                 OracleId = face.OracleId,
                 TypeLine = face.TypeLine ?? string.Empty,
                 OracleText = face.OracleText,
+                Power = face.Power,
+                Toughness = face.Toughness,
                 ColorIdentity = face.ColorIdentity ?? [],
                 ImageUriNormal = face.ImageUris?.Normal,
                 ImageUriArtCrop = face.ImageUris?.ArtCrop
-            }).ToArray() ?? []
+            }).ToArray() ?? [],
+            TokenParts = source.AllParts?
+                .Where(part => string.Equals(part.Component, "token", StringComparison.OrdinalIgnoreCase))
+                .Select(part => new ScryfallRelatedPart(part.Id ?? string.Empty, part.Name ?? string.Empty, part.TypeLine ?? string.Empty))
+                .ToArray() ?? []
         };
     }
 
@@ -145,6 +153,31 @@ public static class ScryfallBulkParser
 
         [JsonPropertyName("prices")]
         public JsonPrices? Prices { get; init; }
+
+        [JsonPropertyName("power")]
+        public string? Power { get; init; }
+
+        [JsonPropertyName("toughness")]
+        public string? Toughness { get; init; }
+
+        [JsonPropertyName("all_parts")]
+        public JsonRelatedPart[]? AllParts { get; init; }
+    }
+
+    /// \brief Represents one object related to a card in Scryfall JSON (a token it makes, a meld part, …).
+    private sealed class JsonRelatedPart
+    {
+        [JsonPropertyName("id")]
+        public string? Id { get; init; }
+
+        [JsonPropertyName("component")]
+        public string? Component { get; init; }
+
+        [JsonPropertyName("name")]
+        public string? Name { get; init; }
+
+        [JsonPropertyName("type_line")]
+        public string? TypeLine { get; init; }
     }
 
     /// \brief Represents the non-foil prices of a printing in Scryfall JSON (decimal strings, or null).
@@ -177,6 +210,12 @@ public static class ScryfallBulkParser
 
         [JsonPropertyName("oracle_text")]
         public string? OracleText { get; init; }
+
+        [JsonPropertyName("power")]
+        public string? Power { get; init; }
+
+        [JsonPropertyName("toughness")]
+        public string? Toughness { get; init; }
 
         [JsonPropertyName("color_identity")]
         public string[]? ColorIdentity { get; init; }

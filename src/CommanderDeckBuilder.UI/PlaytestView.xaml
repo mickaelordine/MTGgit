@@ -1,0 +1,372 @@
+<UserControl x:Class="CommanderDeckBuilder.UI.PlaytestView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=local:PlaytestViewModel}"
+             Focusable="True" KeyDown="Table_KeyDown" Loaded="Table_Loaded">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <!-- A counter badge on a card; with no counter (null data) it is hidden. -->
+        <Style x:Key="CounterBadge" TargetType="Border">
+            <Setter Property="Padding" Value="4,1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeCardBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="ToolTip" Value="Left click: add one · Right click: remove one" />
+            <!-- Left click adds one, right click removes one (never taps, drags or opens the card's menu). -->
+            <EventSetter Event="MouseLeftButtonDown" Handler="Counter_MouseLeftButtonDown" />
+            <EventSetter Event="MouseLeftButtonUp" Handler="Counter_MouseLeftButtonUp" />
+            <EventSetter Event="MouseRightButtonUp" Handler="Counter_MouseRightButtonUp" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- One card of the table: its picture (or its name), turned 90° when tapped, counters below; right-click for every action. -->
+        <DataTemplate x:Key="TableCardTemplate">
+            <!-- The card turns when tapped; its counter badges are drawn above it, unturned, in the corners of its footprint. -->
+            <Grid Margin="3">
+                <Border Width="92" Height="128" CornerRadius="5" Cursor="Hand"
+                        Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1"
+                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=local:PlaytestView}}"
+                        MouseEnter="Card_MouseEnter" PreviewMouseLeftButtonDown="Card_PreviewMouseLeftButtonDown"
+                        MouseMove="Card_MouseMove" MouseLeftButtonUp="Card_MouseLeftButtonUp"
+                        ToolTip="{Binding Name}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsTapped}" Value="True">
+                                    <Setter Property="LayoutTransform">
+                                        <Setter.Value>
+                                            <RotateTransform Angle="90" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Border.ContextMenu>
+                        <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                            <ContextMenu.Resources>
+                                <!-- Every action of the menu acts on the right-clicked card. -->
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                                    <Setter Property="CommandParameter"
+                                            Value="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                </Style>
+                            </ContextMenu.Resources>
+                            <MenuItem Header="To hand" Command="{Binding ToHandCommand}" />
+                            <MenuItem Header="To battlefield" Command="{Binding ToBattlefieldCommand}" />
+                            <MenuItem Header="Tap / untap" Command="{Binding TapCommand}" />
+                            <Separator />
+                            <MenuItem Header="Top of library" Command="{Binding ToLibraryTopCommand}" />
+                            <MenuItem Header="Bottom of library" Command="{Binding ToLibraryBottomCommand}" />
+                            <MenuItem Header="Graveyard" Command="{Binding ToGraveyardCommand}" />
+                            <MenuItem Header="Exile" Command="{Binding ToExileCommand}" />
+                            <MenuItem Header="Command zone" Command="{Binding ToCommandZoneCommand}" />
+                            <Separator />
+                            <!-- Add one counter (+1/+1 bottom-right, the plain counter bottom-left); then click its badge on
+                                 the card: left +1, right −1. -->
+                            <MenuItem Header="Add +1/+1 counter" Command="{Binding AddPlusOneCounterCommand}"
+                                      Visibility="{Binding PlacementTarget.DataContext.CanHaveCounters, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}}" />
+                            <MenuItem Header="Add counter" Command="{Binding AddCounterCommand}"
+                                      Visibility="{Binding PlacementTarget.DataContext.CanHaveCounters, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}}" />
+                            <MenuItem Header="Turn face down / up" Command="{Binding ToggleFaceDownCommand}" />
+                        </ContextMenu>
+                    </Border.ContextMenu>
+                    <Grid>
+                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="6" FontSize="11"
+                                   Foreground="{DynamicResource WindowForegroundBrush}" />
+                        <Image Source="{Binding ImagePath, TargetNullValue={x:Null}}" Stretch="UniformToFill" />
+                        <!-- Face down: the back of the card hides it. -->
+                        <Border CornerRadius="5" Background="{DynamicResource ThemePrimaryBrush}"
+                                Visibility="{Binding FaceDown, Converter={StaticResource BoolToVisibility}}" />
+                        <!-- In the selection of the battlefield. -->
+                        <Border CornerRadius="5" BorderThickness="3" BorderBrush="{DynamicResource ThemeAccentBrush}"
+                                Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}" />
+                        <!-- Marked to go to the bottom when the hand is kept. -->
+                        <Border CornerRadius="5" BorderThickness="3" BorderBrush="{DynamicResource WarningBrush}"
+                                Visibility="{Binding IsMarkedForBottom, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+                </Border>
+                <!-- Counters: the plain counter bottom-left as a number, +1/+1 bottom-right as "+N/+N"; on a badge left
+                     click adds one, right click removes one. -->
+                <Border DataContext="{Binding Counter}" Style="{StaticResource CounterBadge}" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="3">
+                    <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource WindowForegroundBrush}" />
+                </Border>
+                <Border DataContext="{Binding PlusOne}" Style="{StaticResource CounterBadge}" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="3">
+                    <TextBlock Text="{Binding Text}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource WindowForegroundBrush}" />
+                </Border>
+            </Grid>
+        </DataTemplate>
+        <!-- The top card of a pile; an empty pile draws no card (a null content would still get the card template). -->
+        <Style x:Key="PileTop" TargetType="ContentPresenter">
+            <Setter Property="ContentTemplate" Value="{StaticResource TableCardTemplate}" />
+            <Style.Triggers>
+                <Trigger Property="Content" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <ItemsPanelTemplate x:Key="WrapCards">
+            <WrapPanel />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="RowOfCards">
+            <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="260" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Top bar: turn, life ±1 and the main buttons. -->
+        <Border Grid.Row="0" Grid.ColumnSpan="2" Background="{DynamicResource ThemeHeaderGradientBrush}" Padding="12,8">
+            <DockPanel LastChildFill="False">
+                <Button DockPanel.Dock="Left" Content="← Deck" Command="{Binding BackCommand}" Margin="0,0,16,0"
+                        ToolTip="Back to the deck page" />
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="18" FontWeight="Bold" Margin="0,0,16,0"
+                           Text="{Binding Turn, StringFormat=Turn {0}}" Foreground="{DynamicResource WindowForegroundBrush}" />
+                <Button DockPanel.Dock="Left" Content="−1" Command="{Binding LoseLifeCommand}" ToolTip="Lose 1 life" />
+                <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="18" FontWeight="Bold" Margin="8,0"
+                           Text="{Binding Life, StringFormat=♥ {0}}" Foreground="{DynamicResource WindowForegroundBrush}" />
+                <Button DockPanel.Dock="Left" Content="+1" Command="{Binding GainLifeCommand}" ToolTip="Gain 1 life" Margin="0,0,16,0" />
+                <Button DockPanel.Dock="Left" Content="Next turn" Command="{Binding NextTurnCommand}" ToolTip="Untap, draw a card (N)" />
+                <Button DockPanel.Dock="Left" Content="Undo" Command="{Binding UndoCommand}" ToolTip="Undo the last action (Ctrl+Z)" Margin="6,0,0,0" />
+                <Button DockPanel.Dock="Left" Content="Untap all" Command="{Binding UntapAllCommand}" ToolTip="Untap every permanent (U)" Margin="6,0,0,0" />
+                <Button DockPanel.Dock="Left" Content="Tidy up" Command="{Binding TidyUpCommand}" ToolTip="Put every permanent back in rows" Margin="6,0,0,0" />
+                <Button DockPanel.Dock="Right" Content="Restart" Command="{Binding RestartCommand}" ToolTip="A new game of the same deck" />
+                <!-- Create tokens: how many, then a token the deck makes (from the card catalog). -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,16,0" VerticalAlignment="Center">
+                    <TextBox Width="32" Text="{Binding TokenQuantity, UpdateSourceTrigger=PropertyChanged}" ToolTip="How many tokens" />
+                    <ComboBox Width="190" Margin="4,0" ItemsSource="{Binding DeckTokens}" SelectedItem="{Binding SelectedDeckToken}"
+                              ToolTip="The tokens this deck can make">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock>
+                                    <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                    <Run Text="{Binding PowerToughness, Mode=OneWay}" />
+                                    <Run Text="{Binding TypeLine, Mode=OneWay}" Foreground="{DynamicResource MutedForegroundBrush}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Content="Create" Command="{Binding CreateDeckTokenCommand}" ToolTip="Create the chosen token of the deck" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Battlefield in the center: a free table. A card dropped here lands where it is dropped; a battlefield card is
+             dragged live to any point (or onto another zone); a click taps or untaps it. The last moved card is on top.
+             The whole table fits the space it has (no scroll bars); Ctrl+wheel zooms in and out around the mouse. -->
+        <Border Grid.Row="1" Grid.Column="0" Margin="8" Padding="6" AllowDrop="True" Drop="Battlefield_Drop" Tag="Battlefield" ClipToBounds="True"
+                PreviewMouseWheel="Battlefield_PreviewMouseWheel" PreviewMouseRightButtonDown="Battlefield_PreviewMouseRightButtonDown"
+                ContextMenuOpening="Battlefield_ContextMenuOpening"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6">
+            <Viewbox Stretch="Uniform">
+                <!-- The unzoomed table space: a right-button drag is measured here, so it pans at any zoom. -->
+                <Grid x:Name="TableSpace">
+                    <!-- Dragging on an empty part of the table draws a rectangle that selects the cards it touches; a click
+                         there clears the selection. -->
+                    <Grid x:Name="ZoomedTable">
+                        <Grid.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform ScaleX="{Binding Zoom.Scale}" ScaleY="{Binding Zoom.Scale}" />
+                                <TranslateTransform X="{Binding Zoom.OffsetX}" Y="{Binding Zoom.OffsetY}" />
+                            </TransformGroup>
+                        </Grid.RenderTransform>
+                        <ItemsControl x:Name="BattlefieldTable" ItemsSource="{Binding Battlefield}" ItemTemplate="{StaticResource TableCardTemplate}"
+                                      MouseLeftButtonDown="Battlefield_MouseLeftButtonDown">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas Width="{Binding TableWidth}" Height="{Binding TableHeight}" Background="Transparent" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <!-- The card template has a 3-unit margin for the other zones: cancel it, so a card is drawn exactly at its point. -->
+                                    <Setter Property="Margin" Value="-3" />
+                                    <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                    <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                        </ItemsControl>
+                        <Canvas IsHitTestVisible="False">
+                            <Rectangle x:Name="SelectionBox" Visibility="Collapsed" StrokeThickness="1" StrokeDashArray="4 2"
+                                       Stroke="{DynamicResource ThemeAccentBrush}" Fill="{DynamicResource SurfaceHoverBrush}" Opacity="0.5" />
+                        </Canvas>
+                    </Grid>
+                </Grid>
+            </Viewbox>
+        </Border>
+
+        <!-- Side: the enlarged preview, the main library actions, then statistics and log (only these scroll). -->
+        <DockPanel x:Name="SidePanel" Grid.Row="1" Grid.Column="1" Margin="0,8,8,8">
+            <Image DockPanel.Dock="Top" Source="{Binding HoveredImagePath, TargetNullValue={x:Null}}" Height="340" Stretch="Uniform" Margin="0,0,0,8" />
+            <!-- The library actions used most, always at hand (the N actions are on the library's right click). -->
+            <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,8">
+                <Button Content="Draw" Command="{Binding DrawCommand}" ToolTip="Draw a card (D)" FontWeight="SemiBold" Margin="0,0,4,0" />
+                <Button Content="Shuffle" Command="{Binding ShuffleCommand}" ToolTip="Shuffle the library (S)" Margin="0,0,4,0" />
+                <Button Content="Search" Command="{Binding SearchCommand}" ToolTip="Find a card, take it into the hand, shuffle" />
+            </UniformGrid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <!-- Statistics: 1000 simulated opening hands, and the odds of a card by a turn. -->
+                    <Expander Header="Statistics" IsExpanded="False" Foreground="{DynamicResource WindowForegroundBrush}" Margin="0,0,0,8">
+                        <StackPanel Margin="0,4,0,0">
+                            <Button Content="Simulate 1000 hands" Command="{Binding ShowStatisticsCommand}" HorizontalAlignment="Left" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding Statistics.ShareWithTwoToFourLands, StringFormat=Hands with 2–4 lands: {0:P1}}" FontWeight="SemiBold" />
+                            <ItemsControl ItemsSource="{Binding Statistics.LandCounts}" AlternationCount="8" Margin="0,2,0,8">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock>
+                                            <Run Text="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}, Mode=OneWay}" />
+                                            <Run Text=" lands: " />
+                                            <Run Text="{Binding Mode=OneWay}" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Odds of drawing" Foreground="{DynamicResource MutedForegroundBrush}" />
+                            <ComboBox ItemsSource="{Binding OddsCards}" SelectedItem="{Binding OddsCard}" Margin="0,2" />
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="by turn" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                <TextBox Width="32" Text="{Binding OddsTurn, UpdateSourceTrigger=PropertyChanged}" />
+                                <CheckBox Content="on the play" IsChecked="{Binding OddsOnThePlay}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Odds, StringFormat=At least one copy: {0:P1}}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Expander>
+                    <Expander Header="Log" IsExpanded="False" Foreground="{DynamicResource WindowForegroundBrush}">
+                        <ItemsControl ItemsSource="{Binding Log}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource WindowForegroundBrush}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Expander>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+
+        <!-- Bottom row, always in sight: the hand, then the piles (command zone, library, graveyard, exile). Graveyard and
+             exile show their top card and count (the button opens the list); right-click the library for its actions. -->
+        <DockPanel x:Name="Piles" Grid.Row="2" Grid.ColumnSpan="2" Margin="8,0,8,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="Command zone" FontWeight="SemiBold" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,0,2" />
+                    <Border AllowDrop="True" Drop="Zone_Drop" Tag="Command" MinWidth="98" Height="134" Background="{DynamicResource SurfaceBrush}" CornerRadius="6">
+                        <ItemsControl ItemsSource="{Binding Command}" ItemTemplate="{StaticResource TableCardTemplate}" ItemsPanel="{StaticResource RowOfCards}" />
+                    </Border>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="{Binding LibraryCount, StringFormat=Library ({0})}" FontWeight="SemiBold" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,0,2" />
+                    <Grid>
+                        <!-- The library shows its back and count; a card dropped here goes on top; right click opens its panel. -->
+                        <Border x:Name="LibraryPile" AllowDrop="True" Drop="Zone_Drop" Tag="Library" Width="92" Height="128" Margin="3" CornerRadius="5" Cursor="Hand"
+                                MouseRightButtonUp="Library_MouseRightButtonUp" ToolTip="Right click: draw, look at, mill, scry N…"
+                                Background="{DynamicResource ThemePrimaryBrush}" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="2">
+                            <TextBlock Text="{Binding LibraryCount}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource WindowForegroundBrush}" />
+                        </Border>
+                        <Popup IsOpen="{Binding IsLibraryPanelOpen, Mode=TwoWay}" StaysOpen="False" Closed="LibraryPanel_Closed" PlacementTarget="{Binding ElementName=LibraryPile}"
+                               Placement="Top" AllowsTransparency="True">
+                            <Border Padding="10" CornerRadius="6" Background="{DynamicResource SurfaceBrush}"
+                                    BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="N" VerticalAlignment="Center" Margin="0,0,4,0" Foreground="{DynamicResource MutedForegroundBrush}" />
+                                        <TextBox Width="32" Margin="0,0,6,0" Text="{Binding LibraryAmount, UpdateSourceTrigger=PropertyChanged}" ToolTip="How many cards" />
+                                        <Button Content="Draw N" Command="{Binding DrawManyCommand}" Margin="0,0,4,0" />
+                                        <Button Content="Look at N" Command="{Binding PeekCommand}" Margin="0,0,4,0" ToolTip="Look at the top N cards" />
+                                        <Button Content="Mill N" Command="{Binding MillCommand}" Margin="0,0,4,0" ToolTip="Top N cards to the graveyard" />
+                                        <Button Content="Scry N" Command="{Binding ScryCommand}" ToolTip="Look at the top N, send some to the bottom" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0">
+                    <Button Content="{Binding Graveyard.Count}" ContentStringFormat="Graveyard ({0}) ▸" HorizontalAlignment="Left" Margin="0,0,0,2"
+                            Command="{Binding ShowGraveyardCommand}" ToolTip="Open the graveyard as a list" />
+                    <Border AllowDrop="True" Drop="Zone_Drop" Tag="Graveyard" Width="98" Height="134" Background="{DynamicResource SurfaceBrush}" CornerRadius="6">
+                        <ContentPresenter Content="{Binding GraveyardTop}" Style="{StaticResource PileTop}" />
+                    </Border>
+                </StackPanel>
+                <StackPanel>
+                    <Button Content="{Binding Exile.Count}" ContentStringFormat="Exile ({0}) ▸" HorizontalAlignment="Left" Margin="0,0,0,2"
+                            Command="{Binding ShowExileCommand}" ToolTip="Open exile as a list" />
+                    <Border AllowDrop="True" Drop="Zone_Drop" Tag="Exile" Width="98" Height="134" Background="{DynamicResource SurfaceBrush}" CornerRadius="6">
+                        <ContentPresenter Content="{Binding ExileTop}" Style="{StaticResource PileTop}" />
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Hand; during the mulligan a click marks a card for the bottom. -->
+            <Border Padding="6" AllowDrop="True" Drop="Zone_Drop" Tag="Hand"
+                    Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4"
+                                Visibility="{Binding IsChoosingHand, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource WindowForegroundBrush}"
+                                   Text="{Binding State.Mulligans, StringFormat=Opening hand · mulligans: {0} · after a mulligan click the cards to put on the bottom}" />
+                        <Button Content="Keep" Command="{Binding KeepCommand}" FontWeight="Bold" Margin="0,0,6,0" />
+                        <Button Content="Mulligan" Command="{Binding MulliganCommand}" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding HandCount, StringFormat=Hand ({0})}" FontWeight="SemiBold"
+                               Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,0,2" />
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding State.Warning}" Foreground="{DynamicResource WarningBrush}" FontWeight="SemiBold" />
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Hand}" ItemTemplate="{StaticResource TableCardTemplate}" ItemsPanel="{StaticResource RowOfCards}" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </DockPanel>
+
+        <!-- Card viewer over the table: top N, scry (click the cards for the bottom), search (take a card), graveyard, exile. -->
+        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Background="{DynamicResource OverlayBackdropBrush}"
+                Visibility="{Binding IsViewerOpen, Converter={StaticResource BoolToVisibility}}">
+            <Border Margin="60,40" Padding="12" CornerRadius="8" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <TextBlock Text="Click the cards to put on the bottom, then confirm." VerticalAlignment="Center" Margin="0,0,12,0"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   Visibility="{Binding IsScrying, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="Confirm scry" Command="{Binding ConfirmScryCommand}" FontWeight="Bold" Margin="0,0,6,0"
+                                Visibility="{Binding IsScrying, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="Close" Command="{Binding CloseViewerCommand}" />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Viewer}" ItemsPanel="{StaticResource WrapCards}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource TableCardTemplate}" />
+                                        <Button Content="Take" Margin="3,0,3,6" ToolTip="Into the hand, then shuffle"
+                                                Command="{Binding DataContext.TakeToHandCommand, RelativeSource={RelativeSource AncestorType=local:PlaytestView}}"
+                                                CommandParameter="{Binding}"
+                                                Visibility="{Binding DataContext.IsSearching, RelativeSource={RelativeSource AncestorType=local:PlaytestView}, Converter={StaticResource BoolToVisibility}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>

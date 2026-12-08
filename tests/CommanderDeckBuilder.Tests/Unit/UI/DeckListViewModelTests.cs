@@ -44,6 +44,33 @@ public sealed class DeckListViewModelTests
         Assert.True(raised);
     }
 
+    // Suite: no tag grouping in the Sideboard (#21 feedback round 2, slice 18)
+    [Fact]
+    public void TheSideboardNeverGroupsByTag()
+    {
+        var deck = CreateDeck();
+        deck.AddCard("Card", "printing", DeckZone.Sideboard, ["#Ramp"], oracleCard: new OracleCard("Card", "Artifact", ColorIdentity.Parse("C")));
+        var viewModel = new DeckListViewModel(deck, DeckZone.Sideboard);
+
+        viewModel.TagsEnabled = true;
+
+        Assert.Equal(["Artifact"], viewModel.Groups.Select(group => group.Name));
+    }
+
+    [Fact]
+    public async Task TheGroupByTagToggleIsHiddenOnTheSideboard()
+    {
+        var (_, main) = await DeckZonesViewModelTests.OpenDeckAsync();
+        var view = System.IO.File.ReadAllText(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
+
+        var onMainboard = main.Zones.CanGroupByTag;
+        main.Zones.SelectedTab = main.Zones.Tabs.Single(tab => tab.Zone == DeckZone.Sideboard);
+
+        Assert.True(onMainboard);
+        Assert.False(main.Zones.CanGroupByTag);
+        Assert.Contains("Visibility=\"{Binding Zones.CanGroupByTag", view);
+    }
+
     private static Deck CreateDeck()
     {
         return Deck.Create(

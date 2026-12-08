@@ -68,7 +68,11 @@ public sealed partial class DeckZonesViewModel : ObservableObject
 
     /// \brief Gets or sets the tab being shown; opening a deck selects the Mainboard.
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGroupByTag))]
     private DeckListViewModel? _selectedTab;
+
+    /// \brief Gets whether the tab being shown can group its cards by tag (the Sideboard never does).
+    public bool CanGroupByTag => SelectedTab?.CanGroupByTag ?? false;
 
     partial void OnTagsEnabledChanged(bool value)
     {

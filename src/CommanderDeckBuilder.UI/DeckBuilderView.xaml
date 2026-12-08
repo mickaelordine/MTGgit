@@ -181,15 +181,14 @@
                         ToolTip="Back to the deck list" Command="{Binding BackToDecksCommand}" />
                 <Button DockPanel.Dock="Right" Content="Export…" VerticalAlignment="Center" Margin="0,0,12,0"
                         ToolTip="Copy the deck as Moxfield or plain text" Command="{Binding ExportCommand}" />
+                <Button DockPanel.Dock="Right" Content="▶ Playtest" VerticalAlignment="Center" Margin="0,0,12,0" FontWeight="SemiBold"
+                        ToolTip="Goldfish this deck: draw a hand, mulligan, play turns" Command="{Binding PlaytestCommand}" />
                 <!-- Deck links: the deck list is copied in the site's format and the site opens, ready for a paste. -->
                 <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,12,0">
                     <StackPanel Orientation="Horizontal">
-                        <Button Content="EDH Power Level ↗" Margin="0,0,6,0"
+                        <Button Content="EDH Power Level ↗"
                                 ToolTip="Copy the deck list and open edhpowerlevel.com, where you paste it"
                                 Command="{Binding Links.OpenCommand}" CommandParameter="{x:Static local:DeckSite.EdhPowerLevel}" />
-                        <Button Content="Create on Moxfield ↗"
-                                ToolTip="Copy the deck in Moxfield format and open Moxfield: Create Deck > Import, then paste"
-                                Command="{Binding Links.OpenCommand}" CommandParameter="{x:Static local:DeckSite.Moxfield}" />
                     </StackPanel>
                     <TextBlock Text="{Binding Links.Status}" FontSize="12" Margin="0,4,0,0" MaxWidth="280" TextWrapping="Wrap"
                                Foreground="{DynamicResource WindowForegroundBrush}" Opacity="0.85" />
@@ -389,6 +388,7 @@
                         <Button Content="Bulk add…" Command="{Binding BulkAddCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
                                 ToolTip="Paste a card list (e.g. from EDHREC) into the zone being shown" />
                         <ToggleButton Content="#  Group by tag" IsChecked="{Binding Zones.TagsEnabled}" Style="{StaticResource AccentToggle}"
+                                      Visibility="{Binding Zones.CanGroupByTag, Converter={StaticResource BoolToVisibility}}"
                                       ToolTip="Group the cards by #tag instead of by card type" />
                     </StackPanel>
                     <TabControl Grid.Row="0" ItemsSource="{Binding Zones.Tabs}" SelectedItem="{Binding Zones.SelectedTab}" Background="Transparent" BorderThickness="0">

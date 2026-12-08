@@ -115,6 +115,37 @@ public sealed class Slice5ScryfallSyncServiceTests
     }
 
     [Fact]
+    public async Task Sync_keeps_token_objects_apart_from_the_deck_cards()
+    {
+        using var fixture = new StorageFixture();
+        fixture.Initializer.Initialize();
+        using var httpClient = new HttpClient(new BulkStubHandler("""
+            [
+              {
+                "oracle_id": "oracle-treasure",
+                "name": "Treasure",
+                "layout": "token",
+                "type_line": "Token Artifact — Treasure",
+                "color_identity": [],
+                "id": "card-treasure",
+                "set": "tlci",
+                "set_name": "The Lost Caverns of Ixalan Tokens",
+                "collector_number": "21",
+                "rarity": "common"
+              }
+            ]
+            """));
+        var service = new ScryfallSyncService(fixture.Paths, new ScryfallBulkMetadataClient(httpClient), httpClient);
+
+        await service.SynchronizeAsync();
+
+        using var connection = new SqliteConnection(fixture.Paths.ConnectionString);
+        connection.Open();
+        Assert.Equal(0, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM OracleCards"));
+        Assert.Equal("Treasure", connection.ExecuteScalar<string>("SELECT Name FROM Tokens"));
+    }
+
+    [Fact]
     public async Task Sync_stores_the_scryfall_commander_list()
     {
         using var fixture = new StorageFixture();

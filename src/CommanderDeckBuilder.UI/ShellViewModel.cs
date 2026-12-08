@@ -13,25 +13,31 @@ public sealed partial class ShellViewModel : ObservableObject
     /// \param session The open-deck session.
     /// \param settings The application settings (base theme).
     /// \param catalogSync The startup Scryfall catalog sync.
+    /// \param playtest The playtest table.
     public ShellViewModel(
         HomeViewModel home,
         MainWindowViewModel builder,
         DeckSession session,
         SettingsViewModel settings,
-        CatalogSyncViewModel catalogSync)
+        CatalogSyncViewModel catalogSync,
+        PlaytestViewModel playtest)
     {
         ArgumentNullException.ThrowIfNull(home);
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(catalogSync);
+        ArgumentNullException.ThrowIfNull(playtest);
         Home = home;
         Builder = builder;
         _session = session;
         Settings = settings;
         CatalogSync = catalogSync;
+        Playtest = playtest;
         Home.DeckOpened += (_, _) => CurrentPage = Builder;
         Builder.BackRequested += (_, _) => ShowHome();
+        Builder.PlaytestRequested += (_, _) => ShowPlaytest();
+        Playtest.BackRequested += (_, _) => CurrentPage = Builder;
         CurrentPage = Home;
     }
 
@@ -43,6 +49,9 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// \brief Gets the deck builder page.
     public MainWindowViewModel Builder { get; }
+
+    /// \brief Gets the playtest table.
+    public PlaytestViewModel Playtest { get; }
 
     /// \brief Gets the application settings.
     public SettingsViewModel Settings { get; }
@@ -58,6 +67,15 @@ public sealed partial class ShellViewModel : ObservableObject
     public bool IsBuilderShown => ReferenceEquals(CurrentPage, Builder);
 
     partial void OnCurrentPageChanged(object? value) => OnPropertyChanged(nameof(IsBuilderShown));
+
+    private void ShowPlaytest()
+    {
+        if (_session.Deck is { } deck)
+        {
+            Playtest.Start(deck);
+            CurrentPage = Playtest;
+        }
+    }
 
     private void ShowHome()
     {

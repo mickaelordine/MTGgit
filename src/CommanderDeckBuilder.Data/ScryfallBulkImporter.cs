@@ -17,7 +17,7 @@ public sealed class ScryfallBulkImporter
 
     /// \brief Replaces the local card catalog with one Scryfall snapshot and updates the sync metadata,
     /// all in one transaction.
-    /// \param cards The asynchronous sequence of normalized card records.
+    /// \param cards The asynchronous sequence of normalized records (deck cards and tokens).
     /// \param commanderOracleIds The oracle ids Scryfall accepts as commanders (`is:commander`); they
     /// replace the previous list (an empty set leaves no commanders).
     /// \param updatedAt The remote dataset timestamp to store after success.
@@ -26,7 +26,7 @@ public sealed class ScryfallBulkImporter
     /// \exception Exception Propagates import failures and causes transaction rollback (the previous
     /// catalog is kept).
     public async Task ImportAsync(
-        IAsyncEnumerable<MappedScryfallCard> cards,
+        IAsyncEnumerable<ScryfallCatalogEntry> cards,
         IReadOnlySet<string> commanderOracleIds,
         DateTimeOffset updatedAt,
         CancellationToken cancellationToken = default)
@@ -38,10 +38,18 @@ public sealed class ScryfallBulkImporter
         await using var transaction = connection.BeginTransaction();
         await ClearCatalogAsync(connection, transaction, cancellationToken);
 
-        await foreach (var mapped in cards.WithCancellation(cancellationToken))
+        await foreach (var entry in cards.WithCancellation(cancellationToken))
         {
-            await UpsertOracleCardAsync(connection, transaction, mapped.OracleCard, cancellationToken);
-            await UpsertCardPrintingAsync(connection, transaction, mapped.CardPrinting, cancellationToken);
+            if (entry is MappedScryfallCard mapped)
+            {
+                await UpsertOracleCardAsync(connection, transaction, mapped.OracleCard, cancellationToken);
+                await UpsertCardPrintingAsync(connection, transaction, mapped.CardPrinting, cancellationToken);
+                await InsertTokenLinksAsync(connection, transaction, mapped.Tokens, cancellationToken);
+            }
+            else if (entry is ScryfallTokenRecord token)
+            {
+                await UpsertTokenAsync(connection, transaction, token, cancellationToken);
+            }
         }
 
         await InsertCommandersAsync(connection, transaction, commanderOracleIds, cancellationToken);
@@ -63,6 +71,8 @@ public sealed class ScryfallBulkImporter
         command.Transaction = transaction;
         command.CommandText = """
             DELETE FROM Commanders;
+            DELETE FROM CardTokens;
+            DELETE FROM Tokens;
             DELETE FROM CardPrintings;
             DELETE FROM OracleCards;
             """;
@@ -182,6 +192,58 @@ public sealed class ScryfallBulkImporter
         AddParameter(command, "$priceEur", printing.PriceEur?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         AddParameter(command, "$priceUsd", printing.PriceUsd?.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// \brief Stores a token object (a later printing with the same id replaces it).
+    /// \param connection The open SQLite connection.
+    /// \param transaction The transaction that owns the write.
+    /// \param token The token record.
+    /// \param cancellationToken Cancels the SQL command.
+    private static async Task UpsertTokenAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        ScryfallTokenRecord token,
+        CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT OR REPLACE INTO Tokens (ScryfallId, Name, TypeLine, PowerToughness, ImageUriNormal)
+            VALUES ($scryfallId, $name, $typeLine, $powerToughness, $imageUri);
+            """;
+        AddParameter(command, "$scryfallId", token.ScryfallId);
+        AddParameter(command, "$name", token.Name);
+        AddParameter(command, "$typeLine", token.TypeLine);
+        AddParameter(command, "$powerToughness", token.PowerToughness);
+        AddParameter(command, "$imageUri", token.ImageUriNormal);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// \brief Stores the tokens a card can make (every printing lists them again: duplicates are ignored).
+    /// \param connection The open SQLite connection.
+    /// \param transaction The transaction that owns the write.
+    /// \param links The card's token links.
+    /// \param cancellationToken Cancels the SQL commands.
+    private static async Task InsertTokenLinksAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        IReadOnlyList<TokenLinkRecord> links,
+        CancellationToken cancellationToken)
+    {
+        foreach (var link in links)
+        {
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT OR IGNORE INTO CardTokens (OracleId, TokenScryfallId, TokenName, TokenTypeLine)
+                VALUES ($oracleId, $tokenId, $name, $typeLine);
+                """;
+            AddParameter(command, "$oracleId", link.OracleId);
+            AddParameter(command, "$tokenId", link.TokenScryfallId);
+            AddParameter(command, "$name", link.TokenName);
+            AddParameter(command, "$typeLine", link.TokenTypeLine);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
     }
 
     /// \brief Stores the dataset timestamp within the active transaction.

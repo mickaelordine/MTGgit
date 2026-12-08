@@ -289,12 +289,18 @@ internal sealed class UiHarness
 
     public FakeBrowser Browser { get; } = new();
 
+    public FakeSeedSource Seeds { get; } = new();
+
+    public FakeDeckTokenCatalog Tokens { get; } = new();
+
+    public PlaytestViewModel CreatePlaytest() => new(Seeds, Printings, ImageCache, Tokens);
+
     public BulkAddViewModel CreateBulkAdd() => new(new DeckImportService(Catalog), Session);
 
     public ShellViewModel CreateShell(bool start = true)
     {
         var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck, () => ImportDeckDialog ?? CreateImportDeck()), CreateMainViewModel(), Session,
-            new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()));
+            new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()), CreatePlaytest());
         if (start)
         {
             shell.Start();
@@ -491,4 +497,58 @@ internal sealed class FakeTagUsageStore : ITagUsageStore
         ListFails
             ? Task.FromException<IReadOnlyList<TagUsage>>(new InvalidOperationException("database is locked"))
             : Task.FromResult<IReadOnlyList<TagUsage>>(_usages.Values.ToArray());
+}
+
+/// \brief Gives the seeds 101, 102, … and remembers them.
+internal sealed class FakeSeedSource : IPlaytestSeedSource
+{
+    public List<int> Given { get; } = [];
+
+    public int NextSeed()
+    {
+        Given.Add(101 + Given.Count);
+        return Given[^1];
+    }
+}
+
+/// \brief Knows the tokens some cards make, and remembers which cards it was asked about.
+internal sealed class FakeDeckTokenCatalog : IDeckTokenCatalog
+{
+    private readonly Dictionary<string, List<DeckToken>> _tokens = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<string> AskedFor { get; } = [];
+
+    private TaskCompletionSource? _hold;
+
+    /// \brief Makes the catalog fail.
+    public bool Fails { get; set; }
+
+    /// \brief Holds the next answer until the returned source is completed.
+    public TaskCompletionSource HoldNext() => _hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// \brief Forgets every token.
+    public void Clear() => _tokens.Clear();
+
+    public void Add(string oracleId, DeckToken token)
+    {
+        if (!_tokens.TryGetValue(oracleId, out var tokens))
+        {
+            _tokens[oracleId] = tokens = [];
+        }
+
+        tokens.Add(token);
+    }
+
+    public async Task<IReadOnlyList<DeckToken>> FindTokensAsync(IReadOnlyCollection<string> oracleIds, CancellationToken cancellationToken = default)
+    {
+        AskedFor.AddRange(oracleIds);
+        IReadOnlyList<DeckToken> found = oracleIds.SelectMany(id => _tokens.GetValueOrDefault(id) ?? []).Distinct().OrderBy(token => token.Name).ToArray();
+        if (_hold is { } hold)
+        {
+            _hold = null;
+            await hold.Task;
+        }
+
+        return Fails ? throw new InvalidOperationException("catalog unavailable") : found;
+    }
 }

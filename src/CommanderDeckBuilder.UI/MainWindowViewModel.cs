@@ -28,7 +28,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param createHistory Creates the history window.
     /// \param createBulkAdd Creates the bulk-add dialog.
     /// \param printings Gives the prices of the deck's printings.
-    /// \param links The links that take the deck to a site (EDH Power Level, Moxfield).
+    /// \param links The links that take the deck to a site (EDH Power Level).
     public MainWindowViewModel(
         DeckSession session,
         CardPreviewViewModel preview,
@@ -86,6 +86,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// \brief Raised when the user goes back to the deck list.
     public event EventHandler? BackRequested;
+
+    /// \brief Raised when the user opens the playtest table of the open deck.
+    public event EventHandler? PlaytestRequested;
+
+    /// \brief Opens the playtest table (goldfish the open deck).
+    [RelayCommand]
+    private void Playtest() => PlaytestRequested?.Invoke(this, EventArgs.Empty);
 
     /// \brief Shows the Commander in the preview when another deck is opened (edits of the open deck keep the card shown).
     private void ShowCommanderOfANewlyOpenedDeck()

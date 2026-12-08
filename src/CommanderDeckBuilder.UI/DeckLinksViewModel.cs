@@ -27,12 +27,8 @@ public sealed record DeckSite(string Name, Uri Address, DeckListFormat Format, s
     public static DeckSite EdhPowerLevel { get; } =
         new("EDH Power Level", new Uri("https://edhpowerlevel.com/"), DeckListFormat.PlainText, "paste it on EDH Power Level");
 
-    /// \brief Gets Moxfield, where the deck is created from the pasted list.
-    public static DeckSite Moxfield { get; } =
-        new("Moxfield", new Uri("https://moxfield.com/decks/personal"), DeckListFormat.Moxfield, "on Moxfield choose Create Deck > Import and paste it");
-
     /// \brief Gets every site, in the order of the header buttons.
-    public static IReadOnlyList<DeckSite> All { get; } = [EdhPowerLevel, Moxfield];
+    public static IReadOnlyList<DeckSite> All { get; } = [EdhPowerLevel];
 }
 
 /// \brief Takes the open deck to a site: the deck list is copied in the site's format and the site opens in the browser.
