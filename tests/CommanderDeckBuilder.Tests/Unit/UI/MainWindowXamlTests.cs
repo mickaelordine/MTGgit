@@ -58,7 +58,7 @@ public sealed class MainWindowXamlTests
 
     /// \brief The window and every page/style file, read as one text.
     private static string ViewsXaml() => string.Concat(
-        new[] { "MainWindow.xaml", "DeckBuilderView.xaml", "HomeView.xaml", "Themes/Controls.xaml" }
+        new[] { "MainWindow.xaml", "DeckBuilderView.xaml", "HomeView.xaml", "PlaytestView.xaml", "Themes/Controls.xaml" }
             .Select(file => File.ReadAllText(XamlFiles.Path($"src/CommanderDeckBuilder.UI/{file}"))));
 
     private static XDocument Load(string relativePath) => XDocument.Load(XamlFiles.Path(relativePath));

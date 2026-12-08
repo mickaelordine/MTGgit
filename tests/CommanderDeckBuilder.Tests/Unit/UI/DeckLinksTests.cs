@@ -10,10 +10,10 @@ public sealed class DeckLinksTests
     private static readonly XNamespace Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
 
     [Fact]
-    public void TheSitesAreEdhPowerLevelAndMoxfield()
+    public void TheOnlySiteIsEdhPowerLevel()
     {
         Assert.Equal(
-            [("EDH Power Level", "https://edhpowerlevel.com/", DeckListFormat.PlainText), ("Moxfield", "https://moxfield.com/decks/personal", DeckListFormat.Moxfield)],
+            [("EDH Power Level", "https://edhpowerlevel.com/", DeckListFormat.PlainText)],
             DeckSite.All.Select(site => (site.Name, site.Address.AbsoluteUri, site.Format)));
     }
 
@@ -28,19 +28,6 @@ public sealed class DeckLinksTests
         Assert.Equal(new DeckExportService(harness.Printings).ToPlainText(harness.Session.Deck!), harness.Clipboard.Text);
         Assert.Equal([DeckSite.EdhPowerLevel.Address], harness.Browser.Opened);
         Assert.Equal("Deck list copied: paste it on EDH Power Level.", main.Links.Status);
-    }
-
-    [Fact]
-    public async Task MoxfieldGetsTheMoxfieldListAndSaysHowToImportIt()
-    {
-        var (harness, main) = await DeckZonesViewModelTests.OpenDeckAsync();
-        DeckZonesViewModelTests.Add(harness, Cards.Card("Sol Ring", ""));
-
-        await main.Links.OpenCommand.ExecuteAsync(DeckSite.Moxfield);
-
-        Assert.Equal(await new DeckExportService(harness.Printings).ToMoxfieldAsync(harness.Session.Deck!), harness.Clipboard.Text);
-        Assert.Equal([DeckSite.Moxfield.Address], harness.Browser.Opened);
-        Assert.Equal("Deck list copied: on Moxfield choose Create Deck > Import and paste it.", main.Links.Status);
     }
 
     [Fact]
@@ -68,14 +55,15 @@ public sealed class DeckLinksTests
     }
 
     [Fact]
-    public void TheHeaderLinksToEdhPowerLevelAndMoxfieldOnly()
+    public void TheHeaderLinksToEdhPowerLevelOnly()
     {
         var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
         var buttons = view.Descendants(Presentation + "Button")
             .Where(button => (string?)button.Attribute("Command") == "{Binding Links.OpenCommand}")
             .Select(button => (string?)button.Attribute("CommandParameter"));
 
-        Assert.Equal(["{x:Static local:DeckSite.EdhPowerLevel}", "{x:Static local:DeckSite.Moxfield}"], buttons);
+        Assert.Equal(["{x:Static local:DeckSite.EdhPowerLevel}"], buttons);
+        Assert.DoesNotContain("Create on Moxfield", view.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("CommanderSalt", view.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 }

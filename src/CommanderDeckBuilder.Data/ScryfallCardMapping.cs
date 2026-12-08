@@ -12,6 +12,8 @@ public sealed class ScryfallCardDocument
     public decimal Cmc { get; init; }
     public string TypeLine { get; init; } = string.Empty;
     public string? OracleText { get; init; }
+    public string? Power { get; init; }
+    public string? Toughness { get; init; }
     public IReadOnlyList<string> ColorIdentity { get; init; } = [];
     public string? CommanderLegality { get; init; }
     public string ScryfallId { get; init; } = string.Empty;
@@ -25,7 +27,14 @@ public sealed class ScryfallCardDocument
     public decimal? PriceEur { get; init; }
     public decimal? PriceUsd { get; init; }
     public IReadOnlyList<ScryfallFaceDocument> Faces { get; init; } = [];
+    public IReadOnlyList<ScryfallRelatedPart> TokenParts { get; init; } = [];
 }
+
+/// \brief A token a card can make, as Scryfall relates it (`all_parts` with component "token").
+/// \param ScryfallId The token printing's Scryfall id.
+/// \param Name The token name.
+/// \param TypeLine The token type line.
+public sealed record ScryfallRelatedPart(string ScryfallId, string Name, string TypeLine);
 
 /// \brief Contains the fields read from one Scryfall card face.
 public sealed class ScryfallFaceDocument
@@ -34,6 +43,8 @@ public sealed class ScryfallFaceDocument
     public string? OracleId { get; init; }
     public string TypeLine { get; init; } = string.Empty;
     public string? OracleText { get; init; }
+    public string? Power { get; init; }
+    public string? Toughness { get; init; }
     public IReadOnlyList<string> ColorIdentity { get; init; } = [];
     public string? ImageUriNormal { get; init; }
     public string? ImageUriArtCrop { get; init; }
@@ -66,26 +77,49 @@ public sealed record CardPrintingRecord(
     decimal? PriceEur = null,
     decimal? PriceUsd = null);
 
+/// \brief One object of a Scryfall snapshot to store: a deck card (MappedScryfallCard) or a token (ScryfallTokenRecord).
+public abstract record ScryfallCatalogEntry;
+
 /// \brief Couples an oracle card record with one printing record.
 public sealed record MappedScryfallCard(
     OracleCardRecord OracleCard,
-    CardPrintingRecord CardPrinting);
+    CardPrintingRecord CardPrinting) : ScryfallCatalogEntry
+{
+    /// \brief Gets the tokens this printing can make.
+    public IReadOnlyList<TokenLinkRecord> Tokens { get; init; } = [];
+}
+
+/// \brief A token an oracle card can make.
+/// \param OracleId The card that makes it.
+/// \param TokenScryfallId The token printing's Scryfall id.
+/// \param TokenName The token name.
+/// \param TokenTypeLine The token type line.
+public sealed record TokenLinkRecord(string OracleId, string TokenScryfallId, string TokenName, string TokenTypeLine);
+
+/// \brief One token printing of the snapshot (tokens are kept apart from the deck cards).
+/// \param ScryfallId The token printing's Scryfall id.
+/// \param Name The token name.
+/// \param TypeLine The token type line.
+/// \param PowerToughness Its power/toughness ("1/1"), or null for a noncreature token.
+/// \param ImageUriNormal The token picture, or null.
+public sealed record ScryfallTokenRecord(
+    string ScryfallId,
+    string Name,
+    string TypeLine,
+    string? PowerToughness,
+    string? ImageUriNormal) : ScryfallCatalogEntry;
 
 /// \brief Converts Scryfall source documents into normalized persistence records.
 public static class ScryfallCardMapper
 {
+    /// \brief Scryfall layouts of token objects.
+    private static readonly HashSet<string> TokenLayouts = new(StringComparer.OrdinalIgnoreCase) { "token", "double_faced_token" };
+
     /// \brief Scryfall layouts of objects that can never be put in a deck
     /// (tokens, emblems, art cards, Planechase/Archenemy/Vanguard cards).
-    private static readonly HashSet<string> NonDeckLayouts = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "token",
-        "double_faced_token",
-        "emblem",
-        "art_series",
-        "planar",
-        "scheme",
-        "vanguard"
-    };
+    private static readonly HashSet<string> NonDeckLayouts = new(
+        TokenLayouts.Concat(["emblem", "art_series", "planar", "scheme", "vanguard"]),
+        StringComparer.OrdinalIgnoreCase);
 
     /// \brief Decides whether a Scryfall object is a card that can be put in a deck.
     /// \param source The Scryfall card document.
@@ -95,6 +129,32 @@ public static class ScryfallCardMapper
         ArgumentNullException.ThrowIfNull(source);
         return !NonDeckLayouts.Contains(source.Layout)
             && !string.IsNullOrEmpty(ResolveOracleId(source));
+    }
+
+    /// \brief Decides whether a Scryfall object is a token.
+    /// \param source The Scryfall card document.
+    /// \return True for the token layouts.
+    public static bool IsToken(ScryfallCardDocument source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return TokenLayouts.Contains(source.Layout);
+    }
+
+    /// \brief Maps a token object (a double-faced token by its front face).
+    /// \param source The token document.
+    /// \return The token record.
+    public static ScryfallTokenRecord MapToken(ScryfallCardDocument source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var front = source.Faces.FirstOrDefault();
+        var (power, toughness) = front is null ? (source.Power, source.Toughness) : (front.Power, front.Toughness);
+        var powerToughness = power is not null && toughness is not null ? $"{power}/{toughness}" : null;
+        return new ScryfallTokenRecord(
+            source.ScryfallId,
+            front?.Name ?? source.Name,
+            front?.TypeLine ?? source.TypeLine,
+            powerToughness,
+            front?.ImageUriNormal ?? source.ImageUriNormal);
     }
 
     /// \brief Returns the card's oracle id, falling back to the first face that carries one
@@ -175,6 +235,9 @@ public static class ScryfallCardMapper
             source.PriceEur,
             source.PriceUsd);
 
-        return new MappedScryfallCard(oracleCard, printing);
+        return new MappedScryfallCard(oracleCard, printing)
+        {
+            Tokens = source.TokenParts.Select(part => new TokenLinkRecord(oracleId, part.ScryfallId, part.Name, part.TypeLine)).ToArray(),
+        };
     }
 }

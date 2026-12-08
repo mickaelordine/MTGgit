@@ -118,6 +118,24 @@ public sealed class SqliteDatabaseInitializer
             FOREIGN KEY (OracleId) REFERENCES OracleCards (OracleId)
         );
 
+        -- Token objects of the snapshot, kept apart from the deck cards (never searched, never in a deck).
+        CREATE TABLE IF NOT EXISTS Tokens (
+            ScryfallId TEXT NOT NULL PRIMARY KEY,
+            Name TEXT NOT NULL,
+            TypeLine TEXT NOT NULL,
+            PowerToughness TEXT,
+            ImageUriNormal TEXT
+        );
+
+        -- The tokens each card can make (Scryfall `all_parts`, component "token").
+        CREATE TABLE IF NOT EXISTS CardTokens (
+            OracleId TEXT NOT NULL,
+            TokenScryfallId TEXT NOT NULL,
+            TokenName TEXT NOT NULL,
+            TokenTypeLine TEXT NOT NULL,
+            PRIMARY KEY (OracleId, TokenScryfallId)
+        );
+
         CREATE TABLE IF NOT EXISTS SyncMetadata (
             DatasetName TEXT NOT NULL PRIMARY KEY,
             UpdatedAt TEXT NOT NULL

@@ -140,13 +140,13 @@ public sealed class ScryfallSyncService : IScryfallSyncService
         return updatedAt;
     }
 
-    /// \brief Maps parsed deck cards (skipping non-deck objects) while reporting the number processed.
+    /// \brief Maps parsed deck cards and tokens (skipping other non-deck objects) while reporting the number processed.
     /// \param cards The asynchronous source-card sequence.
     /// \param progress The optional progress receiver.
     /// \param totalBytes The HTTP content length, when known.
     /// \param cancellationToken Cancels enumeration.
-    /// \return An asynchronous sequence of mapped cards.
-    private static async IAsyncEnumerable<MappedScryfallCard> TrackProgress(
+    /// \return An asynchronous sequence of mapped cards and tokens.
+    private static async IAsyncEnumerable<ScryfallCatalogEntry> TrackProgress(
         IAsyncEnumerable<ScryfallCardDocument> cards,
         IProgress<SyncProgress>? progress,
         long? totalBytes,
@@ -160,6 +160,10 @@ public sealed class ScryfallSyncService : IScryfallSyncService
             if (ScryfallCardMapper.IsDeckCard(card))
             {
                 yield return ScryfallCardMapper.Map(card);
+            }
+            else if (ScryfallCardMapper.IsToken(card))
+            {
+                yield return ScryfallCardMapper.MapToken(card);
             }
         }
     }

@@ -49,6 +49,7 @@ public static class AppHost
         services.AddTransient<NewDeckViewModel>();
         services.AddSingleton<Func<NewDeckViewModel>>(provider => provider.GetRequiredService<NewDeckViewModel>);
         services.AddSingleton<IDeckCardCatalog, SqliteDeckCardCatalog>();
+        services.AddSingleton<IDeckTokenCatalog, SqliteDeckTokenCatalog>();
         services.AddSingleton<DeckImportService>();
         services.AddSingleton<DeckExportService>();
         services.AddSingleton<IClipboard, WpfClipboard>();
@@ -63,6 +64,8 @@ public static class AppHost
         services.AddTransient<HistoryViewModel>();
         services.AddSingleton<Func<HistoryViewModel>>(provider => provider.GetRequiredService<HistoryViewModel>);
         services.AddSingleton<HomeViewModel>();
+        services.AddSingleton<IPlaytestSeedSource, RandomPlaytestSeedSource>();
+        services.AddSingleton<PlaytestViewModel>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<MainWindow>();
         return services.BuildServiceProvider();

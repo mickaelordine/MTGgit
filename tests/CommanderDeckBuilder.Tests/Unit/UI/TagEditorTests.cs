@@ -112,7 +112,7 @@ public sealed class TagEditorTests
     }
 
     [Fact]
-    public async Task GroupingByTagAppliesToEveryTab()
+    public async Task GroupingByTagAppliesToEveryTabButTheSideboard()
     {
         var (harness, main, entry) = await SelectedSolRingAsync();
         harness.Session.Edit(deck => deck.AddTag(entry.SelectedPrintingScryfallId, "#Ramp"));
@@ -124,7 +124,7 @@ public sealed class TagEditorTests
 
         Assert.All(main.Zones.Tabs, tab => Assert.True(tab.TagsEnabled));
         Assert.Equal(["#ramp"], DeckZonesViewModelTests.Tab(main, DeckZone.Mainboard).Groups.Select(group => group.Name));
-        Assert.Equal(["Untagged: Instant"], DeckZonesViewModelTests.Tab(main, DeckZone.Sideboard).Groups.Select(group => group.Name));
+        Assert.Equal(["Instant"], DeckZonesViewModelTests.Tab(main, DeckZone.Sideboard).Groups.Select(group => group.Name));
         Assert.Null(typeof(CommanderDeckBuilder.UI.DeckZonesViewModel).GetProperty("TagFilter"));
         Assert.DoesNotContain("TagFilter", System.IO.File.ReadAllText(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml")));
     }
