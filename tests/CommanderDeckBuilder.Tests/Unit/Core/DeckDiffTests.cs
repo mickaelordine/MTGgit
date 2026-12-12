@@ -66,6 +66,20 @@ public sealed class DeckDiffTests
     }
 
     [Fact]
+    public void AChangedCardKnowsItsPrintingToBePreviewed()
+    {
+        var before = BaseDeck();
+        var after = BaseDeck();
+        after.RemoveCard("p-ring");
+        after.AddCard("o-brainstorm", "p-brainstorm", DeckZone.Considering, oracleCard: Brainstorm);
+
+        var diff = Diff(before, after);
+
+        Assert.Equal("p-ring", Assert.Single(diff.RemovedCards).Card.PrintingId);
+        Assert.Equal("p-brainstorm", Assert.Single(diff.AddedCards).Card.PrintingId);
+    }
+
+    [Fact]
     public void AQuantityChangeKeepsTheOldAndNewCounts()
     {
         var before = BaseDeck();

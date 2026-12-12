@@ -3,7 +3,8 @@ namespace CommanderDeckBuilder.Core;
 /// \brief The card a change is about.
 /// \param OracleId The Oracle identifier.
 /// \param Name The card name.
-public sealed record DiffCard(string OracleId, string Name);
+/// \param PrintingId The printing of the entry the change is about (the old one for a removed card), or null.
+public sealed record DiffCard(string OracleId, string Name, string? PrintingId = null);
 
 /// \brief A card added to or removed from a zone.
 public sealed record CardPresenceChange(DiffCard Card, DeckZone Zone, int Quantity);
@@ -129,7 +130,7 @@ public sealed class DeckDiffService : IDeckDiffService
             ByName(tags, change => change.Card));
     }
 
-    private static DiffCard CardOf(SnapshotEntry entry) => new(entry.OracleId, entry.CardName);
+    private static DiffCard CardOf(SnapshotEntry entry) => new(entry.OracleId, entry.CardName, entry.PrintingId);
 
     private static IReadOnlyList<T> ByName<T>(IEnumerable<T> changes, Func<T, DiffCard> card) =>
         changes.OrderBy(change => card(change).Name, StringComparer.OrdinalIgnoreCase).ToArray();

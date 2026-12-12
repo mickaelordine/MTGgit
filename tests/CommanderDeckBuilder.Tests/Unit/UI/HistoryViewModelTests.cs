@@ -400,6 +400,79 @@ public sealed class HistoryViewModelTests
         Assert.Contains("{Binding NewImagePath, TargetNullValue={x:Null}}", images);
     }
 
+    // ---- Round 11: click a card of a commit to preview it ----
+
+    [Fact]
+    public async Task ClickingACardOfACommitPreviewsIt()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var bolt = harness.Printings.Printings[Guid.Parse(Bolt.OracleId)].Single();
+        var history = await OpenHistoryAsync(harness);
+        var row = history.DiffRows.Single(); // "Add bolt": + Lightning Bolt
+
+        history.SelectedChange = row;
+        await history.PendingPreview;
+
+        Assert.Equal(FakeImageCacheService.PathFor(bolt.ScryfallId), history.PreviewImagePath);
+        Assert.Equal("Lightning Bolt", history.PreviewCardName);
+    }
+
+    [Fact]
+    public async Task ARemovedCardIsPreviewedInItsOldPrinting()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var ring = harness.Printings.Printings[Guid.Parse(SolRing.OracleId)].Single();
+        harness.Session.Edit(deck => deck.RemoveCard(ring.ScryfallId.ToString("D")));
+        var history = await OpenHistoryAsync(harness);
+
+        history.SelectedChange = history.DiffRows.Single();
+        await history.PendingPreview;
+
+        Assert.Equal(FakeImageCacheService.PathFor(ring.ScryfallId), history.PreviewImagePath);
+    }
+
+    [Fact]
+    public async Task APrintingSwitchIsPreviewedInItsNewPrinting()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var tst = harness.Printings.Printings[Guid.Parse(SolRing.OracleId)].Single();
+        var lea = harness.Printings.Add(SolRing, "LEA", "270", new DateOnly(1993, 8, 5));
+        harness.Session.Edit(deck => deck.ChangePrinting(tst.ScryfallId.ToString("D"), lea.ScryfallId.ToString("D")));
+        var history = await OpenHistoryAsync(harness);
+
+        history.SelectedChange = history.DiffRows.Single();
+        await history.PendingPreview;
+
+        Assert.Equal(FakeImageCacheService.PathFor(lea.ScryfallId), history.PreviewImagePath);
+    }
+
+    [Fact]
+    public async Task AnotherCommitClearsThePreviewAndAMissingPictureShowsNone()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var history = await OpenHistoryAsync(harness);
+        history.SelectedChange = history.DiffRows.Single();
+        await history.PendingPreview;
+
+        await SelectAsync(history, history.Rows[1]);
+        Assert.Null(history.PreviewImagePath);
+
+        harness.ImageCache.Fails = true;
+        history.SelectedChange = history.DiffRows.Single();
+        await history.PendingPreview;
+        Assert.Null(history.PreviewImagePath);
+        Assert.Equal("Sol Ring", history.PreviewCardName);
+    }
+
+    [Fact]
+    public void TheDiffListSelectsTheChangeAndShowsItsPicture()
+    {
+        var view = Xaml("HistoryView.xaml");
+
+        Assert.Contains(view.Descendants(Presentation + "ListBox"), list => (string?)list.Attribute("SelectedItem") == "{Binding SelectedChange}");
+        Assert.Contains(view.Descendants(Presentation + "Image"), image => (string?)image.Attribute("Source") == "{Binding PreviewImagePath, TargetNullValue={x:Null}}");
+    }
+
     // ---- helpers ----
 
     /// \brief Krenko deck with three commits: initial, "Add ramp" (Sol Ring), "Add bolt" (Lightning Bolt).

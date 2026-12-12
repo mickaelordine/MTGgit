@@ -119,7 +119,22 @@
                              Foreground="{DynamicResource WindowForegroundBrush}" />
             </StackPanel>
             <Button DockPanel.Dock="Bottom" Content="Close" Command="{x:Static local:DialogCommands.Cancel}" HorizontalAlignment="Right" Padding="14,4" Margin="0,12,0,0" />
-            <ListBox ItemsSource="{Binding DiffRows}" HorizontalContentAlignment="Stretch">
+            <!-- The card of the clicked change (round 11). -->
+            <StackPanel DockPanel.Dock="Right" Width="220" Margin="12,0,0,0">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding PreviewCardName}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <Image Source="{Binding PreviewImagePath, TargetNullValue={x:Null}}" local:RoundedClip.CornerRadius="11" />
+                <TextBlock Text="{Binding PreviewCardName}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,0"
+                           HorizontalAlignment="Center" />
+            </StackPanel>
+            <ListBox ItemsSource="{Binding DiffRows}" SelectedItem="{Binding SelectedChange}" HorizontalContentAlignment="Stretch">
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type local:DiffRowViewModel}">
                         <Grid MouseEnter="OnDiffRowMouseEnter" Background="Transparent" ToolTipService.IsEnabled="{Binding IsPrintingChange}">

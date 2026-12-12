@@ -74,14 +74,22 @@ public sealed class HistoryRowViewModel
 /// \brief One change of the diff inspector.
 public sealed partial class DiffRowViewModel : ObservableObject
 {
-    internal DiffRowViewModel(DiffSign sign, string text, string oracleId, string? oldPrintingId = null, string? newPrintingId = null)
+    internal DiffRowViewModel(DiffSign sign, string text, DiffCard card, string? oldPrintingId = null, string? newPrintingId = null)
     {
         Sign = sign;
         Text = text;
-        OracleId = oracleId;
+        OracleId = card.OracleId;
+        CardName = card.Name;
         OldPrintingId = oldPrintingId;
         NewPrintingId = newPrintingId;
+        PreviewPrintingId = newPrintingId ?? card.PrintingId;
     }
+
+    /// \brief Gets the name of the card the row is about.
+    public string CardName { get; }
+
+    /// \brief Gets the printing shown when the row is clicked (the new one of a printing switch), or null.
+    public string? PreviewPrintingId { get; }
 
     /// \brief Gets the kind of change.
     public DiffSign Sign { get; }
@@ -126,6 +134,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     private readonly IImageCacheService _images;
     private readonly IDialogService _dialogs;
     private long _diffVersion;
+    private long _previewVersion;
     private IReadOnlyList<DeckCommit> _history = [];
 
     /// \brief Creates the History view model.
@@ -153,6 +162,21 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     /// \brief Gets the diff being computed after the last selection or mode change.
     public Task PendingDiff { get; private set; } = Task.CompletedTask;
+
+    /// \brief Gets or sets the change clicked in the diff inspector (its card is previewed).
+    [ObservableProperty]
+    private DiffRowViewModel? _selectedChange;
+
+    /// \brief Gets the cached picture of the clicked change's card, or null.
+    [ObservableProperty]
+    private string? _previewImagePath;
+
+    /// \brief Gets the name of the clicked change's card, or null.
+    [ObservableProperty]
+    private string? _previewCardName;
+
+    /// \brief Gets the picture being loaded after the last click.
+    public Task PendingPreview { get; private set; } = Task.CompletedTask;
 
     /// \brief Gets or sets the selected row.
     [ObservableProperty]
@@ -183,6 +207,26 @@ public sealed partial class HistoryViewModel : ObservableObject
     }
 
     partial void OnSelectedRowChanged(HistoryRowViewModel? value) => PendingDiff = UpdateDiffAsync();
+
+    partial void OnSelectedChangeChanged(DiffRowViewModel? value) => PendingPreview = PreviewChangeAsync(value);
+
+    /// \brief Shows the card of a clicked change: its printing's picture (none when it cannot be found or loaded).
+    private async Task PreviewChangeAsync(DiffRowViewModel? change)
+    {
+        var version = ++_previewVersion;
+        PreviewCardName = change?.CardName;
+        PreviewImagePath = null;
+        if (change?.PreviewPrintingId is not { } printingId || !Guid.TryParse(change.OracleId, out var oracleId))
+        {
+            return;
+        }
+
+        var path = await ImageOfAsync(await _printings.GetPrintingsForCardAsync(oracleId), printingId);
+        if (version == _previewVersion)
+        {
+            PreviewImagePath = path;
+        }
+    }
 
     partial void OnCompareWithWorkingCopyChanged(bool value) => PendingDiff = UpdateDiffAsync();
 
@@ -290,6 +334,7 @@ public sealed partial class HistoryViewModel : ObservableObject
             return;
         }
 
+        SelectedChange = null;
         DiffRows.Clear();
         foreach (var row in rows)
         {
@@ -310,22 +355,22 @@ public sealed partial class HistoryViewModel : ObservableObject
     {
         var rows = new List<DiffRowViewModel>();
         rows.AddRange(diff.AddedCards.Select(change =>
-            new DiffRowViewModel(DiffSign.Added, $"{change.Card.Name} ×{change.Quantity} ({change.Zone})", change.Card.OracleId)));
+            new DiffRowViewModel(DiffSign.Added, $"{change.Card.Name} ×{change.Quantity} ({change.Zone})", change.Card)));
         rows.AddRange(diff.RemovedCards.Select(change =>
-            new DiffRowViewModel(DiffSign.Removed, $"{change.Card.Name} ×{change.Quantity} ({change.Zone})", change.Card.OracleId)));
+            new DiffRowViewModel(DiffSign.Removed, $"{change.Card.Name} ×{change.Quantity} ({change.Zone})", change.Card)));
         rows.AddRange(diff.QuantityChangedCards.Select(change => new DiffRowViewModel(
             change.NewQuantity > change.OldQuantity ? DiffSign.Added : DiffSign.Removed,
             $"{change.Card.Name} {change.OldQuantity} → {change.NewQuantity} ({change.Zone})",
-            change.Card.OracleId)));
+            change.Card)));
         rows.AddRange(diff.ZoneMovedCards.Select(change =>
-            new DiffRowViewModel(DiffSign.Changed, $"{change.Card.Name}: {change.FromZone} → {change.ToZone}", change.Card.OracleId)));
+            new DiffRowViewModel(DiffSign.Changed, $"{change.Card.Name}: {change.FromZone} → {change.ToZone}", change.Card)));
         foreach (var change in diff.PrintingChangedCards)
         {
             var setCodes = await SetCodesAsync(change.Card.OracleId);
             rows.Add(new DiffRowViewModel(
                 DiffSign.Changed,
                 $"{change.Card.Name}: [{SetOf(setCodes, change.OldPrintingId)}] → [{SetOf(setCodes, change.NewPrintingId)}]",
-                change.Card.OracleId,
+                change.Card,
                 change.OldPrintingId,
                 change.NewPrintingId));
         }
@@ -333,7 +378,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         rows.AddRange(diff.TagsChangedCards.Select(change => new DiffRowViewModel(
             DiffSign.Changed,
             $"{change.Card.Name}: {string.Join(' ', change.AddedTags.Select(tag => "+" + tag).Concat(change.RemovedTags.Select(tag => "−" + tag)))}",
-            change.Card.OracleId)));
+            change.Card)));
         return rows;
     }
 
