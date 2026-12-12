@@ -50,7 +50,9 @@ public sealed class ReadableThemeTests
     public void CardNamesInTheDeckAreDrawnInTheThemeTextColor()
     {
         var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
-        var name = view.Descendants(Presentation + "TextBlock").Single(text => (string?)text.Attribute("Text") == "{Binding CardName}");
+        // Round 11: the name is drawn through HighlightedText (Find in deck highlight).
+        var name = view.Descendants(Presentation + "TextBlock").Single(text =>
+            text.Attributes().Any(attribute => attribute.Name.LocalName == "HighlightedText.Text" && attribute.Value == "{Binding CardName}"));
 
         Assert.Equal("{DynamicResource WindowForegroundBrush}", (string?)name.Attribute("Foreground"));
         Assert.Equal("14", (string?)name.Attribute("FontSize"));

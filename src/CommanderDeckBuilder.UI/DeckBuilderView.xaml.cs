@@ -19,6 +19,74 @@ public partial class DeckBuilderView : UserControl
 
     private MainWindowViewModel Builder => (MainWindowViewModel)DataContext;
 
+    /// \brief The page takes the keyboard focus, so Ctrl+F and F3 work before anything was clicked.
+    private void Builder_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (!IsKeyboardFocusWithin)
+        {
+            Focus();
+        }
+    }
+
+    /// \brief Follows Find in deck of the new builder: focus the find box, scroll to the current match.
+    private void Builder_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.OldValue is MainWindowViewModel old)
+        {
+            old.Find.FocusRequested -= Find_FocusRequested;
+            old.Find.PropertyChanged -= Find_PropertyChanged;
+        }
+
+        if (e.NewValue is MainWindowViewModel builder)
+        {
+            builder.Find.FocusRequested += Find_FocusRequested;
+            builder.Find.PropertyChanged += Find_PropertyChanged;
+        }
+    }
+
+    /// \brief Ctrl+F: the find box takes the focus with its text selected (after the bar has become visible).
+    private void Find_FocusRequested(object? sender, EventArgs e) =>
+        Dispatcher.BeginInvoke(() =>
+        {
+            FindBox.Focus();
+            FindBox.SelectAll();
+        }, System.Windows.Threading.DispatcherPriority.Input);
+
+    /// \brief The current match is scrolled into view; closing the bar gives the focus back to the page.
+    private void Find_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        var find = (DeckFindViewModel)sender!;
+        if (e.PropertyName == nameof(DeckFindViewModel.CurrentEntry) && find.CurrentEntry is { } entry)
+        {
+            // After the layout, so that rows of a group rebuilt by the same change exist.
+            Dispatcher.BeginInvoke(() => RowOf(this, entry)?.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+        else if (e.PropertyName == nameof(DeckFindViewModel.IsOpen) && !find.IsOpen && FindBox.IsKeyboardFocusWithin)
+        {
+            Focus();
+        }
+    }
+
+    /// \brief Finds the row (DeckEntryTemplate root) showing a deck entry.
+    private static FrameworkElement? RowOf(DependencyObject parent, DeckCardEntry entry)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is Border { Tag: MainWindowViewModel } row && ReferenceEquals(row.DataContext, entry))
+            {
+                return row;
+            }
+
+            if (RowOf(child, entry) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
     /// \brief Forwards hovering a search result to the preview panel (WPF has no command for MouseEnter).
     private void SearchResult_MouseEnter(object sender, MouseEventArgs e) =>
         Builder.Preview.ShowSearchResultCommand.Execute(((FrameworkElement)sender).DataContext);

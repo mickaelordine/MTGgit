@@ -5,9 +5,17 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
              mc:Ignorable="d"
-             d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}">
+             d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}"
+             Focusable="True" FocusVisualStyle="{x:Null}" Loaded="Builder_Loaded" DataContextChanged="Builder_DataContextChanged">
+    <!-- Find in deck: Ctrl+F opens the bar, F3 / Shift+F3 move between the matching cards. -->
+    <UserControl.InputBindings>
+        <KeyBinding Modifiers="Ctrl" Key="F" Command="{Binding Find.OpenCommand}" />
+        <KeyBinding Key="F3" Command="{Binding Find.NextCommand}" />
+        <KeyBinding Modifiers="Shift" Key="F3" Command="{Binding Find.PreviousCommand}" />
+    </UserControl.InputBindings>
     <UserControl.Resources>
         <local:SetContainsConverter x:Key="SetContains" />
+        <local:SameObjectConverter x:Key="SameObject" />
         <local:TagColorConverter x:Key="TagColor" />
         <!-- One deck entry row: violation dot, quantity, name; actions on right-click. -->
         <DataTemplate x:Key="DeckEntryTemplate">
@@ -42,6 +50,17 @@
                                 </MultiDataTrigger.Conditions>
                                 <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
                             </MultiDataTrigger>
+                            <!-- The current Find in deck match (F3) is outlined. -->
+                            <DataTrigger Value="True">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource SameObject}">
+                                        <Binding />
+                                        <Binding Path="Tag.Find.CurrentEntry" RelativeSource="{RelativeSource Self}" />
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter Property="BorderBrush" Value="{DynamicResource FindCurrentBrush}" />
+                                <Setter Property="BorderThickness" Value="2" />
+                            </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
@@ -103,7 +122,9 @@
                                Visibility="{Binding HasCopyLimitViolation, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock Text="{Binding Quantity}" Width="26" VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
                                Foreground="{DynamicResource ThemeAccentBrush}" />
-                    <TextBlock Text="{Binding CardName}" VerticalAlignment="Center" FontSize="14"
+                    <TextBlock local:HighlightedText.Text="{Binding CardName}"
+                               local:HighlightedText.Query="{Binding DataContext.Find.HighlightQuery, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}"
+                               VerticalAlignment="Center" FontSize="14"
                                Foreground="{DynamicResource WindowForegroundBrush}" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
             </Border>
@@ -434,6 +455,29 @@
                                       Visibility="{Binding Zones.CanGroupByTag, Converter={StaticResource BoolToVisibility}}"
                                       ToolTip="Group the cards by #tag instead of by card type" />
                     </StackPanel>
+                    <!-- Find in deck (Ctrl+F): matching words are highlighted; Enter / F3 next, Shift+Enter / Shift+F3 previous. -->
+                    <Border Grid.Row="0" Panel.ZIndex="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,44,4,0"
+                            Padding="10,6" CornerRadius="{StaticResource ControlCornerRadius}" Background="{DynamicResource SurfaceBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                            Visibility="{Binding Find.IsOpen, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Foreground="{DynamicResource MutedForegroundBrush}" />
+                            <TextBox x:Name="FindBox" Width="220" Text="{Binding Find.Query, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Find a card in this tab (Enter: next, Shift+Enter: previous, Esc: close)">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Enter" Command="{Binding Find.NextCommand}" />
+                                    <KeyBinding Modifiers="Shift" Key="Enter" Command="{Binding Find.PreviousCommand}" />
+                                    <KeyBinding Key="Escape" Command="{Binding Find.CloseCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <TextBlock Text="{Binding Find.StatusText}" MinWidth="70" Margin="10,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MutedForegroundBrush}" />
+                            <Button Content="↑" Command="{Binding Find.PreviousCommand}" ToolTip="Previous match (Shift+F3)" Style="{StaticResource RowButton}" />
+                            <Button Content="↓" Command="{Binding Find.NextCommand}" ToolTip="Next match (F3)" Style="{StaticResource RowButton}" />
+                            <Button Content="✕" Command="{Binding Find.CloseCommand}" ToolTip="Close (Esc)" Style="{StaticResource RowButton}" />
+                        </StackPanel>
+                    </Border>
                     <TabControl Grid.Row="0" ItemsSource="{Binding Zones.Tabs}" SelectedItem="{Binding Zones.SelectedTab}" Background="Transparent" BorderThickness="0">
                         <TabControl.ItemContainerStyle>
                             <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">

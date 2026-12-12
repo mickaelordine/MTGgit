@@ -18,6 +18,10 @@
     <SolidColorBrush x:Key="AddedBrush" Color="#FF30D158" />
     <SolidColorBrush x:Key="AddedBackgroundBrush" Color="#FF1E3A27" />
     <SolidColorBrush x:Key="OverlayBackdropBrush" Color="#8C000000" />
+    <!-- Find in deck (Ctrl+F): matched words and the outline of the current card. -->
+    <SolidColorBrush x:Key="FindHighlightBrush" Color="#FFFFD60A" />
+    <SolidColorBrush x:Key="FindHighlightForegroundBrush" Color="#FF1D1D1F" />
+    <SolidColorBrush x:Key="FindCurrentBrush" Color="#FFFF9F0A" />
 
     <!-- Commander identity palette: design-time defaults mirroring IdentityPalette's Colorless palette. Replaced at runtime by ColorIdentityThemeService. -->
     <SolidColorBrush x:Key="ThemePrimaryBrush" Color="#FFA6A6A6" />

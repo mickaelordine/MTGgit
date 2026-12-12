@@ -63,6 +63,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Preview = preview;
         CardSearch = cardSearch;
         Zones = zones;
+        Find = new DeckFindViewModel(zones);
         TagEditor = tagEditor;
         _session.Changed += (_, _) => OnDeckChanged();
         // The card being tagged stays in the preview while the Add Tag popup is open.
@@ -114,6 +115,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// \brief Gets the zone tabs of the open deck.
     public DeckZonesViewModel Zones { get; }
+
+    /// \brief Gets Find in deck (Ctrl+F) over the shown tab.
+    public DeckFindViewModel Find { get; }
 
     /// \brief Gets the tag editor of the selected card.
     public TagEditorViewModel TagEditor { get; }

@@ -63,7 +63,7 @@ public sealed class NewCardHighlightTests
             .Single(element => element.Attributes().Any(attribute => attribute.Name.LocalName == "Key" && attribute.Value == "DeckEntryTemplate"));
 
         var trigger = template.Descendants(Presentation + "DataTrigger")
-            .Single(candidate => candidate.Descendants(Presentation + "MultiBinding").Any());
+            .Single(candidate => candidate.Descendants(Presentation + "MultiBinding").Any(binding => (string?)binding.Attribute("Converter") == "{StaticResource SetContains}"));
         var bindings = trigger.Descendants(Presentation + "Binding").Select(binding => (string?)binding.Attribute("Path")).ToArray();
         var setters = trigger.Elements(Presentation + "Setter").Select(setter => ((string?)setter.Attribute("Property"), (string?)setter.Attribute("Value"))).ToArray();
 
