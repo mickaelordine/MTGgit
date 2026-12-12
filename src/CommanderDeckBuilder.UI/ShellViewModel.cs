@@ -25,8 +25,11 @@ public sealed partial class ShellViewModel : ObservableObject
         CatalogSyncViewModel catalogSync,
         PlaytestViewModel playtest,
         AppUpdateViewModel updates,
-        HiddenGemsViewModel hiddenGems)
+        HiddenGemsViewModel hiddenGems,
+        WhatsNewViewModel whatsNew)
     {
+        ArgumentNullException.ThrowIfNull(whatsNew);
+        WhatsNew = whatsNew;
         ArgumentNullException.ThrowIfNull(hiddenGems);
         HiddenGems = hiddenGems;
         ArgumentNullException.ThrowIfNull(home);
@@ -70,6 +73,9 @@ public sealed partial class ShellViewModel : ObservableObject
 
     /// \brief Gets the newer releases of the app (update banner, version in the footer).
     public AppUpdateViewModel Updates { get; }
+
+    /// \brief Gets the "What's new" banner shown after an update.
+    public WhatsNewViewModel WhatsNew { get; }
 
     /// \brief Gets the Scryfall catalog sync state (footer).
     public CatalogSyncViewModel CatalogSync { get; }

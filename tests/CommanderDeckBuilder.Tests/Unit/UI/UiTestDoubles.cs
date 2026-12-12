@@ -323,7 +323,8 @@ internal sealed class UiHarness
     {
         var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck, () => ImportDeckDialog ?? CreateImportDeck()), CreateMainViewModel(), Session,
             new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()), CreatePlaytest(),
-            new AppUpdateViewModel(new FakeAppUpdateService()), CreateHiddenGems());
+            new AppUpdateViewModel(new FakeAppUpdateService()), CreateHiddenGems(),
+            new WhatsNewViewModel(new FakeReleaseNotesSource([]), new FakeWhatsNewStore(), new FakeAppUpdateService()));
         if (start)
         {
             shell.Start();

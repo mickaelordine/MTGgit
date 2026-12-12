@@ -7,6 +7,8 @@
   <ItemGroup>
     <!-- The hidden gems curated by the maintainer ship inside the app (see HiddenGems/README.md). -->
     <EmbeddedResource Include="HiddenGems\hidden-gems.json" LogicalName="CommanderDeckBuilder.Data.HiddenGems.hidden-gems.json" />
+    <!-- The "What's new" notes of every release ship inside the app (see ReleaseNotes/README.md). -->
+    <EmbeddedResource Include="ReleaseNotes\release-notes.json" LogicalName="CommanderDeckBuilder.Data.ReleaseNotes.release-notes.json" />
   </ItemGroup>
 
   <ItemGroup>

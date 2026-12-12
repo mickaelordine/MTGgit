@@ -1,0 +1,15 @@
+{
+  "releases": [
+    {
+      "version": "0.1.3",
+      "changes": [
+        "What's new: this banner lists the changes of every update.",
+        "Find in deck: press Ctrl+F, the matching words of the card names are highlighted; F3 / Shift+F3 move between the cards.",
+        "History: click a card of a commit to see its picture.",
+        "Cards are added in their cheapest printing (search, Bulk add, import without a set, a new deck's Commander).",
+        "Printings without a price (Magic Arena and other digital-only cards) are no longer in the catalog.",
+        "Add Tag: right-click a suggested tag and choose Remove to take it out of the suggestions."
+      ]
+    }
+  ]
+}

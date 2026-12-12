@@ -28,6 +28,9 @@ public static class AppHost
         services.AddSingleton<CatalogSyncViewModel>();
         services.AddSingleton<IAppUpdateService, VelopackUpdateService>();
         services.AddSingleton<AppUpdateViewModel>();
+        services.AddSingleton<IReleaseNotesSource, EmbeddedReleaseNotesSource>();
+        services.AddSingleton<IWhatsNewStore, FileWhatsNewStore>();
+        services.AddSingleton<WhatsNewViewModel>();
         services.AddSingleton<IDeckRepository, SqliteDeckRepository>();
         services.AddSingleton<ITagUsageStore, SqliteTagUsageStore>();
         services.AddSingleton<ITagColorStore, SqliteTagColorStore>();

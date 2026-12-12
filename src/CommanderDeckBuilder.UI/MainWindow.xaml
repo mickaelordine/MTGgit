@@ -73,6 +73,39 @@
                                  Visibility="{Binding Updates.IsDownloading, Converter={StaticResource BoolToVisibility}}" />
                 </DockPanel>
             </Border>
+            <!-- What's new after an update: the changes of every release since the last one seen, until Got it. -->
+            <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="0,0,0,1" Padding="16,10"
+                    Visibility="{Binding WhatsNew.IsShown, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Content="Got it"
+                            Command="{Binding WhatsNew.DismissCommand}" ToolTip="Hide until the next update" />
+                    <StackPanel>
+                        <TextBlock Text="What's new in MTGgit" FontWeight="SemiBold" FontSize="15"
+                                   Foreground="{DynamicResource WindowForegroundBrush}" />
+                        <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto" Margin="0,4,12,0">
+                            <ItemsControl ItemsSource="{Binding WhatsNew.Releases}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,2,0,4">
+                                            <TextBlock Text="{Binding Version, StringFormat=Version {0}}" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentBrush}" />
+                                            <ItemsControl ItemsSource="{Binding Changes}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding StringFormat=• {0}}" TextWrapping="Wrap" Margin="8,1,0,0"
+                                                                   Foreground="{DynamicResource WindowForegroundBrush}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
             <Grid>
                 <!-- The page; on the Home pages it leaves room for the side bar (all of it when the bar is kept open). -->
                 <ContentControl Content="{Binding CurrentPage}">

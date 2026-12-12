@@ -35,6 +35,9 @@ public partial class App : Application
 
         // Fire and forget: CheckAsync never throws; a newer release shows a banner.
         _ = serviceProvider.GetRequiredService<AppUpdateViewModel>().CheckAsync();
+
+        // Fire and forget: CheckAsync never throws; after an update a banner lists what's new.
+        _ = serviceProvider.GetRequiredService<WhatsNewViewModel>().CheckAsync();
     }
 }
 
