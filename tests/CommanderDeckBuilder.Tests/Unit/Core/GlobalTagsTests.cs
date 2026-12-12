@@ -24,4 +24,14 @@ public sealed class GlobalTagsTests
 
         Assert.Equal(["#!mill", "#!mindcontrol"], suggestions);
     }
+
+    [Fact]
+    public void AHiddenGlobalTagIsNotOffered()
+    {
+        var usages = new[] { new TagUsage("#!ramp", Guid.NewGuid(), DateTimeOffset.UnixEpoch) };
+
+        var tags = GlobalTags.From(usages, ["#!mill", "#!typo"], hidden: ["#!typo", "#!ramp"]);
+
+        Assert.Equal(["#!mill"], tags);
+    }
 }

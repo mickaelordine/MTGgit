@@ -147,7 +147,11 @@ public sealed class SqliteDatabaseInitializer
 
     /// \brief The changes made to the schema after the baseline, in order. From the first public release on, a schema
     /// change is never an edit of the baseline: it is a new migration at the end of this list (version + 1).
-    private static readonly SchemaMigration[] Migrations = [];
+    private static readonly SchemaMigration[] Migrations =
+    [
+        // Round 11: tags taken out of the Add Tag suggestions ("Remove" on a suggested tag).
+        new(2, "CREATE TABLE IF NOT EXISTS HiddenTags (Tag TEXT NOT NULL PRIMARY KEY);"),
+    ];
 
     private readonly LocalStoragePaths _paths;
     private readonly IReadOnlyList<SchemaMigration> _migrations;

@@ -321,9 +321,18 @@
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Content="{Binding}" Margin="0,0,4,4" ToolTip="Add this global tag"
+                                        <Button Content="{Binding}" Margin="0,0,4,4" ToolTip="Add this global tag (right-click to remove it from the suggestions)"
                                                 Command="{Binding DataContext.TagEditor.PickTagCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}"
-                                                CommandParameter="{Binding}" />
+                                                CommandParameter="{Binding}"
+                                                Tag="{Binding DataContext.TagEditor, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}">
+                                            <!-- Right-click > Remove takes the tag out of the suggestions (outside the visual tree: the editor comes through Tag). -->
+                                            <Button.ContextMenu>
+                                                <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                                                    <MenuItem Header="Remove" Style="{StaticResource DangerMenuItem}" Command="{Binding RemoveSuggestionCommand}"
+                                                              CommandParameter="{Binding PlacementTarget.Content, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
+                                        </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -337,9 +346,18 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Content="{Binding}" Margin="0,0,4,4" ToolTip="Add this tag"
+                                    <Button Content="{Binding}" Margin="0,0,4,4" ToolTip="Add this tag (right-click to remove it from the suggestions)"
                                             Command="{Binding DataContext.TagEditor.PickTagCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}"
-                                            CommandParameter="{Binding}" />
+                                            CommandParameter="{Binding}"
+                                            Tag="{Binding DataContext.TagEditor, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}">
+                                        <!-- Right-click > Remove takes the tag out of the suggestions (outside the visual tree: the editor comes through Tag). -->
+                                        <Button.ContextMenu>
+                                            <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="Remove" Style="{StaticResource DangerMenuItem}" Command="{Binding RemoveSuggestionCommand}"
+                                                          CommandParameter="{Binding PlacementTarget.Content, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

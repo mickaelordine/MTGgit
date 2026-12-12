@@ -152,6 +152,30 @@ public sealed partial class TagEditorViewModel : ObservableObject
         }
     }
 
+    /// \brief Takes a suggested tag (global or recent) out of the suggestions; the cards that carry it keep it.
+    [RelayCommand]
+    private async Task RemoveSuggestionAsync(string? tag)
+    {
+        if (tag is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _usages.HideAsync(tag);
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = $"The tag could not be removed: {exception.Message}";
+            return;
+        }
+
+        await LoadRecentTagsAsync();
+        await LoadGlobalTagsAsync();
+        OnNewTagChanged(NewTag);
+    }
+
     private async Task LoadRecentTagsAsync()
     {
         if (_session.DeckId is not { } deckId)
@@ -179,25 +203,28 @@ public sealed partial class TagEditorViewModel : ObservableObject
 
     /// \brief Reads the global tags of every deck and every recorded use.
     /// \details Uses that cannot be read were already reported with the recent tags; the decks' tags still count.
+    ///          Hidden tags (taken out with "Remove") are left out.
     private async Task LoadGlobalTagsAsync()
     {
         IReadOnlyList<TagUsage> usages;
+        IReadOnlyList<string> hidden;
         try
         {
             usages = await _usages.ListAsync();
+            hidden = await _usages.ListHiddenAsync();
         }
         catch (Exception)
         {
-            usages = [];
+            (usages, hidden) = ([], []);
         }
 
         try
         {
-            _knownGlobalTags = Core.GlobalTags.From(usages, await _decks.ListTagsAsync());
+            _knownGlobalTags = Core.GlobalTags.From(usages, await _decks.ListTagsAsync(), hidden);
         }
         catch (Exception exception)
         {
-            _knownGlobalTags = Core.GlobalTags.From(usages, []);
+            _knownGlobalTags = Core.GlobalTags.From(usages, [], hidden);
             ErrorMessage = $"Global tags could not be read: {exception.Message}";
         }
 

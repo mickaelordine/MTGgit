@@ -57,10 +57,21 @@ public static class RecentTags
 /// \brief Stores tag uses, so recent tags survive restarts and are shared between decks.
 public interface ITagUsageStore
 {
-    /// \brief Records a tag use (the latest use per tag and deck is what counts).
+    /// \brief Records a tag use (the latest use per tag and deck is what counts); a hidden tag is offered again.
     /// \param usage The tag use.
     /// \param cancellationToken Cancels the write.
     Task RecordAsync(TagUsage usage, CancellationToken cancellationToken = default);
+
+    /// \brief Takes a tag out of the suggestions: its uses in every deck are forgotten and it stays hidden until it is
+    ///        used again. The cards that carry it keep it.
+    /// \param tag The tag (normalized here).
+    /// \param cancellationToken Cancels the write.
+    Task HideAsync(string tag, CancellationToken cancellationToken = default);
+
+    /// \brief Lists the hidden tags (normalized).
+    /// \param cancellationToken Cancels the read.
+    /// \return The hidden tags.
+    Task<IReadOnlyList<string>> ListHiddenAsync(CancellationToken cancellationToken = default);
 
     /// \brief Lists every recorded tag use.
     /// \param cancellationToken Cancels the read.

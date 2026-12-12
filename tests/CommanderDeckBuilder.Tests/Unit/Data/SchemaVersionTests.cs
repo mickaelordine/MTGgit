@@ -79,7 +79,7 @@ public sealed class SchemaVersionTests : IDisposable
     }
 
     [Fact]
-    public void APreReleaseDatabaseKeepsItsDecksAndGetsVersionOne()
+    public void APreReleaseDatabaseKeepsItsDecksAndIsMigratedToTheLatestVersion()
     {
         new SqliteDatabaseInitializer(_paths).Initialize();
         Execute("""
@@ -90,8 +90,19 @@ public sealed class SchemaVersionTests : IDisposable
 
         new SqliteDatabaseInitializer(_paths).Initialize();
 
-        Assert.Equal(1, Version());
+        Assert.Equal(SqliteDatabaseInitializer.LatestVersion, Version());
         Assert.Equal(["Goblins"], Query<string>("SELECT Name FROM Decks"));
+    }
+
+    [Fact]
+    public void AVersionOneDatabaseGainsTheHiddenTagsTable()
+    {
+        new SqliteDatabaseInitializer(_paths).Initialize();
+        Execute("DROP TABLE HiddenTags; PRAGMA user_version = 1;");
+
+        new SqliteDatabaseInitializer(_paths).Initialize();
+
+        Assert.Equal(["HiddenTags"], Query<string>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'HiddenTags'"));
     }
 
     private int Version() => int.Parse(Query<int>("PRAGMA user_version").Single());

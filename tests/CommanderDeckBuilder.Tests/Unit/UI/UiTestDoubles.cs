@@ -513,8 +513,33 @@ internal sealed class FakeTagUsageStore : ITagUsageStore
         }
 
         _usages[(usage.Tag, usage.DeckId)] = usage;
+        _hidden.Remove(usage.Tag);
         return Task.CompletedTask;
     }
+
+    private readonly HashSet<string> _hidden = new(StringComparer.Ordinal);
+
+    public Task HideAsync(string tag, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        var normalized = Tag.Parse(tag).Value;
+        foreach (var key in _usages.Keys.Where(key => key.Tag == normalized).ToArray())
+        {
+            _usages.Remove(key);
+        }
+
+        _hidden.Add(normalized);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<string>> ListHiddenAsync(CancellationToken cancellationToken = default) =>
+        ListFails
+            ? Task.FromException<IReadOnlyList<string>>(new InvalidOperationException("database is locked"))
+            : Task.FromResult<IReadOnlyList<string>>(_hidden.Order(StringComparer.Ordinal).ToArray());
 
     public Task<IReadOnlyList<TagUsage>> ListAsync(CancellationToken cancellationToken = default) =>
         ListFails

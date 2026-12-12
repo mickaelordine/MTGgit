@@ -51,4 +51,35 @@ public sealed class SqliteTagUsageStoreTests
 
         Assert.Equal(Start.AddHours(1), Assert.Single(await store.ListAsync()).UsedAt);
     }
+
+    [Fact]
+    public async Task HidingATagForgetsItsUsesInEveryDeckAndListsItAsHidden()
+    {
+        using var fixture = new SearchStorageFixture();
+        fixture.Initialize();
+        var store = new SqliteTagUsageStore(fixture.Paths);
+        await store.RecordAsync(new TagUsage("#!typo", DeckA, Start));
+        await store.RecordAsync(new TagUsage("#!typo", DeckB, Start));
+        await store.RecordAsync(new TagUsage("#ramp", DeckA, Start));
+
+        await store.HideAsync("#!Typo");
+
+        var reopened = new SqliteTagUsageStore(fixture.Paths);
+        Assert.Equal(["#ramp"], (await reopened.ListAsync()).Select(usage => usage.Tag));
+        Assert.Equal(["#!typo"], await reopened.ListHiddenAsync());
+    }
+
+    [Fact]
+    public async Task UsingAHiddenTagAgainShowsItAgain()
+    {
+        using var fixture = new SearchStorageFixture();
+        fixture.Initialize();
+        var store = new SqliteTagUsageStore(fixture.Paths);
+        await store.HideAsync("#!staple");
+
+        await store.RecordAsync(new TagUsage("#!staple", DeckA, Start));
+
+        Assert.Empty(await store.ListHiddenAsync());
+        Assert.Single(await store.ListAsync());
+    }
 }

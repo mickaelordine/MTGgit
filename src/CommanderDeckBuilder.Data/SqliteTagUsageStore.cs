@@ -26,7 +26,8 @@ public sealed class SqliteTagUsageStore : ITagUsageStore
         await connection.ExecuteAsync(new CommandDefinition(
             """
             INSERT INTO TagUsages (Tag, DeckId, UsedAt) VALUES (@Tag, @DeckId, @UsedAt)
-            ON CONFLICT (Tag, DeckId) DO UPDATE SET UsedAt = max(UsedAt, excluded.UsedAt)
+            ON CONFLICT (Tag, DeckId) DO UPDATE SET UsedAt = max(UsedAt, excluded.UsedAt);
+            DELETE FROM HiddenTags WHERE Tag = @Tag;
             """,
             new
             {
@@ -50,6 +51,33 @@ public sealed class SqliteTagUsageStore : ITagUsageStore
                 Guid.Parse(row.DeckId),
                 DateTimeOffset.Parse(row.UsedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)))
             .ToArray();
+    }
+
+    /// <inheritdoc />
+    public async Task HideAsync(string tag, CancellationToken cancellationToken = default)
+    {
+        var normalized = Tag.Parse(tag).Value;
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            """
+            DELETE FROM TagUsages WHERE Tag = @Tag;
+            INSERT OR IGNORE INTO HiddenTags (Tag) VALUES (@Tag);
+            """,
+            new { Tag = normalized },
+            transaction,
+            cancellationToken: cancellationToken));
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> ListHiddenAsync(CancellationToken cancellationToken = default)
+    {
+        await using var connection = await OpenAsync(cancellationToken);
+        var tags = await connection.QueryAsync<string>(new CommandDefinition(
+            "SELECT Tag FROM HiddenTags ORDER BY Tag",
+            cancellationToken: cancellationToken));
+        return tags.ToArray();
     }
 
     private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
