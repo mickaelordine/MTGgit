@@ -8,7 +8,9 @@
         d:DataContext="{d:DesignInstance Type=local:ShellViewModel}"
         Title="MTGgit – Commander DeckBuilder" Height="860" Width="1400" Icon="Assets/app.ico"
         Background="{DynamicResource WindowBackgroundBrush}"
-        Foreground="{DynamicResource WindowForegroundBrush}">
+        Foreground="{DynamicResource WindowForegroundBrush}"
+        FontFamily="{DynamicResource AppFont}" FontSize="13.5"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -206,10 +208,14 @@
                           KeyboardNavigation.ControlTabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Contained">
                         <Rectangle Fill="{DynamicResource OverlayBackdropBrush}" />
                         <Viewbox StretchDirection="DownOnly" Margin="32">
+                            <!-- A sheet floating on a soft shadow, with round corners. -->
                             <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource DividerBrush}"
-                                    BorderThickness="1" CornerRadius="12" Padding="4">
+                                    BorderThickness="0.5" CornerRadius="18" Padding="8">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="40" ShadowDepth="10" Direction="270" Opacity="0.35" Color="Black" />
+                                </Border.Effect>
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"
                                                Margin="16,12,16,0" Foreground="{DynamicResource WindowForegroundBrush}" />
                                     <ContentPresenter Content="{Binding Content}" />
                                 </DockPanel>

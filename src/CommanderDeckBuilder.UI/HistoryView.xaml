@@ -131,8 +131,8 @@
                             <Grid.ToolTip>
                                 <!-- Old and new printing side by side (printing switches only). -->
                                 <StackPanel Orientation="Horizontal">
-                                    <Image Source="{Binding OldImagePath, TargetNullValue={x:Null}}" Width="180" Margin="0,0,6,0" />
-                                    <Image Source="{Binding NewImagePath, TargetNullValue={x:Null}}" Width="180" />
+                                    <Image Source="{Binding OldImagePath, TargetNullValue={x:Null}}" Width="180" Margin="0,0,6,0" local:RoundedClip.CornerRadius="9" />
+                                    <Image Source="{Binding NewImagePath, TargetNullValue={x:Null}}" Width="180" local:RoundedClip.CornerRadius="9" />
                                 </StackPanel>
                             </Grid.ToolTip>
                             <TextBlock Grid.Column="0" Text="{Binding Symbol}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center">

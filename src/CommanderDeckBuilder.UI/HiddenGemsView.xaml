@@ -18,11 +18,11 @@
                 BorderBrush="{DynamicResource ThemePrimaryBrush}" BorderThickness="0,0,0,3">
             <Grid>
                 <Border Background="{DynamicResource ThemeHeaderGradientBrush}" Opacity="0.85" />
-                <StackPanel Margin="16,12">
+                <StackPanel Margin="16,12" TextElement.Foreground="{DynamicResource OnAccentBrush}">
                     <StackPanel.Effect>
-                        <DropShadowEffect Color="Black" ShadowDepth="0" BlurRadius="8" Opacity="0.7" />
+                        <DropShadowEffect Color="Black" ShadowDepth="1" Direction="270" BlurRadius="12" Opacity="0.55" />
                     </StackPanel.Effect>
-                    <TextBlock Text="💎 Hidden Gems" FontSize="24" FontWeight="Bold" />
+                    <TextBlock Text="💎 Hidden Gems" FontSize="26" FontWeight="Bold" FontFamily="{StaticResource DisplayFont}" />
                     <TextBlock Text="Underrated cards worth a slot, picked by hand, with why they are interesting." FontSize="14" Opacity="0.85" />
                 </StackPanel>
             </Grid>
@@ -75,7 +75,7 @@
                         <DataTemplate>
                             <Border Style="{StaticResource PanelBorder}" Width="260" Margin="0,0,12,12" VerticalAlignment="Top">
                                 <StackPanel>
-                                    <Image Source="{Binding ImagePath, TargetNullValue={x:Null}}" Height="330" Stretch="Uniform" />
+                                    <Image Source="{Binding ImagePath, TargetNullValue={x:Null}}" Height="330" Stretch="Uniform" local:RoundedClip.CornerRadius="12" />
                                     <TextBlock Text="{Binding CardName}" FontSize="16" FontWeight="Bold" Margin="0,8,0,0" TextWrapping="Wrap"
                                                Foreground="{DynamicResource ThemeAccentBrush}" />
                                     <TextBlock Text="{Binding Category}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />

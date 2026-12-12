@@ -39,7 +39,13 @@
                         VerticalAlignment="Center" Command="{Binding NewDeckCommand}" />
                 <Button DockPanel.Dock="Right" Content="Import deck…" Padding="14,6" Margin="0,0,8,0" VerticalAlignment="Center"
                         ToolTip="Paste a plain-text or Moxfield deck list" Command="{Binding ImportDeckCommand}" />
-                <TextBlock Text="Your decks" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
+                <!-- Title on the identity banner: white on a soft shadow in both base themes. -->
+                <TextBlock Text="Your decks" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" FontFamily="{StaticResource DisplayFont}"
+                           Foreground="{DynamicResource OnAccentBrush}">
+                    <TextBlock.Effect>
+                        <DropShadowEffect Color="Black" ShadowDepth="1" Direction="270" BlurRadius="12" Opacity="0.55" />
+                    </TextBlock.Effect>
+                </TextBlock>
             </DockPanel>
             </Grid>
         </Border>

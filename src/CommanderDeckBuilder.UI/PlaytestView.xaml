@@ -82,7 +82,7 @@
                     <Grid>
                         <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="6" FontSize="11"
                                    Foreground="{DynamicResource WindowForegroundBrush}" />
-                        <Image Source="{Binding ImagePath, TargetNullValue={x:Null}}" Stretch="UniformToFill" />
+                        <Image Source="{Binding ImagePath, TargetNullValue={x:Null}}" Stretch="UniformToFill" local:RoundedClip.CornerRadius="5" />
                         <!-- Face down: the back of the card hides it. -->
                         <Border CornerRadius="5" Background="{DynamicResource ThemePrimaryBrush}"
                                 Visibility="{Binding FaceDown, Converter={StaticResource BoolToVisibility}}" />
@@ -213,7 +213,7 @@
 
         <!-- Side: the enlarged preview, the main library actions, then statistics and log (only these scroll). -->
         <DockPanel x:Name="SidePanel" Grid.Row="1" Grid.Column="1" Margin="0,8,8,8">
-            <Image DockPanel.Dock="Top" Source="{Binding HoveredImagePath, TargetNullValue={x:Null}}" Height="340" Stretch="Uniform" Margin="0,0,0,8" />
+            <Image DockPanel.Dock="Top" Source="{Binding HoveredImagePath, TargetNullValue={x:Null}}" Height="340" Stretch="Uniform" Margin="0,0,0,8" local:RoundedClip.CornerRadius="14" />
             <!-- The library actions used most, always at hand (the N actions are on the library's right click). -->
             <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="0,0,0,8">
                 <Button Content="Draw" Command="{Binding DrawCommand}" ToolTip="Draw a card (D)" FontWeight="SemiBold" Margin="0,0,4,0" />

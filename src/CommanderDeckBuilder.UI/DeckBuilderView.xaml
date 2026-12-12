@@ -12,7 +12,7 @@
         <!-- One deck entry row: violation dot, quantity, name; actions on right-click. -->
         <DataTemplate x:Key="DeckEntryTemplate">
             <Border BorderThickness="3,0,0,0"
-                    CornerRadius="4" Margin="0,1" Padding="8,4" Cursor="Hand"
+                    CornerRadius="8" Margin="0,1.5" Padding="10,5" Cursor="Hand"
                     MouseEnter="DeckEntry_MouseEnter"
                     PreviewMouseLeftButtonDown="DeckEntry_PreviewMouseLeftButtonDown" MouseMove="DeckEntry_MouseMove"
                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}">
@@ -202,11 +202,12 @@
                     <TextBlock Text="{Binding Links.Status}" FontSize="12" Margin="0,4,0,0" MaxWidth="420" TextWrapping="Wrap"
                                Foreground="{DynamicResource WindowForegroundBrush}" Opacity="0.85" />
                 </StackPanel>
-                <StackPanel VerticalAlignment="Center">
+                <!-- Title on the identity banner: white on a soft shadow in both base themes (like text over a picture). -->
+                <StackPanel VerticalAlignment="Center" TextElement.Foreground="{DynamicResource OnAccentBrush}">
                     <StackPanel.Effect>
-                        <DropShadowEffect Color="Black" ShadowDepth="0" BlurRadius="8" Opacity="0.7" />
+                        <DropShadowEffect Color="Black" ShadowDepth="1" Direction="270" BlurRadius="12" Opacity="0.55" />
                     </StackPanel.Effect>
-                    <TextBlock Text="{Binding DeckName}" FontSize="24" FontWeight="Bold" Cursor="Hand"
+                    <TextBlock Text="{Binding DeckName}" FontSize="26" FontWeight="Bold" Cursor="Hand" FontFamily="{StaticResource DisplayFont}"
                                ToolTip="Click to rename the deck">
                         <TextBlock.InputBindings>
                             <MouseBinding Gesture="LeftClick" Command="{Binding StartRenameCommand}" />
@@ -351,7 +352,7 @@
                 <StackPanel>
                     <!-- A double-faced card: the ⟳ button in the corner turns it over. -->
                     <Grid>
-                        <Image Source="{Binding Preview.SelectedPrintingImagePath}" Stretch="Uniform" />
+                        <Image Source="{Binding Preview.SelectedPrintingImagePath}" Stretch="Uniform" local:RoundedClip.CornerRadius="14" />
                         <Button Content="⟳" Command="{Binding Preview.FlipCommand}" FontSize="20" FontWeight="Bold"
                                 Width="40" Height="40" Margin="0,8,8,0" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 ToolTip="Turn the card over (double-faced card)"

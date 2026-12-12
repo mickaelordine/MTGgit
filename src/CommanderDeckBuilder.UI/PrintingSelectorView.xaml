@@ -26,9 +26,8 @@
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <StackPanel Width="190" Margin="6">
-                        <Border Height="260" BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1"
-                                CornerRadius="8" Background="{DynamicResource SurfaceAltBrush}">
-                            <Image Source="{Binding ImagePath, TargetNullValue={x:Null}}" Stretch="Uniform" />
+                        <Border Height="260" CornerRadius="10" Background="{DynamicResource SurfaceAltBrush}">
+                            <Image Source="{Binding ImagePath, TargetNullValue={x:Null}}" Stretch="Uniform" local:RoundedClip.CornerRadius="10" />
                         </Border>
                         <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Foreground="{DynamicResource WindowForegroundBrush}" />
