@@ -32,6 +32,8 @@
                         </Border>
                         <TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Foreground="{DynamicResource WindowForegroundBrush}" />
+                        <TextBlock Text="{Binding PriceText}" FontWeight="SemiBold" Margin="0,2,0,0"
+                                   Foreground="{DynamicResource ThemeAccentBrush}" ToolTip="Market price of this printing (last catalog sync)" />
                     </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>

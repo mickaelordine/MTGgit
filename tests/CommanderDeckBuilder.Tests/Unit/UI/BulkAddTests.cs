@@ -72,7 +72,7 @@ public sealed class BulkAddTests
     }
 
     [Fact]
-    public void TheZoneBarOffersBulkAdd()
+    public void TheHeaderOffersBulkAdd()
     {
         var buttons = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml")).Descendants(Presentation + "Button");
 

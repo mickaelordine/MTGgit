@@ -16,4 +16,14 @@ public interface IImageCacheService
         Guid scryfallId,
         Uri imageUri,
         CancellationToken cancellationToken = default);
+
+    /// \brief Returns the local path for the back face of a double-faced card, downloading it when absent.
+    /// \param scryfallId The Scryfall printing identifier.
+    /// \param imageUri The Scryfall CDN image URI of the back face.
+    /// \param cancellationToken The cancellation token for the download.
+    /// \return The local cached image path (kept apart from the front face).
+    Task<string> GetBackImagePathAsync(
+        Guid scryfallId,
+        Uri imageUri,
+        CancellationToken cancellationToken = default);
 }

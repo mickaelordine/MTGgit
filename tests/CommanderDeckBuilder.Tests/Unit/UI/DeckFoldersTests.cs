@@ -171,6 +171,69 @@ public sealed class DeckFoldersTests
         }
     }
 
+    [Fact]
+    public async Task ADeckDroppedOnAFolderMovesIntoIt()
+    {
+        var (harness, home) = await HomeWithAsync("Krenko", "Yuriko");
+        var cedh = await CreateFolderAsync(harness, home, "cEDH");
+
+        Assert.True(home.CanDropDeck(Deck(home, "Yuriko"), cedh));
+        await home.DropDeckAsync(Deck(home, "Yuriko"), cedh);
+
+        Assert.Equal(["Krenko"], home.Decks.Select(deck => deck.Name));
+        await home.OpenFolderCommand.ExecuteAsync(cedh);
+        Assert.Equal(["Yuriko"], home.Decks.Select(deck => deck.Name));
+    }
+
+    [Fact]
+    public async Task ADeckDroppedOnABreadcrumbStepMovesThere()
+    {
+        var (harness, home) = await HomeWithAsync("Krenko");
+        var cedh = await CreateFolderAsync(harness, home, "cEDH");
+        await home.DropDeckAsync(Deck(home, "Krenko"), cedh);
+        await home.OpenFolderCommand.ExecuteAsync(cedh);
+        var root = home.Breadcrumb[0];
+
+        await home.DropDeckAsync(Deck(home, "Krenko"), root);
+
+        Assert.Empty(home.Decks);
+        await home.UpCommand.ExecuteAsync(null);
+        Assert.Equal(["Krenko"], home.Decks.Select(deck => deck.Name));
+    }
+
+    [Fact]
+    public async Task DroppingADeckOnTheFolderItIsAlreadyInDoesNothing()
+    {
+        var (harness, home) = await HomeWithAsync("Krenko");
+        var root = home.Breadcrumb[0];
+
+        Assert.False(home.CanDropDeck(Deck(home, "Krenko"), root));
+        Assert.False(home.CanDropDeck(null, root));
+        await home.DropDeckAsync(Deck(home, "Krenko"), root);
+
+        Assert.Equal(["Krenko"], home.Decks.Select(deck => deck.Name));
+        Assert.Null(home.ErrorMessage);
+    }
+
+    [Fact]
+    public void DeckRowsCanBeDraggedOntoFolderRowsAndBreadcrumbSteps()
+    {
+        var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/HomeView.xaml"));
+        var buttons = view.Descendants(Presentation + "Button").ToArray();
+
+        var deckRow = Assert.Single(buttons, button => (string?)button.Attribute("Command") == "{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:HomeView}}"
+            && button.Attribute("PreviewMouseLeftButtonDown") is not null);
+        Assert.Equal("DeckRow_PreviewMouseLeftButtonDown", (string?)deckRow.Attribute("PreviewMouseLeftButtonDown"));
+        Assert.Equal("DeckRow_MouseMove", (string?)deckRow.Attribute("MouseMove"));
+        var targets = buttons.Where(button => (string?)button.Attribute("Drop") == "Folder_Drop").ToArray();
+        Assert.Equal(2, targets.Length);
+        Assert.All(targets, target =>
+        {
+            Assert.Equal("True", (string?)target.Attribute("AllowDrop"));
+            Assert.Equal("Folder_DragOver", (string?)target.Attribute("DragOver"));
+        });
+    }
+
     private static DeckListItem Deck(HomeViewModel home, string name) => home.Decks.Single(deck => deck.Name == name);
 
     private static FolderListItem Folder(HomeViewModel home, string name) => home.Folders.Single(folder => folder.Name == name);

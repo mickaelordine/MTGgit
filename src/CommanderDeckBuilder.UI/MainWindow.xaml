@@ -25,6 +25,25 @@
             <DataTemplate DataType="{x:Type local:PlaytestViewModel}">
                 <local:PlaytestView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type local:HiddenGemsViewModel}">
+                <local:HiddenGemsView />
+            </DataTemplate>
+
+            <!-- One page of the side bar: icon in a fixed column, label shown when the bar is wide; Tag = page shown. -->
+            <Style x:Key="SideBarItem" TargetType="Button" BasedOn="{StaticResource RowButton}">
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="Height" Value="46" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="4,2" />
+                <Setter Property="FontSize" Value="15" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource ThemeAccentBrush}" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
         </ResourceDictionary>
     </Window.Resources>
 
@@ -52,7 +71,74 @@
                                  Visibility="{Binding Updates.IsDownloading, Converter={StaticResource BoolToVisibility}}" />
                 </DockPanel>
             </Border>
-            <ContentControl Content="{Binding CurrentPage}" />
+            <Grid>
+                <!-- The page; on the Home pages it leaves room for the side bar (all of it when the bar is kept open). -->
+                <ContentControl Content="{Binding CurrentPage}">
+                    <ContentControl.Style>
+                        <Style TargetType="ContentControl">
+                            <Setter Property="Margin" Value="0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSideBarShown}" Value="True">
+                                    <Setter Property="Margin" Value="56,0,0,0" />
+                                </DataTrigger>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsSideBarShown}" Value="True" />
+                                        <Condition Binding="{Binding IsSideBarExpanded}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Margin" Value="210,0,0,0" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ContentControl.Style>
+                </ContentControl>
+                <!-- Side tab bar (Home pages only): a strip of icons that widens over the page on hover, or stays open with ☰. -->
+                <Border x:Name="SideBar" HorizontalAlignment="Left" Panel.ZIndex="1" ClipToBounds="True"
+                        Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0"
+                        Visibility="{Binding IsSideBarShown, Converter={StaticResource BoolToVisibility}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Width" Value="56" />
+                            <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Width" Value="210" />
+                                    <Setter Property="Effect">
+                                        <Setter.Value>
+                                            <DropShadowEffect ShadowDepth="0" BlurRadius="16" Opacity="0.5" Color="Black" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsSideBarExpanded}" Value="True">
+                                    <Setter Property="Width" Value="210" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel Margin="0,8,0,0">
+                        <Button Style="{StaticResource SideBarItem}" Command="{Binding ToggleSideBarCommand}"
+                                ToolTip="Keep the side bar open (or close it)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="☰" Width="48" TextAlignment="Center" FontSize="18" VerticalAlignment="Center" />
+                                <TextBlock Text="Menu" VerticalAlignment="Center" Foreground="{DynamicResource MutedForegroundBrush}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SideBarItem}" Command="{Binding ShowDecksCommand}" Tag="{Binding IsDecksPageShown}"
+                                ToolTip="Your decks">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="📚" Width="48" TextAlignment="Center" FontSize="18" VerticalAlignment="Center" />
+                                <TextBlock Text="Your decks" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SideBarItem}" Command="{Binding ShowHiddenGemsCommand}" Tag="{Binding IsHiddenGemsPageShown}"
+                                ToolTip="Hidden Gems: underrated cards, by category">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="💎" Width="48" TextAlignment="Center" FontSize="18" VerticalAlignment="Center" />
+                                <TextBlock Text="Hidden Gems" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </DockPanel>
 
         <!-- Footer: settings, catalog sync and save state (left), Commit in the builder (right). -->

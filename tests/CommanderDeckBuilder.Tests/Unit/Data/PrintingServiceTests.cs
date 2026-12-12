@@ -42,6 +42,24 @@ public sealed class PrintingServiceTests
     }
 
     [Fact]
+    public async Task A_double_faced_printing_brings_its_back_face_image()
+    {
+        using var fixture = new PrintingStorageFixture();
+        fixture.Initialize();
+        var oracleId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        fixture.InsertOracle(oracleId);
+        fixture.InsertPrinting(oracleId, Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"), "MID", "Midnight Hunt", "1", "2021-09-24",
+            "https://example.test/front.jpg", null, "https://example.test/back.jpg");
+        fixture.InsertPrinting(oracleId, Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"), "ONE", "One Set", "2", "2020-01-01",
+            "https://example.test/single.jpg", null);
+        var service = new PrintingService(fixture.Paths);
+
+        var printings = await service.GetPrintingsForCardAsync(oracleId);
+
+        Assert.Equal(["https://example.test/back.jpg", null], printings.Select(printing => printing.BackImageUriNormal));
+    }
+
+    [Fact]
     public async Task Orders_printings_by_release_date_descending()
     {
         using var fixture = new PrintingStorageFixture();
@@ -242,7 +260,8 @@ public sealed class PrintingServiceTests
             string collectorNumber,
             string? releasedAt,
             string? imageUriNormal,
-            string? imageUriArtCrop)
+            string? imageUriArtCrop,
+            string? backImageUriNormal = null)
         {
             using var connection = new SqliteConnection(Paths.ConnectionString);
             connection.Open();
@@ -250,10 +269,10 @@ public sealed class PrintingServiceTests
                 """
                 INSERT INTO CardPrintings (
                     ScryfallId, OracleId, SetCode, SetName, CollectorNumber,
-                    Rarity, ReleasedAt, ImageUriNormal, ImageUriArtCrop)
+                    Rarity, ReleasedAt, ImageUriNormal, ImageUriArtCrop, BackImageUriNormal)
                 VALUES (
                     @ScryfallId, @OracleId, @SetCode, @SetName, @CollectorNumber,
-                    'common', @ReleasedAt, @ImageUriNormal, @ImageUriArtCrop)
+                    'common', @ReleasedAt, @ImageUriNormal, @ImageUriArtCrop, @BackImageUriNormal)
                 """,
                 new
                 {
@@ -264,7 +283,8 @@ public sealed class PrintingServiceTests
                     CollectorNumber = collectorNumber,
                     ReleasedAt = releasedAt,
                     ImageUriNormal = imageUriNormal,
-                    ImageUriArtCrop = imageUriArtCrop
+                    ImageUriArtCrop = imageUriArtCrop,
+                    BackImageUriNormal = backImageUriNormal,
                 });
         }
 

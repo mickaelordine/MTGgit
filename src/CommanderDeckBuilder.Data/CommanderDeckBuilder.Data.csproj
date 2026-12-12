@@ -5,6 +5,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The hidden gems curated by the maintainer ship inside the app (see HiddenGems/README.md). -->
+    <EmbeddedResource Include="HiddenGems\hidden-gems.json" LogicalName="CommanderDeckBuilder.Data.HiddenGems.hidden-gems.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="CommanderDeckBuilder.Tests" />
   </ItemGroup>
 

@@ -5,6 +5,11 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CommanderDeckBuilder.UI;
 
+/// \brief One order offered above the deck.
+/// \param Order The order.
+/// \param Label Its name on screen.
+public sealed record DeckCardOrderOption(DeckCardOrder Order, string Label);
+
 /// \brief The center of the editor: one tab per deck zone and the actions on a card entry.
 public sealed partial class DeckZonesViewModel : ObservableObject
 {
@@ -15,7 +20,10 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     private readonly Func<PrintingSelectorViewModel> _createPrintingSelector;
     private readonly TagColorBook _tagColorBook;
     private readonly IClipboard _clipboard;
+    private readonly IPrintingService _printings;
     private Deck? _shownDeck;
+    private IReadOnlyDictionary<Guid, CardPrice> _prices = new Dictionary<Guid, CardPrice>();
+    private long _sortVersion;
 
     /// \brief Creates the zone tabs over the open-deck session.
     /// \param session The open-deck session.
@@ -23,13 +31,17 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     /// \param createPrintingSelector Creates a fresh printing selector for each opening.
     /// \param tagColors Gives every tag its lasting color.
     /// \param clipboard Receives a copied card name.
+    /// \param printings Gives the prices of the printings (price order).
     public DeckZonesViewModel(
         DeckSession session,
         IDialogService dialogs,
         Func<PrintingSelectorViewModel> createPrintingSelector,
         TagColorBook tagColors,
-        IClipboard clipboard)
+        IClipboard clipboard,
+        IPrintingService printings)
     {
+        ArgumentNullException.ThrowIfNull(printings);
+        _printings = printings;
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(createPrintingSelector);
@@ -43,6 +55,81 @@ public sealed partial class DeckZonesViewModel : ObservableObject
         _session.Changed += (_, _) => Refresh();
         Refresh();
     }
+
+    /// \brief Gets the orders offered above the deck.
+    public IReadOnlyList<DeckCardOrderOption> SortOptions { get; } =
+    [
+        new(DeckCardOrder.ManaValue, "Mana value"),
+        new(DeckCardOrder.Name, "Name"),
+        new(DeckCardOrder.Price, "Price"),
+    ];
+
+    /// \brief Gets or sets what the cards of every group are ordered by (mana value by default).
+    [ObservableProperty]
+    private DeckCardOrder _sortOrder = DeckCardOrder.ManaValue;
+
+    /// \brief Gets or sets whether the highest (or last in the alphabet) cards come first.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SortDirectionSymbol))]
+    private bool _sortDescending;
+
+    /// \brief Gets the symbol of the direction button: ↑ ascending, ↓ descending.
+    public string SortDirectionSymbol => SortDescending ? "↓" : "↑";
+
+    /// \brief Gets the latest reordering of the tabs (the price order reads the printing prices first).
+    public Task SortUpdate { get; private set; } = Task.CompletedTask;
+
+    partial void OnSortOrderChanged(DeckCardOrder value) => SortUpdate = ApplySortAsync();
+
+    partial void OnSortDescendingChanged(bool value) => SortUpdate = ApplySortAsync();
+
+    [RelayCommand]
+    private void ToggleSortDirection() => SortDescending = !SortDescending;
+
+    /// \brief Orders every tab; the price order first fetches the prices of the deck's printings.
+    private async Task ApplySortAsync()
+    {
+        var version = ++_sortVersion;
+        if (SortOrder == DeckCardOrder.Price && _shownDeck is { } deck)
+        {
+            var ids = deck.Entries
+                .Select(entry => Guid.TryParse(entry.SelectedPrintingScryfallId, out var id) ? id : Guid.Empty)
+                .Where(id => id != Guid.Empty)
+                .ToArray();
+            try
+            {
+                var prices = await _printings.GetPricesAsync(ids);
+                if (version != _sortVersion)
+                {
+                    return;
+                }
+
+                _prices = prices;
+            }
+            catch (Exception exception)
+            {
+                if (version != _sortVersion)
+                {
+                    return;
+                }
+
+                // The cards are still ordered (by the prices known so far, unknown ones last).
+                ErrorMessage = $"Prices could not be read: {exception.Message}";
+            }
+        }
+
+        var sort = new DeckCardSort(SortOrder, SortDescending);
+        foreach (var tab in Tabs)
+        {
+            tab.SetOrder(sort, PriceOf);
+        }
+    }
+
+    /// \brief The price an entry is ordered by: its printing's euro price, else its dollar price.
+    private decimal? PriceOf(DeckCardEntry entry) =>
+        Guid.TryParse(entry.SelectedPrintingScryfallId, out var id) && _prices.TryGetValue(id, out var price)
+            ? price.Eur ?? price.Usd
+            : null;
 
     /// \brief Gets the cards not in the last commit (their rows are green).
     [ObservableProperty]
@@ -101,7 +188,14 @@ public sealed partial class DeckZonesViewModel : ObservableObject
             }
 
             SelectedTab = Tabs.FirstOrDefault(tab => tab.Zone == DeckZone.Mainboard);
+            SortUpdate = ApplySortAsync();
+            return;
+        }
 
+        if (SortOrder == DeckCardOrder.Price)
+        {
+            // A new card or printing may have a price not fetched yet.
+            SortUpdate = ApplySortAsync();
             return;
         }
 

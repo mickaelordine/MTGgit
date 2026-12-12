@@ -10,6 +10,7 @@ public sealed partial class CardPreviewViewModel : ObservableObject
     private readonly IImageCacheService _imageCacheService;
     private readonly IPrintingService _printingService;
     private long _artworkRefreshVersion;
+    private CardPrinting? _shownPrinting;
 
     /// <summary>
     /// Creates the card preview view model.
@@ -40,6 +41,15 @@ public sealed partial class CardPreviewViewModel : ObservableObject
     [ObservableProperty]
     private string? _priceText;
 
+    /// \brief Gets whether the shown card is double-faced (the flip button shows).
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(FlipCommand))]
+    private bool _hasBackFace;
+
+    /// \brief Gets whether the back face of a double-faced card is shown.
+    [ObservableProperty]
+    private bool _isShowingBack;
+
     /// <summary>
     /// Gets the local cached artwork path for the selected printing.
     /// </summary>
@@ -59,6 +69,7 @@ public sealed partial class CardPreviewViewModel : ObservableObject
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(imageUri);
+        IsShowingBack = false;
         SelectedPrintingScryfallId = scryfallId;
         SelectedPrintingImageUri = imageUri;
         SelectedPrintingImagePath = null;
@@ -99,6 +110,8 @@ public sealed partial class CardPreviewViewModel : ObservableObject
         }
 
         PriceText = printing is null ? null : PriceFormat.Card(printing.Price);
+        _shownPrinting = printing;
+        HasBackFace = HasBackPicture(printing, out _);
         if (!PrintingImages.TryGetImageUri(printing, out var imageUri))
         {
             SelectedPrintingScryfallId = printing?.ScryfallId;
@@ -115,5 +128,41 @@ public sealed partial class CardPreviewViewModel : ObservableObject
         {
             // The preview stays empty (RefreshArtworkAsync cleared it); hovering must never crash the editor.
         }
+    }
+
+    /// \brief Turns a double-faced card over: back face, then front face again.
+    [RelayCommand(CanExecute = nameof(HasBackFace), AllowConcurrentExecutions = true)]
+    private async Task FlipAsync()
+    {
+        if (_shownPrinting is not { } printing || !HasBackPicture(printing, out var backUri))
+        {
+            return;
+        }
+
+        IsShowingBack = !IsShowingBack;
+        SelectedPrintingImagePath = null;
+        var version = ++_artworkRefreshVersion;
+        try
+        {
+            string? path = IsShowingBack
+                ? await _imageCacheService.GetBackImagePathAsync(printing.ScryfallId, backUri)
+                : PrintingImages.TryGetImageUri(printing, out var frontUri)
+                    ? await _imageCacheService.GetImagePathAsync(printing.ScryfallId, frontUri)
+                    : null;
+            if (version == _artworkRefreshVersion)
+            {
+                SelectedPrintingImagePath = path;
+            }
+        }
+        catch (Exception exception) when (PrintingImages.IsMissingPicture(exception))
+        {
+            // The preview stays empty; flipping must never crash the editor.
+        }
+    }
+
+    private static bool HasBackPicture(CardPrinting? printing, out Uri backUri)
+    {
+        backUri = null!;
+        return Uri.TryCreate(printing?.BackImageUriNormal, UriKind.Absolute, out backUri!);
     }
 }

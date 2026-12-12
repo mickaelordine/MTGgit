@@ -4,7 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CommanderDeckBuilder.UI;
 
-/// \brief The printing selector modal: every printing of a card, with its image, the current one preselected.
+/// \brief The printing selector modal: the printings of a card with a price (plus the current one), with image and price,
+/// the current one preselected; when no printing has a price, all of them.
 public sealed partial class PrintingSelectorViewModel : ObservableObject
 {
     private readonly IPrintingService _printings;
@@ -24,7 +25,7 @@ public sealed partial class PrintingSelectorViewModel : ObservableObject
     /// \brief Gets the name of the card whose printings are listed.
     public string CardName { get; private set; } = string.Empty;
 
-    /// \brief Gets the printings of the card, newest first.
+    /// \brief Gets the printings offered, newest first.
     public ObservableCollection<PrintingOption> Options { get; } = [];
 
     /// \brief Gets or sets the printing the user picked (preselected: the entry's current one).
@@ -44,7 +45,9 @@ public sealed partial class PrintingSelectorViewModel : ObservableObject
         var printings = Guid.TryParse(entry.OracleId, out var oracleId)
             ? await _printings.GetPrintingsForCardAsync(oracleId)
             : [];
-        foreach (var printing in printings)
+        var priced = printings.Where(printing => HasPrice(printing) || printing.IsSelectedPrintingOf(entry)).ToArray();
+        var offered = printings.Any(HasPrice) ? priced : printings;
+        foreach (var printing in offered)
         {
             Options.Add(new PrintingOption(printing));
         }
@@ -52,6 +55,8 @@ public sealed partial class PrintingSelectorViewModel : ObservableObject
         SelectedOption = Options.FirstOrDefault(option => option.Printing.IsSelectedPrintingOf(entry));
         ImagesLoaded = LoadImagesAsync();
     }
+
+    private static bool HasPrice(CardPrinting printing) => printing.Price.Eur is not null || printing.Price.Usd is not null;
 
     private async Task LoadImagesAsync()
     {
@@ -92,6 +97,9 @@ public sealed partial class PrintingOption : ObservableObject
     public string Label =>
         $"{Printing.SetCode.ToUpperInvariant()} #{Printing.CollectorNumber} · {Printing.SetName}"
         + (Printing.ReleasedAt is { } released ? $" ({released.Year})" : string.Empty);
+
+    /// \brief Gets the price of the printing ("€1.20 · $1.50", "No price").
+    public string PriceText => PriceFormat.Card(Printing.Price);
 
     /// \brief Gets the local path of the printing image, or null while loading / when unavailable.
     [ObservableProperty]

@@ -65,6 +65,30 @@ public sealed class ImageCacheServiceTests
     }
 
     [Fact]
+    public async Task Back_face_is_cached_next_to_the_front_face()
+    {
+        var root = Path.Combine(
+            Path.GetTempPath(),
+            "CommanderDeckBuilderTests",
+            Guid.NewGuid().ToString("N"));
+        var paths = new LocalStoragePaths(root);
+        var scryfallId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var handler = new StaticHttpHandler(new byte[] { 5, 6, 7 }, HttpStatusCode.OK);
+        using var httpClient = new HttpClient(handler);
+        var service = new ImageCacheService(paths, httpClient);
+
+        var front = await service.GetImagePathAsync(scryfallId, new Uri("https://example.test/front.jpg"));
+        var back = await service.GetBackImagePathAsync(scryfallId, new Uri("https://example.test/back.jpg"));
+        var backAgain = await service.GetBackImagePathAsync(scryfallId, new Uri("https://example.test/back.jpg"));
+
+        Assert.Equal(Path.Combine(paths.ImageCacheDirectory, $"{scryfallId:D}.jpg"), front);
+        Assert.Equal(Path.Combine(paths.ImageCacheDirectory, $"{scryfallId:D}-back.jpg"), back);
+        Assert.Equal(back, backAgain);
+        Assert.Equal(2, handler.RequestCount);
+        Directory.Delete(root, recursive: true);
+    }
+
+    [Fact]
     public async Task Concurrent_cache_misses_download_once()
     {
         var root = Path.Combine(
@@ -274,10 +298,16 @@ public sealed class ImageCacheServiceTests
                 : "cache-two.jpg";
             return Task.FromResult(result);
         }
+
+        public Task<string> GetBackImagePathAsync(Guid scryfallId, Uri imageUri, CancellationToken cancellationToken = default) =>
+            Task.FromResult("cache-back.jpg");
     }
 
     private sealed class DelayedFirstImageCacheService : IImageCacheService
     {
+        public Task<string> GetBackImagePathAsync(Guid scryfallId, Uri imageUri, CancellationToken cancellationToken = default) =>
+            Task.FromResult("cache-back.jpg");
+
         private readonly TaskCompletionSource<string> _olderCompletion =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
 

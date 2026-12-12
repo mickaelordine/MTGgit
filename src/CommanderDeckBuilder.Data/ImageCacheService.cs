@@ -9,7 +9,7 @@ public sealed class ImageCacheService : IImageCacheService
 {
     private static readonly TimeSpan RequestSpacing = TimeSpan.FromMilliseconds(75);
     private readonly object _downloadLock = new();
-    private readonly Dictionary<Guid, Lazy<Task<string>>> _inFlightDownloads = [];
+    private readonly Dictionary<string, Lazy<Task<string>>> _inFlightDownloads = [];
     private readonly LocalStoragePaths _paths;
     private readonly HttpClient _httpClient;
     private readonly SemaphoreSlim _downloadGate = new(1, 1);
@@ -27,17 +27,28 @@ public sealed class ImageCacheService : IImageCacheService
     }
 
     /// <inheritdoc />
-    public async Task<string> GetImagePathAsync(
+    public Task<string> GetImagePathAsync(
         Guid scryfallId,
         Uri imageUri,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        GetCachedAsync($"{scryfallId:D}", imageUri, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<string> GetBackImagePathAsync(
+        Guid scryfallId,
+        Uri imageUri,
+        CancellationToken cancellationToken = default) =>
+        GetCachedAsync($"{scryfallId:D}-back", imageUri, cancellationToken);
+
+    /// \brief Returns the cached file "<key>.jpg", downloading it once when absent.
+    private async Task<string> GetCachedAsync(string key, Uri imageUri, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(imageUri);
 
         Directory.CreateDirectory(_paths.ImageCacheDirectory);
         var localPath = Path.Combine(
             _paths.ImageCacheDirectory,
-            $"{scryfallId:D}.jpg");
+            $"{key}.jpg");
 
         if (File.Exists(localPath))
         {
@@ -47,12 +58,12 @@ public sealed class ImageCacheService : IImageCacheService
         Lazy<Task<string>> download;
         lock (_downloadLock)
         {
-            if (!_inFlightDownloads.TryGetValue(scryfallId, out var existing))
+            if (!_inFlightDownloads.TryGetValue(key, out var existing))
             {
                 existing = new Lazy<Task<string>>(
-                    () => DownloadAsync(scryfallId, imageUri, localPath, cancellationToken),
+                    () => DownloadAsync(imageUri, localPath, cancellationToken),
                     LazyThreadSafetyMode.ExecutionAndPublication);
-                _inFlightDownloads.Add(scryfallId, existing);
+                _inFlightDownloads.Add(key, existing);
             }
 
             download = existing;
@@ -66,17 +77,16 @@ public sealed class ImageCacheService : IImageCacheService
         {
             lock (_downloadLock)
             {
-                if (_inFlightDownloads.TryGetValue(scryfallId, out var existing)
+                if (_inFlightDownloads.TryGetValue(key, out var existing)
                     && ReferenceEquals(existing, download))
                 {
-                    _inFlightDownloads.Remove(scryfallId);
+                    _inFlightDownloads.Remove(key);
                 }
             }
         }
     }
 
     private async Task<string> DownloadAsync(
-        Guid scryfallId,
         Uri imageUri,
         string localPath,
         CancellationToken cancellationToken)

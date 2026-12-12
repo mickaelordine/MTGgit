@@ -36,6 +36,7 @@ public sealed class PrintingService : IPrintingService
                 ReleasedAt,
                 ImageUriNormal,
                 ImageUriArtCrop,
+                BackImageUriNormal,
                 PriceEur,
                 PriceUsd
             FROM CardPrintings
@@ -53,7 +54,8 @@ public sealed class PrintingService : IPrintingService
                 ParseReleasedAt(row.ReleasedAt),
                 row.ImageUriNormal,
                 row.ImageUriArtCrop,
-                PriceOf(row.PriceEur, row.PriceUsd)))
+                PriceOf(row.PriceEur, row.PriceUsd),
+                row.BackImageUriNormal))
             .ToArray();
     }
 
@@ -127,6 +129,7 @@ public sealed class PrintingService : IPrintingService
         string? ReleasedAt,
         string? ImageUriNormal,
         string? ImageUriArtCrop,
+        string? BackImageUriNormal,
         string? PriceEur,
         string? PriceUsd);
 

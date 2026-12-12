@@ -285,6 +285,21 @@ public sealed partial class HomeViewModel : ObservableObject
                 : null,
             "The deck could not be moved");
 
+    /// \brief Whether a dragged deck can be dropped on a folder row or a breadcrumb step: a folder other than its own.
+    /// \param deck The dragged deck.
+    /// \param folder The folder under the mouse (Id null = all decks).
+    /// \return True when dropping moves the deck.
+    public bool CanDropDeck(DeckListItem? deck, FolderListItem? folder) =>
+        deck is not null && folder is not null && deck.FolderId != folder.Id;
+
+    /// \brief Moves a dropped deck into the folder it was dropped on (nothing when CanDropDeck is false).
+    /// \param deck The dragged deck.
+    /// \param folder The folder it was dropped on.
+    public Task DropDeckAsync(DeckListItem? deck, FolderListItem? folder) =>
+        CanDropDeck(deck, folder)
+            ? ChangeLibraryAsync(() => _decks.MoveDeckAsync(deck!.Id, folder!.Id), "The deck could not be moved")
+            : Task.CompletedTask;
+
     /// \brief Deletes a deck (cards and history included) after the user confirms.
     [RelayCommand]
     private Task DeleteDeckAsync(DeckListItem? deck) =>

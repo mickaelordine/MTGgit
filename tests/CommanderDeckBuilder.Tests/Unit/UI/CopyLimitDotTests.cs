@@ -4,7 +4,7 @@ using CommanderDeckBuilder.UI;
 
 namespace CommanderDeckBuilder.Tests;
 
-/// \brief A card beyond its copy limit shows a yellow dot, next to the red color-identity dot.
+/// \brief A card beyond its copy limit shows a yellow warning symbol, next to the red color-identity one (round 9, R2).
 public sealed class CopyLimitDotTests
 {
     private static readonly XNamespace Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
@@ -26,12 +26,20 @@ public sealed class CopyLimitDotTests
     // The exceptions (basics, "any number" cards, Nazgûl) are Core rules, covered by DeckValidationTests.
 
     [Fact]
-    public void TheCardRowShowsAYellowCopyLimitDot()
+    public void TheCardRowShowsAYellowCopyLimitWarningSymbol()
     {
-        var dot = Dots().Single(ellipse => (string?)ellipse.Attribute("Visibility") is { } visibility && visibility.Contains("HasCopyLimitViolation"));
+        var warning = Warnings().Single(text => (string?)text.Attribute("Visibility") is { } visibility && visibility.Contains("HasCopyLimitViolation"));
 
-        Assert.Equal("{DynamicResource WarningBrush}", (string?)dot.Attribute("Fill"));
-        Assert.Equal("Exceeds the copy limit", (string?)dot.Attribute("ToolTip"));
+        Assert.Equal("⚠", (string?)warning.Attribute("Text"));
+        Assert.Equal("{DynamicResource WarningBrush}", (string?)warning.Attribute("Foreground"));
+        Assert.Equal("Exceeds the copy limit", (string?)warning.Attribute("ToolTip"));
+    }
+
+    [Fact]
+    public void TheCardRowHasNoViolationDotsAnymore()
+    {
+        Assert.DoesNotContain(EntryTemplate().Descendants(Presentation + "Ellipse"),
+            ellipse => ((string?)ellipse.Attribute("Visibility") ?? "").Contains("Violation", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -44,11 +52,12 @@ public sealed class CopyLimitDotTests
         Assert.Contains(theme.Descendants(), element => element.Attributes().Any(attribute => attribute.Name.LocalName == "Key" && attribute.Value == key));
     }
 
-    private static IEnumerable<XElement> Dots()
+    private static IEnumerable<XElement> Warnings() => EntryTemplate().Descendants(Presentation + "TextBlock");
+
+    private static XElement EntryTemplate()
     {
         var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
-        var template = view.Descendants(Presentation + "DataTemplate")
+        return view.Descendants(Presentation + "DataTemplate")
             .Single(element => element.Attributes().Any(attribute => attribute.Name.LocalName == "Key" && attribute.Value == "DeckEntryTemplate"));
-        return template.Descendants(Presentation + "Ellipse");
     }
 }

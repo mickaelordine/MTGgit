@@ -69,7 +69,8 @@
                                     <StackPanel Orientation="Horizontal">
                                         <Button Style="{StaticResource RowButton}" Content="{Binding Name}" FontWeight="SemiBold"
                                                 Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=local:HomeView}}"
-                                                CommandParameter="{Binding}" />
+                                                CommandParameter="{Binding}" ToolTip="Open this folder, or drop a deck here to move it"
+                                                AllowDrop="True" DragOver="Folder_DragOver" DragLeave="Folder_DragLeave" Drop="Folder_Drop" />
                                         <TextBlock Text="›" Margin="4,0" VerticalAlignment="Center"
                                                    Foreground="{DynamicResource MutedForegroundBrush}" />
                                     </StackPanel>
@@ -79,12 +80,14 @@
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontWeight="SemiBold"
                                Foreground="{DynamicResource AccentBrush}" />
-                    <!-- Sub-folders (before the decks): click to open; right-click to rename, move or delete. -->
+                    <!-- Sub-folders (before the decks): click to open; right-click to rename, move or delete; drop a deck to move it in. -->
                     <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Folders}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button HorizontalContentAlignment="Left" Margin="0,2" Padding="10,6"
                                         Content="{Binding Name}" ContentStringFormat="📁  {0}" FontWeight="SemiBold"
+                                        ToolTip="Open the folder, or drop a deck here to move it"
+                                        AllowDrop="True" DragOver="Folder_DragOver" DragLeave="Folder_DragLeave" Drop="Folder_Drop"
                                         Command="{Binding DataContext.OpenFolderCommand, RelativeSource={RelativeSource AncestorType=local:HomeView}}"
                                         CommandParameter="{Binding}"
                                         Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=local:HomeView}}">
@@ -124,7 +127,9 @@
                                             <Button DockPanel.Dock="Left" Style="{StaticResource StarButton}" VerticalAlignment="Center"
                                                     Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=local:HomeView}}"
                                                     CommandParameter="{Binding}" />
+                                            <!-- Click to open; drag onto a folder (or a breadcrumb step) to move the deck there. -->
                                             <Button HorizontalContentAlignment="Stretch" Padding="10,6"
+                                                    PreviewMouseLeftButtonDown="DeckRow_PreviewMouseLeftButtonDown" MouseMove="DeckRow_MouseMove"
                                                     Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=local:HomeView}}"
                                                     CommandParameter="{Binding}"
                                                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=local:HomeView}}">

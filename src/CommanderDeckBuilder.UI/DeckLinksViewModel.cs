@@ -27,8 +27,12 @@ public sealed record DeckSite(string Name, Uri Address, DeckListFormat Format, s
     public static DeckSite EdhPowerLevel { get; } =
         new("EDH Power Level", new Uri("https://edhpowerlevel.com/"), DeckListFormat.PlainText, "paste it on EDH Power Level");
 
+    /// \brief Gets mtgprint.net (prints proxies of the deck's cards).
+    public static DeckSite MtgPrint { get; } =
+        new("MTG Print", new Uri("https://mtgprint.net/"), DeckListFormat.PlainText, "paste it on MTG Print to print proxies");
+
     /// \brief Gets every site, in the order of the header buttons.
-    public static IReadOnlyList<DeckSite> All { get; } = [EdhPowerLevel];
+    public static IReadOnlyList<DeckSite> All { get; } = [EdhPowerLevel, MtgPrint];
 }
 
 /// \brief Takes the open deck to a site: the deck list is copied in the site's format and the site opens in the browser.

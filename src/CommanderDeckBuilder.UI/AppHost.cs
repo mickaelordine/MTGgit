@@ -68,6 +68,8 @@ public static class AppHost
         services.AddSingleton<HomeViewModel>();
         services.AddSingleton<IPlaytestSeedSource, RandomPlaytestSeedSource>();
         services.AddSingleton<PlaytestViewModel>();
+        services.AddSingleton<IHiddenGemSource, EmbeddedHiddenGemSource>();
+        services.AddSingleton<HiddenGemsViewModel>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<MainWindow>();
         return services.BuildServiceProvider();

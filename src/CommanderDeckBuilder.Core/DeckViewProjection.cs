@@ -40,11 +40,22 @@ public sealed class DeckViewProjection
     /// <summary>
     /// Groups cards by category or tags according to tag mode, in display order:
     /// categories Creature, Planeswalker, Battle, Artifact, Enchantment, Sorcery, Instant, Land, Other;
-    /// tags by name, then the untagged groups in category order.
+    /// tags by name, then the untagged groups in category order. Inside a group the cards follow the sort
+    /// (by default mana value, lowest first).
     /// </summary>
-    public IReadOnlyCollection<DeckViewGroup> GetGroups(Deck deck, bool tagsEnabled)
+    /// <param name="deck">The deck.</param>
+    /// <param name="tagsEnabled">True to group by tag, false by card type.</param>
+    /// <param name="sort">The order of the cards inside every group; null for <see cref="DeckCardSort.Default"/>.</param>
+    /// <param name="price">The price of an entry's selected printing (for the price order), or null.</param>
+    public IReadOnlyCollection<DeckViewGroup> GetGroups(
+        Deck deck,
+        bool tagsEnabled,
+        DeckCardSort? sort = null,
+        Func<DeckCardEntry, decimal?>? price = null)
     {
         ArgumentNullException.ThrowIfNull(deck);
+        var order = sort ?? DeckCardSort.Default;
+        DeckCardEntry[] InOrder(IEnumerable<DeckCardEntry> entries) => order.Apply(entries, price);
 
         // The Commander cards always form the first group, whatever the grouping mode (primary Commander first).
         var commanders = deck.Entries.Where(entry => entry.Zone == DeckZone.Commander).ToArray();
@@ -56,7 +67,7 @@ public sealed class DeckViewProjection
             return commanderGroup.Concat(others
                 .GroupBy(GetCategory)
                 .OrderBy(group => Array.IndexOf(DisplayOrder, group.Key))
-                .Select(group => new DeckViewGroup(group.Key, InCurveOrder(group)) { IsLand = group.Key == LandCategory }))
+                .Select(group => new DeckViewGroup(group.Key, InOrder(group)) { IsLand = group.Key == LandCategory }))
                 .ToArray();
         }
 
@@ -65,7 +76,7 @@ public sealed class DeckViewProjection
             .GroupBy(pair => (pair.Key, pair.UntaggedOrder))
             .OrderBy(group => group.Key.UntaggedOrder)
             .ThenBy(group => group.Key.Key, StringComparer.Ordinal)
-            .Select(group => new DeckViewGroup(group.Key.Key, InCurveOrder(group.Select(pair => pair.Entry)))
+            .Select(group => new DeckViewGroup(group.Key.Key, InOrder(group.Select(pair => pair.Entry)))
             {
                 Tag = group.Key.UntaggedOrder < 0 ? group.Key.Key : null,
                 IsLand = group.Key.UntaggedOrder == Array.IndexOf(DisplayOrder, LandCategory),
@@ -84,13 +95,6 @@ public sealed class DeckViewProjection
             return entry.Tags.Select(tag => (tag, -1, entry));
         }
     }
-
-    /// \brief Orders a group's cards from the lowest mana value to the highest, then by name.
-    private static DeckCardEntry[] InCurveOrder(IEnumerable<DeckCardEntry> entries) =>
-        entries.OrderBy(entry => entry.ManaValue)
-            .ThenBy(entry => entry.CardName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(entry => entry.SelectedPrintingScryfallId, StringComparer.Ordinal)
-            .ToArray();
 
     /// <summary>
     /// Filters deck entries by a normalized tag.

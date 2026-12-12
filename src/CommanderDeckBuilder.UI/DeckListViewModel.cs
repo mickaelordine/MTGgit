@@ -12,6 +12,8 @@ public sealed partial class DeckListViewModel : ObservableObject
 {
     private readonly Deck _deck;
     private readonly DeckViewProjection _projection = new();
+    private DeckCardSort _sort = DeckCardSort.Default;
+    private Func<DeckCardEntry, decimal?>? _price;
 
     /// <summary>
     /// Creates the deck-list view model over a deck.
@@ -52,6 +54,17 @@ public sealed partial class DeckListViewModel : ObservableObject
     /// </summary>
     public string Title => $"{Name} ({CardCount})";
 
+    /// \brief Orders the cards of every group, then rebuilds the groups.
+    /// \param sort The order.
+    /// \param price The price of an entry's printing (price order), or null.
+    public void SetOrder(DeckCardSort sort, Func<DeckCardEntry, decimal?>? price)
+    {
+        ArgumentNullException.ThrowIfNull(sort);
+        _sort = sort;
+        _price = price;
+        Refresh();
+    }
+
     /// <summary>
     /// Rebuilds the groups after the deck changed.
     /// </summary>
@@ -74,7 +87,7 @@ public sealed partial class DeckListViewModel : ObservableObject
     private IEnumerable<DeckViewGroup> BuildGroups()
     {
         var visible = ZoneEntries().ToHashSet();
-        return _projection.GetGroups(_deck, TagsEnabled && CanGroupByTag)
+        return _projection.GetGroups(_deck, TagsEnabled && CanGroupByTag, _sort, _price)
             .Select(group => group with { Entries = group.Entries.Where(visible.Contains).ToArray() })
             .Where(group => group.Entries.Count > 0);
     }

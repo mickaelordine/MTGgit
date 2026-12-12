@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace CommanderDeckBuilder.UI;
 
@@ -15,6 +16,7 @@ public sealed partial class ShellViewModel : ObservableObject
     /// \param catalogSync The startup Scryfall catalog sync.
     /// \param playtest The playtest table.
     /// \param updates The newer releases of the app (banner and version in the footer).
+    /// \param hiddenGems The Hidden Gems page.
     public ShellViewModel(
         HomeViewModel home,
         MainWindowViewModel builder,
@@ -22,8 +24,11 @@ public sealed partial class ShellViewModel : ObservableObject
         SettingsViewModel settings,
         CatalogSyncViewModel catalogSync,
         PlaytestViewModel playtest,
-        AppUpdateViewModel updates)
+        AppUpdateViewModel updates,
+        HiddenGemsViewModel hiddenGems)
     {
+        ArgumentNullException.ThrowIfNull(hiddenGems);
+        HiddenGems = hiddenGems;
         ArgumentNullException.ThrowIfNull(home);
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(session);
@@ -54,6 +59,9 @@ public sealed partial class ShellViewModel : ObservableObject
     /// \brief Gets the deck builder page.
     public MainWindowViewModel Builder { get; }
 
+    /// \brief Gets the Hidden Gems page (side bar).
+    public HiddenGemsViewModel HiddenGems { get; }
+
     /// \brief Gets the playtest table.
     public PlaytestViewModel Playtest { get; }
 
@@ -73,7 +81,41 @@ public sealed partial class ShellViewModel : ObservableObject
     /// \brief Gets whether the deck builder is shown (Commit button and save state in the footer).
     public bool IsBuilderShown => ReferenceEquals(CurrentPage, Builder);
 
-    partial void OnCurrentPageChanged(object? value) => OnPropertyChanged(nameof(IsBuilderShown));
+    /// \brief Gets whether the deck library is shown (side bar: Decks selected).
+    public bool IsDecksPageShown => ReferenceEquals(CurrentPage, Home);
+
+    /// \brief Gets whether the Hidden Gems page is shown (side bar: Hidden Gems selected).
+    public bool IsHiddenGemsPageShown => ReferenceEquals(CurrentPage, HiddenGems);
+
+    /// \brief Gets whether the side tab bar is shown: on the Home pages, not in the deck builder or the playtest.
+    public bool IsSideBarShown => IsDecksPageShown || IsHiddenGemsPageShown;
+
+    /// \brief Gets or sets whether the side bar stays wide with its labels (its ☰ toggle); it also widens on hover.
+    [ObservableProperty]
+    private bool _isSideBarExpanded;
+
+    partial void OnCurrentPageChanged(object? value)
+    {
+        OnPropertyChanged(nameof(IsBuilderShown));
+        OnPropertyChanged(nameof(IsDecksPageShown));
+        OnPropertyChanged(nameof(IsHiddenGemsPageShown));
+        OnPropertyChanged(nameof(IsSideBarShown));
+    }
+
+    [RelayCommand]
+    private void ToggleSideBar() => IsSideBarExpanded = !IsSideBarExpanded;
+
+    /// \brief Side bar: the deck library.
+    [RelayCommand]
+    private void ShowDecks() => CurrentPage = Home;
+
+    /// \brief Side bar: the Hidden Gems page (read on first visit; the button stays usable while pictures load).
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task ShowHiddenGemsAsync()
+    {
+        CurrentPage = HiddenGems;
+        return HiddenGems.LoadAsync();
+    }
 
     private void ShowPlaytest()
     {

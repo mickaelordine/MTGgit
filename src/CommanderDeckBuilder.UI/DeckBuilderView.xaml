@@ -92,14 +92,15 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center"
-                             Fill="{DynamicResource ViolationBrush}"
-                             ToolTip="Color Identity Violation: Card colors exceed Commander's Color Identity"
-                             Visibility="{Binding HasColorIdentityViolation, Converter={StaticResource BoolToVisibility}}" />
-                    <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center"
-                             Fill="{DynamicResource WarningBrush}"
-                             ToolTip="Exceeds the copy limit"
-                             Visibility="{Binding HasCopyLimitViolation, Converter={StaticResource BoolToVisibility}}" />
+                    <!-- Warning symbols: red = outside the Commander's identity, yellow = beyond the copy limit. -->
+                    <TextBlock DockPanel.Dock="Left" Text="⚠" FontSize="14" FontWeight="Bold" Margin="0,0,6,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource ViolationBrush}"
+                               ToolTip="Color Identity Violation: Card colors exceed Commander's Color Identity"
+                               Visibility="{Binding HasColorIdentityViolation, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock DockPanel.Dock="Left" Text="⚠" FontSize="14" FontWeight="Bold" Margin="0,0,6,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource WarningBrush}"
+                               ToolTip="Exceeds the copy limit"
+                               Visibility="{Binding HasCopyLimitViolation, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock Text="{Binding Quantity}" Width="26" VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
                                Foreground="{DynamicResource ThemeAccentBrush}" />
                     <TextBlock Text="{Binding CardName}" VerticalAlignment="Center" FontSize="14"
@@ -179,18 +180,26 @@
                 </Grid>
                 <Button DockPanel.Dock="Left" Content="← Decks" VerticalAlignment="Center" Margin="0,0,16,0"
                         ToolTip="Back to the deck list" Command="{Binding BackToDecksCommand}" />
-                <Button DockPanel.Dock="Right" Content="Export…" VerticalAlignment="Center" Margin="0,0,12,0"
-                        ToolTip="Copy the deck as Moxfield or plain text" Command="{Binding ExportCommand}" />
-                <Button DockPanel.Dock="Right" Content="▶ Playtest" VerticalAlignment="Center" Margin="0,0,12,0" FontWeight="SemiBold"
-                        ToolTip="Goldfish this deck: draw a hand, mulligan, play turns" Command="{Binding PlaytestCommand}" />
-                <!-- Deck links: the deck list is copied in the site's format and the site opens, ready for a paste. -->
-                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,12,0">
+                <!-- Deck actions: one row of same-height buttons aligned on top; MTG Print sits under EDH Power Level.
+                     The deck links copy the deck list in the site's format and open the site, ready for a paste. -->
+                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,4,0">
                     <StackPanel Orientation="Horizontal">
-                        <Button Content="EDH Power Level ↗"
-                                ToolTip="Copy the deck list and open edhpowerlevel.com, where you paste it"
-                                Command="{Binding Links.OpenCommand}" CommandParameter="{x:Static local:DeckSite.EdhPowerLevel}" />
+                        <StackPanel>
+                            <Button Style="{StaticResource HeaderAction}" Content="EDH Power Level ↗"
+                                    ToolTip="Copy the deck list and open edhpowerlevel.com, where you paste it"
+                                    Command="{Binding Links.OpenCommand}" CommandParameter="{x:Static local:DeckSite.EdhPowerLevel}" />
+                            <Button Style="{StaticResource HeaderAction}" Content="MTG Print ↗" Margin="0,6,8,0"
+                                    ToolTip="Copy the deck list and open mtgprint.net, where you paste it to print proxies"
+                                    Command="{Binding Links.OpenCommand}" CommandParameter="{x:Static local:DeckSite.MtgPrint}" />
+                        </StackPanel>
+                        <Button Style="{StaticResource HeaderAction}" Content="▶ Playtest" FontWeight="SemiBold"
+                                ToolTip="Goldfish this deck: draw a hand, mulligan, play turns" Command="{Binding PlaytestCommand}" />
+                        <Button Style="{StaticResource HeaderAction}" Content="Bulk add…" Command="{Binding BulkAddCommand}"
+                                ToolTip="Paste a card list (e.g. from EDHREC) into the zone being shown" />
+                        <Button Style="{StaticResource HeaderAction}" Content="Export…"
+                                ToolTip="Copy the deck as Moxfield or plain text" Command="{Binding ExportCommand}" />
                     </StackPanel>
-                    <TextBlock Text="{Binding Links.Status}" FontSize="12" Margin="0,4,0,0" MaxWidth="280" TextWrapping="Wrap"
+                    <TextBlock Text="{Binding Links.Status}" FontSize="12" Margin="0,4,0,0" MaxWidth="420" TextWrapping="Wrap"
                                Foreground="{DynamicResource WindowForegroundBrush}" Opacity="0.85" />
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
@@ -340,7 +349,14 @@
             <Border Grid.Column="0" Style="{StaticResource PanelBorder}" Margin="0,0,12,0">
                 <!-- The card under the mouse and, under it, the price of that printing. -->
                 <StackPanel>
-                    <Image Source="{Binding Preview.SelectedPrintingImagePath}" Stretch="Uniform" />
+                    <!-- A double-faced card: the ⟳ button in the corner turns it over. -->
+                    <Grid>
+                        <Image Source="{Binding Preview.SelectedPrintingImagePath}" Stretch="Uniform" />
+                        <Button Content="⟳" Command="{Binding Preview.FlipCommand}" FontSize="20" FontWeight="Bold"
+                                Width="40" Height="40" Margin="0,8,8,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                ToolTip="Turn the card over (double-faced card)"
+                                Visibility="{Binding Preview.HasBackFace, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
                     <TextBlock Text="{Binding Preview.PriceText}" FontSize="16" FontWeight="SemiBold" Margin="4,10,4,0"
                                HorizontalAlignment="Center" Foreground="{DynamicResource WindowForegroundBrush}" ToolTip="Market price of this printing (last catalog sync)" />
                 </StackPanel>
@@ -385,8 +401,15 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="1">
                         <TextBlock Text="{Binding Zones.ErrorMessage}" Margin="0,0,12,0" VerticalAlignment="Center"
                                    FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
-                        <Button Content="Bulk add…" Command="{Binding BulkAddCommand}" Margin="0,0,8,0" VerticalAlignment="Center"
-                                ToolTip="Paste a card list (e.g. from EDHREC) into the zone being shown" />
+                        <!-- Card order inside every group: mana value, name or price; the arrow flips the direction. -->
+                        <TextBlock Text="Order by" VerticalAlignment="Center" Margin="0,0,6,0"
+                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                        <ComboBox ItemsSource="{Binding Zones.SortOptions}" SelectedValue="{Binding Zones.SortOrder}"
+                                  SelectedValuePath="Order" DisplayMemberPath="Label" Width="120" VerticalAlignment="Center"
+                                  ToolTip="Order the cards of every group" />
+                        <Button Content="{Binding Zones.SortDirectionSymbol}" Command="{Binding Zones.ToggleSortDirectionCommand}"
+                                FontWeight="Bold" MinWidth="34" Margin="4,0,12,0" VerticalAlignment="Center"
+                                ToolTip="Ascending (↑) or descending (↓); cards without a price always go last" />
                         <ToggleButton Content="#  Group by tag" IsChecked="{Binding Zones.TagsEnabled}" Style="{StaticResource AccentToggle}"
                                       Visibility="{Binding Zones.CanGroupByTag, Converter={StaticResource BoolToVisibility}}"
                                       ToolTip="Group the cards by #tag instead of by card type" />

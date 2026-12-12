@@ -43,7 +43,7 @@ internal sealed class FakePrintingService : IPrintingService
 {
     public Dictionary<Guid, List<CardPrinting>> Printings { get; } = [];
 
-    public CardPrinting Add(CardSearchResult card, string setCode, string collectorNumber, DateOnly releasedAt, CardPrice price = default)
+    public CardPrinting Add(CardSearchResult card, string setCode, string collectorNumber, DateOnly releasedAt, CardPrice price = default, bool doubleFaced = false)
     {
         var printing = new CardPrinting(
             Cards.GuidFor($"{card.Name}|{setCode}|{collectorNumber}"),
@@ -53,7 +53,8 @@ internal sealed class FakePrintingService : IPrintingService
             releasedAt,
             $"https://cards.test/{setCode}/{collectorNumber}.jpg",
             null,
-            price);
+            price,
+            doubleFaced ? $"https://cards.test/{setCode}/{collectorNumber}-back.jpg" : null);
         var oracleId = Guid.Parse(card.OracleId);
         if (!Printings.TryGetValue(oracleId, out var list))
         {
@@ -65,8 +66,15 @@ internal sealed class FakePrintingService : IPrintingService
         return printing;
     }
 
+    public Exception? PricesFailure { get; set; }
+
     public Task<IReadOnlyDictionary<Guid, CardPrice>> GetPricesAsync(IEnumerable<Guid> scryfallIds)
     {
+        if (PricesFailure is not null)
+        {
+            return Task.FromException<IReadOnlyDictionary<Guid, CardPrice>>(PricesFailure);
+        }
+
         var wanted = scryfallIds.ToHashSet();
         IReadOnlyDictionary<Guid, CardPrice> prices = Printings.Values.SelectMany(list => list)
             .Where(printing => wanted.Contains(printing.ScryfallId))
@@ -116,7 +124,17 @@ internal sealed class FakeImageCacheService : IImageCacheService
             : Task.FromResult(PathFor(scryfallId));
     }
 
+    public Task<string> GetBackImagePathAsync(Guid scryfallId, Uri imageUri, CancellationToken cancellationToken = default)
+    {
+        Requests.Add(scryfallId);
+        return Fails
+            ? Task.FromException<string>(new System.Net.Http.HttpRequestException("offline"))
+            : Task.FromResult(BackPathFor(scryfallId));
+    }
+
     public static string PathFor(Guid scryfallId) => $"cache-{scryfallId:N}.jpg";
+
+    public static string BackPathFor(Guid scryfallId) => $"cache-{scryfallId:N}-back.jpg";
 }
 
 /// \brief Well-known cards used by the UI tests.
@@ -289,6 +307,10 @@ internal sealed class UiHarness
 
     public FakeBrowser Browser { get; } = new();
 
+    public FakeHiddenGemSource HiddenGemSource { get; } = new();
+
+    public HiddenGemsViewModel CreateHiddenGems() => new(HiddenGemSource, Catalog, ImageCache);
+
     public FakeSeedSource Seeds { get; } = new();
 
     public FakeDeckTokenCatalog Tokens { get; } = new();
@@ -301,7 +323,7 @@ internal sealed class UiHarness
     {
         var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck, () => ImportDeckDialog ?? CreateImportDeck()), CreateMainViewModel(), Session,
             new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()), CreatePlaytest(),
-            new AppUpdateViewModel(new FakeAppUpdateService()));
+            new AppUpdateViewModel(new FakeAppUpdateService()), CreateHiddenGems());
         if (start)
         {
             shell.Start();
@@ -311,7 +333,7 @@ internal sealed class UiHarness
     }
 
     public DeckZonesViewModel CreateZones() =>
-        new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache), new TagColorBook(TagColors), Clipboard);
+        new(Session, Dialogs, () => new PrintingSelectorViewModel(Printings, ImageCache), new TagColorBook(TagColors), Clipboard, Printings);
 
     public CardSearchViewModel CreateCardSearch() => new(Session, Search, Printings, Dialogs, Time);
 
@@ -551,5 +573,21 @@ internal sealed class FakeDeckTokenCatalog : IDeckTokenCatalog
         }
 
         return Fails ? throw new InvalidOperationException("catalog unavailable") : found;
+    }
+}
+
+/// \brief Hidden gems fake: the gems a test sets, or a failure.
+internal sealed class FakeHiddenGemSource : IHiddenGemSource
+{
+    public HiddenGemCollection Gems { get; set; } = HiddenGemCollection.Empty;
+
+    public Exception? Failure { get; set; }
+
+    public int Loads { get; private set; }
+
+    public Task<HiddenGemCollection> LoadAsync(CancellationToken cancellationToken = default)
+    {
+        Loads++;
+        return Failure is null ? Task.FromResult(Gems) : Task.FromException<HiddenGemCollection>(Failure);
     }
 }

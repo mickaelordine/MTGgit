@@ -28,6 +28,7 @@ public interface IPrintingService
 /// <summary>
 /// Represents one released printing of an Oracle card.
 /// </summary>
+/// <param name="BackImageUriNormal">The picture of the back face of a double-faced card, or null for a card with one picture.</param>
 public sealed record CardPrinting(
     Guid ScryfallId,
     string SetCode,
@@ -36,4 +37,5 @@ public sealed record CardPrinting(
     DateOnly? ReleasedAt,
     string? ImageUriNormal,
     string? ImageUriArtCrop,
-    CardPrice Price = default);
+    CardPrice Price = default,
+    string? BackImageUriNormal = null);
