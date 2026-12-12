@@ -140,7 +140,8 @@ public sealed class ScryfallSyncService : IScryfallSyncService
         return updatedAt;
     }
 
-    /// \brief Maps parsed deck cards and tokens (skipping other non-deck objects) while reporting the number processed.
+    /// \brief Maps parsed deck cards with a price and tokens (skipping unpriced printings and other non-deck objects)
+    /// while reporting the number processed.
     /// \param cards The asynchronous source-card sequence.
     /// \param progress The optional progress receiver.
     /// \param totalBytes The HTTP content length, when known.
@@ -157,7 +158,7 @@ public sealed class ScryfallSyncService : IScryfallSyncService
         {
             count++;
             progress?.Report(new SyncProgress(count, totalBytes));
-            if (ScryfallCardMapper.IsDeckCard(card))
+            if (ScryfallCardMapper.IsDeckCard(card) && ScryfallCardMapper.IsPriced(card))
             {
                 yield return ScryfallCardMapper.Map(card);
             }

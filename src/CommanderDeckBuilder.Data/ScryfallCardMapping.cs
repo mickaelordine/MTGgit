@@ -131,6 +131,15 @@ public static class ScryfallCardMapper
             && !string.IsNullOrEmpty(ResolveOracleId(source));
     }
 
+    /// \brief Decides whether a printing has a market price (Magic Arena and other digital-only printings have none).
+    /// \param source The Scryfall card document.
+    /// \return True when the printing has a euro or a dollar price.
+    public static bool IsPriced(ScryfallCardDocument source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return source.PriceEur is not null || source.PriceUsd is not null;
+    }
+
     /// \brief Decides whether a Scryfall object is a token.
     /// \param source The Scryfall card document.
     /// \return True for the token layouts.

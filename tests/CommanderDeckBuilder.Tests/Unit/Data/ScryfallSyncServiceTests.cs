@@ -83,7 +83,8 @@ public sealed class Slice5ScryfallSyncServiceTests
                 "set": "lea",
                 "set_name": "Limited Edition Alpha",
                 "collector_number": "161",
-                "rarity": "common"
+                "rarity": "common",
+                "prices": { "eur": "1.00" }
               },
               {
                 "oracle_id": "oracle-treasure",
@@ -112,6 +113,46 @@ public sealed class Slice5ScryfallSyncServiceTests
         Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM OracleCards"));
         Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM CardPrintings"));
         Assert.Equal("Lightning Bolt", connection.ExecuteScalar<string>("SELECT Name FROM OracleCards"));
+    }
+
+    [Fact]
+    public async Task Sync_leaves_out_the_printings_without_a_price()
+    {
+        using var fixture = new StorageFixture();
+        fixture.Initializer.Initialize();
+        using var httpClient = new HttpClient(new BulkStubHandler("""
+            [
+              {
+                "oracle_id": "oracle-bolt", "name": "Lightning Bolt", "layout": "normal", "type_line": "Instant",
+                "color_identity": ["R"], "id": "card-bolt-paper", "set": "lea", "set_name": "Limited Edition Alpha",
+                "collector_number": "161", "rarity": "common", "prices": { "eur": "300.00", "usd": null }
+              },
+              {
+                "oracle_id": "oracle-bolt", "name": "Lightning Bolt", "layout": "normal", "type_line": "Instant",
+                "color_identity": ["R"], "id": "card-bolt-arena", "set": "sta", "set_name": "Strixhaven Mystical Archive",
+                "collector_number": "42", "rarity": "uncommon", "prices": { "eur": null, "usd": null }
+              },
+              {
+                "oracle_id": "oracle-alchemy", "name": "A-Alchemy Card", "layout": "normal", "type_line": "Instant",
+                "color_identity": ["U"], "id": "card-alchemy", "set": "ymid", "set_name": "Alchemy: Innistrad",
+                "collector_number": "1", "rarity": "rare", "prices": { "eur": null, "usd": null }
+              },
+              {
+                "oracle_id": "oracle-treasure", "name": "Treasure", "layout": "token", "type_line": "Token Artifact — Treasure",
+                "color_identity": [], "id": "card-treasure", "set": "tlci", "set_name": "The Lost Caverns of Ixalan Tokens",
+                "collector_number": "21", "rarity": "common"
+              }
+            ]
+            """));
+        var service = new ScryfallSyncService(fixture.Paths, new ScryfallBulkMetadataClient(httpClient), httpClient);
+
+        await service.SynchronizeAsync();
+
+        using var connection = new SqliteConnection(fixture.Paths.ConnectionString);
+        connection.Open();
+        Assert.Equal(["Lightning Bolt"], connection.Query<string>("SELECT Name FROM OracleCards").ToArray());
+        Assert.Equal(["card-bolt-paper"], connection.Query<string>("SELECT ScryfallId FROM CardPrintings").ToArray());
+        Assert.Equal(1, connection.ExecuteScalar<int>("SELECT COUNT(*) FROM Tokens"));
     }
 
     [Fact]
@@ -194,7 +235,8 @@ public sealed class Slice5ScryfallSyncServiceTests
             "set": "abc",
             "set_name": "Example Set",
             "collector_number": "1",
-            "rarity": "rare"
+            "rarity": "rare",
+            "prices": { "eur": "1.00" }
           },
           {
             "oracle_id": "oracle-background-commander",
@@ -206,7 +248,8 @@ public sealed class Slice5ScryfallSyncServiceTests
             "set": "abc",
             "set_name": "Example Set",
             "collector_number": "2",
-            "rarity": "rare"
+            "rarity": "rare",
+            "prices": { "eur": "1.00" }
           }
         ]
         """;
@@ -229,7 +272,8 @@ public sealed class Slice5ScryfallSyncServiceTests
                 "set": "abc",
                 "set_name": "Example Set",
                 "collector_number": "1",
-                "rarity": "common"
+                "rarity": "common",
+                "prices": { "eur": "1.00" }
               }
             ]
             """;

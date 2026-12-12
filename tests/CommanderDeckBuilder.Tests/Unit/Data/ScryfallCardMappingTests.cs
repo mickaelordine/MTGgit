@@ -128,6 +128,26 @@ public sealed class Slice1ScryfallCardMappingTests
     }
 
     [Theory]
+    [InlineData(null, null, false)]   // Magic Arena / Alchemy printings: no market price at all
+    [InlineData("0.25", null, true)]
+    [InlineData(null, "0.30", true)]
+    [InlineData("0.25", "0.30", true)]
+    public void Only_a_printing_with_a_euro_or_dollar_price_is_priced(string? eur, string? usd, bool expected)
+    {
+        var source = new ScryfallCardDocument
+        {
+            OracleId = "oracle-1",
+            Name = "Lightning Bolt",
+            Layout = "normal",
+            ScryfallId = "card-1",
+            PriceEur = eur is null ? null : decimal.Parse(eur, System.Globalization.CultureInfo.InvariantCulture),
+            PriceUsd = usd is null ? null : decimal.Parse(usd, System.Globalization.CultureInfo.InvariantCulture),
+        };
+
+        Assert.Equal(expected, ScryfallCardMapper.IsPriced(source));
+    }
+
+    [Theory]
     [InlineData(false, null, false)]          // no top-level id and no faces
     [InlineData(true, "oracle-adrix", true)]  // reversible card: id only on its face
     [InlineData(true, "", false)]             // a face exists but carries no id either
