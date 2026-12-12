@@ -350,11 +350,12 @@
             <Border Grid.Column="0" Style="{StaticResource PanelBorder}" Margin="0,0,12,0">
                 <!-- The card under the mouse and, under it, the price of that printing. -->
                 <StackPanel>
-                    <!-- A double-faced card: the ⟳ button in the corner turns it over. -->
-                    <Grid>
+                    <!-- A double-faced card: the round refresh button in the card's top-right corner turns it over.
+                         The grid hugs the picture (centered), so the button sits on the card, not on the empty panel. -->
+                    <Grid HorizontalAlignment="Center">
                         <Image Source="{Binding Preview.SelectedPrintingImagePath}" Stretch="Uniform" local:RoundedClip.CornerRadius="14" />
-                        <Button Content="⟳" Command="{Binding Preview.FlipCommand}" FontSize="20" FontWeight="Bold"
-                                Width="40" Height="40" Margin="0,8,8,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        <Button Style="{StaticResource FlipButton}" Command="{Binding Preview.FlipCommand}"
+                                Margin="0,12,12,0" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 ToolTip="Turn the card over (double-faced card)"
                                 Visibility="{Binding Preview.HasBackFace, Converter={StaticResource BoolToVisibility}}" />
                     </Grid>

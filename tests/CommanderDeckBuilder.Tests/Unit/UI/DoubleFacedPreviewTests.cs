@@ -82,7 +82,26 @@ public sealed class DoubleFacedPreviewTests
         var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
 
         var flip = Assert.Single(view.Descendants(Presentation + "Button"), button => (string?)button.Attribute("Command") == "{Binding Preview.FlipCommand}");
-        Assert.Equal("⟳", (string?)flip.Attribute("Content"));
+        Assert.Equal("{StaticResource FlipButton}", (string?)flip.Attribute("Style"));
         Assert.Equal("{Binding Preview.HasBackFace, Converter={StaticResource BoolToVisibility}}", (string?)flip.Attribute("Visibility"));
+    }
+
+    [Fact]
+    public void TheFlipButtonIsARoundButtonWithACenteredRefreshIcon()
+    {
+        var controls = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/Themes/Controls.xaml"));
+        var style = Assert.Single(controls.Descendants(Presentation + "Style"),
+            element => element.Attributes().Any(attribute => attribute.Name.LocalName == "Key" && attribute.Value == "FlipButton"));
+        var setters = style.Elements(Presentation + "Setter").ToDictionary(setter => (string)setter.Attribute("Property")!, setter => (string?)setter.Attribute("Value"));
+
+        // Refresh (U+E72C) from Segoe Fluent Icons: a symmetric glyph, centered in a 40 px circle with no padding.
+        Assert.Equal("\uE72C", (string?)setters["Content"]);
+        Assert.Equal("{StaticResource IconFont}", setters["FontFamily"]);
+        Assert.Equal("0", setters["Padding"]);
+        Assert.Equal("40", setters["Width"]);
+        Assert.Equal("40", setters["Height"]);
+        Assert.Equal("Center", setters["HorizontalContentAlignment"]);
+        Assert.Equal("Center", setters["VerticalContentAlignment"]);
+        Assert.Contains(style.Descendants(Presentation + "Border"), border => (string?)border.Attribute("CornerRadius") == "20");
     }
 }
