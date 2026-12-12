@@ -65,14 +65,14 @@ internal sealed class SearchStorageFixture : IDisposable
         }
     }
 
-    public void InsertPrinting(string oracleId, string scryfallId, string setCode, string collectorNumber, string? releasedAt)
+    public void InsertPrinting(string oracleId, string scryfallId, string setCode, string collectorNumber, string? releasedAt, string? priceEur = null, string? priceUsd = null)
     {
         using var connection = new SqliteConnection(Paths.ConnectionString);
         connection.Open();
         connection.Execute(
             """
-            INSERT INTO CardPrintings (ScryfallId, OracleId, SetCode, SetName, CollectorNumber, Rarity, ReleasedAt, ImageUriNormal)
-            VALUES (@ScryfallId, @OracleId, @SetCode, @SetName, @CollectorNumber, 'rare', @ReleasedAt, @Image)
+            INSERT INTO CardPrintings (ScryfallId, OracleId, SetCode, SetName, CollectorNumber, Rarity, ReleasedAt, ImageUriNormal, PriceEur, PriceUsd)
+            VALUES (@ScryfallId, @OracleId, @SetCode, @SetName, @CollectorNumber, 'rare', @ReleasedAt, @Image, @PriceEur, @PriceUsd)
             """,
             new
             {
@@ -82,7 +82,9 @@ internal sealed class SearchStorageFixture : IDisposable
                 SetName = setCode + " set",
                 CollectorNumber = collectorNumber,
                 ReleasedAt = releasedAt,
-                Image = $"https://cards.test/{setCode}/{collectorNumber}.jpg"
+                Image = $"https://cards.test/{setCode}/{collectorNumber}.jpg",
+                PriceEur = priceEur,
+                PriceUsd = priceUsd,
             });
     }
 

@@ -30,6 +30,18 @@ public sealed class CommanderCardTests
     }
 
     [Fact]
+    public async Task ANewDeckListsItsCommanderInItsCheapestPrinting()
+    {
+        var harness = new UiHarness();
+        var cheapest = harness.Printings.Add(Cards.Krenko, "M13", "141", new DateOnly(2012, 7, 13), new CardPrice(0.30m, null));
+        harness.Printings.Add(Cards.Krenko, "RVR", "125", new DateOnly(2024, 1, 12), new CardPrice(0.90m, null));
+
+        await harness.Session.CreateDeckAsync("Goblins", Cards.Krenko, null);
+
+        Assert.Equal(cheapest.ScryfallId.ToString("D"), Assert.Single(harness.Session.Deck!.Entries).SelectedPrintingScryfallId);
+    }
+
+    [Fact]
     public async Task ACommanderWithoutAKnownPrintingStillStartsTheDeck()
     {
         var harness = new UiHarness();

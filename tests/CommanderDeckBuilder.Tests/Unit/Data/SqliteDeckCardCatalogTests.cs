@@ -46,6 +46,20 @@ public sealed class SqliteDeckCardCatalogTests
     }
 
     [Fact]
+    public async Task ANameFindsTheCardInItsCheapestPrinting()
+    {
+        using var fixture = Catalog();
+        fixture.InsertPrinting(SolRing, "10000000-0000-0000-0000-0000000000c1", "SLD", "1", "2024-05-01", priceEur: null, priceUsd: null);
+        fixture.InsertPrinting(SolRing, "10000000-0000-0000-0000-0000000000c2", "PLST", "2", "2022-01-01", priceEur: "12.50");
+        fixture.InsertPrinting(SolRing, "10000000-0000-0000-0000-0000000000c3", "C20", "3", "2020-04-17", priceEur: "2.50");
+        fixture.InsertPrinting(SolRing, "10000000-0000-0000-0000-0000000000c4", "C19", "4", "2019-08-23", priceUsd: "0.90");
+
+        var found = await new SqliteDeckCardCatalog(fixture.Paths).FindByNameAsync("Sol Ring");
+
+        Assert.Equal("C19", found?.Printing.SetCode);
+    }
+
+    [Fact]
     public async Task NamesMatchWithoutAccentsAndBySingleFace()
     {
         using var fixture = Catalog();

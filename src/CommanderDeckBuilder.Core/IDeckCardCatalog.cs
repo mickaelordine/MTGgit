@@ -18,6 +18,6 @@ public interface IDeckCardCatalog
     /// \brief Finds a card by its exact name (accents and case ignored; one face of a two-faced card is enough).
     /// \param name The card name.
     /// \param cancellationToken Cancels the lookup.
-    /// \return The card in its latest printing, or null when it is unknown or has no printing.
+    /// \return The card in its cheapest printing (see CheapestPrinting), or null when it is unknown or has no printing.
     Task<CatalogCard?> FindByNameAsync(string name, CancellationToken cancellationToken = default);
 }

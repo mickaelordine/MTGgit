@@ -85,6 +85,18 @@ public sealed class CardSearchViewModelTests
     }
 
     [Fact]
+    public async Task AddingAResultPutsItsCheapestPrintingInTheMainboard()
+    {
+        var (harness, search) = await OpenDeckAsync();
+        var cheapest = harness.Printings.Add(SolRing, "LEA", "270", new DateOnly(1993, 8, 5), new CardPrice(0.80m, null));
+        harness.Printings.Add(SolRing, "CMM", "214", new DateOnly(2023, 8, 4), new CardPrice(1.20m, null));
+
+        await search.AddCommand.ExecuteAsync(SolRing);
+
+        Assert.Equal(cheapest.ScryfallId.ToString("D"), Assert.Single(harness.Session.Deck!.Entries).SelectedPrintingScryfallId);
+    }
+
+    [Fact]
     public async Task AddingAResultPutsItsLatestPrintingInTheMainboard()
     {
         var (harness, search) = await OpenDeckAsync();

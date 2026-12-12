@@ -26,7 +26,8 @@ public sealed class SqliteDeckCardCatalog : IDeckCardCatalog
         LIMIT 1
         """;
 
-    /// \brief Finds the latest printing of a card by name (whole name first, then one face).
+    /// \brief Finds the cheapest printing of a card by name (whole name first, then one face), as CheapestPrinting does:
+    ///        euro price, else dollar price, unpriced last, then newest.
     /// \details The names are matched on OracleCards first; CROSS JOIN keeps that order (SQLite never reorders it), so
     ///          only the printings of the matching cards are read, through IX_CardPrintings_OracleId. Left to the
     ///          planner, the query scanned every printing (~0.9 s per line on a full catalog).
@@ -43,7 +44,10 @@ public sealed class SqliteDeckCardCatalog : IDeckCardCatalog
         FROM Matches
         CROSS JOIN CardPrintings ON CardPrintings.OracleId = Matches.OracleId
         JOIN OracleCards ON OracleCards.OracleId = Matches.OracleId
-        ORDER BY Matches.IsExact DESC, CardPrintings.ReleasedAt DESC, CardPrintings.ScryfallId ASC
+        ORDER BY Matches.IsExact DESC,
+                 COALESCE(CardPrintings.PriceEur, CardPrintings.PriceUsd) IS NULL,
+                 CAST(COALESCE(CardPrintings.PriceEur, CardPrintings.PriceUsd) AS REAL),
+                 CardPrintings.ReleasedAt DESC, CardPrintings.ScryfallId ASC
         LIMIT 1
         """;
 

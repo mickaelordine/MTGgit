@@ -65,7 +65,7 @@ public sealed class DeckSession
     public ColorIdentity EffectiveColorIdentity => Deck?.EffectiveColorIdentity ?? ColorIdentity.Parse(string.Empty);
 
     /// \brief Starts a new deck led by the chosen Commander(s); it is saved right away.
-    /// \details Each Commander is also a card of the deck (Commander zone) in its newest printing;
+    /// \details Each Commander is also a card of the deck (Commander zone) in its cheapest printing;
     ///          a Commander without any known printing leads the deck without being listed.
     /// \param name The deck name (trimmed).
     /// \param primary The primary Commander.
@@ -76,11 +76,9 @@ public sealed class DeckSession
         var deck = CommanderPairing.CreateDeck(primary, secondary);
         foreach (var commander in new[] { primary, secondary }.OfType<CardSearchResult>())
         {
-            var printings = await _printings.GetPrintingsForCardAsync(Guid.Parse(commander.OracleId));
-            if (printings.Count > 0)
+            if (CheapestPrinting.Of(await _printings.GetPrintingsForCardAsync(Guid.Parse(commander.OracleId))) is { } cheapest)
             {
-                // IPrintingService returns printings newest first.
-                deck.AddCard(commander.OracleId, printings[0].ScryfallId.ToString("D"), DeckZone.Commander, oracleCard: OracleCard.From(commander));
+                deck.AddCard(commander.OracleId, cheapest.ScryfallId.ToString("D"), DeckZone.Commander, oracleCard: OracleCard.From(commander));
             }
         }
 

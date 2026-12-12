@@ -94,15 +94,14 @@ public sealed partial class CardSearchViewModel : ObservableObject
             return;
         }
 
-        var printings = await _printings.GetPrintingsForCardAsync(Guid.Parse(card.OracleId));
-        if (printings.Count == 0)
+        var cheapest = CheapestPrinting.Of(await _printings.GetPrintingsForCardAsync(Guid.Parse(card.OracleId)));
+        if (cheapest is null)
         {
             StatusMessage = $"{card.Name} has no known printing and cannot be added.";
             return;
         }
 
-        var latest = printings[0]; // IPrintingService returns printings newest first.
-        _session.AddToMainboard(card, latest, count);
+        _session.AddToMainboard(card, cheapest, count);
 
         StatusMessage = null;
         Query = string.Empty; // closes the results list (an empty query clears the results).

@@ -21,7 +21,7 @@ public sealed record ResolvedDeckListLine(DeckListLine Line, CatalogCard Card);
 public sealed record DeckBulkAddResult(int CardsAdded, IReadOnlyList<DeckListProblem> Problems);
 
 /// \brief Builds a deck from a pasted plain-text or Moxfield list (#7).
-/// \details Each line resolves by (SET) collector number first, then by exact name in its latest printing.
+/// \details Each line resolves by (SET) collector number first, then by exact name in its cheapest printing.
 ///          The Commander is the "Commander:" section, or else the first line (and the second when it pairs).
 ///          Bad lines are reported, never thrown; the deck's own rules (Commander zone, red dot) apply as usual.
 public sealed class DeckImportService
