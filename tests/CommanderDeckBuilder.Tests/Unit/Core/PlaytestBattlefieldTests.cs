@@ -29,6 +29,29 @@ public sealed class PlaytestBattlefieldTests
     }
 
     [Fact]
+    public void ADoubleFacedCardCanBeTransformedAndBackWithALogLineAndAnUndoStep()
+    {
+        var (game, id) = WithPermanent();
+
+        var transformed = game.Transform(id);
+
+        Assert.True(Card(transformed, id).Transformed);
+        Assert.EndsWith($"transformed {Card(game, id).Card.Name}", transformed.Log[^1]);
+        Assert.False(Card(transformed.Transform(id), id).Transformed);
+        Assert.False(Card(transformed.Undo(), id).Transformed);
+    }
+
+    [Fact]
+    public void ATransformedCardIsBackOnItsFrontFaceWhenItLeavesTheBattlefield()
+    {
+        var (game, id) = WithPermanent();
+
+        var inHand = game.Transform(id).MoveCard(id, PlaytestZone.Hand);
+
+        Assert.False(Card(inHand, id).Transformed);
+    }
+
+    [Fact]
     public void CountersAddUpByType()
     {
         var (game, id) = WithPermanent();

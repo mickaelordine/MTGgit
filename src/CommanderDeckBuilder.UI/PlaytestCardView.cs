@@ -4,7 +4,7 @@ namespace CommanderDeckBuilder.UI;
 
 /// \brief A card as the playtest table shows it: the game's copy plus its picture.
 /// \param Card The copy in the game.
-/// \param ImagePath The cached picture of its printing, or null.
+/// \param ImagePath The cached picture of the face it shows (the back of a transformed card), or null.
 /// \param IsMarkedForBottom Whether it is chosen to go to the bottom when the hand is kept.
 /// \param IsSelected Whether it is in the selection of the battlefield (actions on it act on every selected card).
 public sealed record PlaytestCardView(PlaytestCard Card, string? ImagePath, bool IsMarkedForBottom = false, bool IsSelected = false)
@@ -29,6 +29,9 @@ public sealed record PlaytestCardView(PlaytestCard Card, string? ImagePath, bool
 
     /// \brief Gets the plain counters (bottom-left, as a bare number), or null without any.
     public PlaytestCounterView? Counter => CounterOf(PlaytestCounterView.Plain);
+
+    /// \brief Gets whether the card is double-faced with a back picture (the menu offers "Transform").
+    public bool CanTransform { get; init; }
 
     /// \brief Gets whether the card can get counters (battlefield cards only).
     public bool CanHaveCounters => Card.Position is not null;

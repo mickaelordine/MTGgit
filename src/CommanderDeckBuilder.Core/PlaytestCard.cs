@@ -30,6 +30,10 @@ public sealed record PlaytestCard
     /// \brief Gets whether the card is face down (e.g. exiled face down).
     public bool FaceDown { get; internal init; }
 
+    /// \brief Gets whether a double-faced card shows its back face (transformed); it is back on its front face once it
+    ///        leaves the battlefield.
+    public bool Transformed { get; internal init; }
+
     /// \brief Gets where the card is on the battlefield table (null in any other zone).
     public PlaytestPoint? Position { get; internal init; }
 

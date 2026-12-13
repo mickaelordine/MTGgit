@@ -229,9 +229,9 @@ public sealed record PlaytestState
             card.Position is { } position && PlaytestTable.Covers(position, card.Tapped, slot)), PlaytestTable.Slot(0));
     }
 
-    /// \brief Gets a card as it is once it has left the battlefield: untapped and without counters.
+    /// \brief Gets a card as it is once it has left the battlefield: untapped, front face up and without counters.
     private static PlaytestCard LeftTheBattlefield(PlaytestCard card) =>
-        card with { Tapped = false, Counters = card.Counters.Clear(), Position = null };
+        card with { Tapped = false, Transformed = false, Counters = card.Counters.Clear(), Position = null };
 
     /// \brief Moves cards one at a time, in the order given.
     private PlaytestState MoveCards(IEnumerable<PlaytestCard> cards, PlaytestZone toZone, PlaytestPosition position = PlaytestPosition.Top) =>
@@ -332,6 +332,12 @@ public sealed record PlaytestState
     /// \return The game with the card turned over.
     public PlaytestState ToggleFaceDown(int instanceId) =>
         ChangeCard(instanceId, "turned over", card => card with { FaceDown = !card.FaceDown });
+
+    /// \brief Transforms a double-faced card (its back face shows), or turns it back to its front face.
+    /// \param instanceId The card.
+    /// \return The game with the card's other face up.
+    public PlaytestState Transform(int instanceId) =>
+        ChangeCard(instanceId, "transformed", card => card with { Transformed = !card.Transformed });
 
     /// \brief Adds (or with a negative delta removes) counters of a type on a card.
     /// \param instanceId The card.

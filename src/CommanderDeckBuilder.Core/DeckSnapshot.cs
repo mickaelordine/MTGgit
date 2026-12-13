@@ -87,19 +87,30 @@ public sealed class DeckSnapshot
         && left.Quantity == right.Quantity
         && left.Tags.SequenceEqual(right.Tags, StringComparer.Ordinal);
 
-    /// \brief Lists the cards of a deck that this snapshot does not contain at all (new to the deck since then).
-    /// \details More copies, another zone or another printing of a card already here are not new; Commanders are not listed.
+    /// \brief Lists the entries of a deck whose card changed in their zone since this snapshot: new to the deck, new to
+    ///        the zone (moved), another number of copies or another printing.
+    /// \details A card is compared zone by zone, all its printings together, so every entry of a changed card in a zone
+    ///          is listed. Tags are not compared (a tag alone is no change of the card); Commanders are never listed.
     /// \param deck The deck (usually the working copy compared with HEAD).
-    /// \return The Oracle ids of the new cards.
-    public IReadOnlySet<string> NewCardsIn(Deck deck)
+    /// \return The changed entries of the deck.
+    public IReadOnlySet<DeckCardEntry> ChangedEntriesIn(Deck deck)
     {
         ArgumentNullException.ThrowIfNull(deck);
-        var known = Entries.Select(entry => entry.OracleId).ToHashSet(StringComparer.Ordinal);
+        var before = Entries
+            .GroupBy(entry => (entry.OracleId, entry.Zone))
+            .ToDictionary(group => group.Key, group => Copies(group.Select(entry => (entry.PrintingId, entry.Quantity))));
         return deck.Entries
-            .Where(entry => entry.Zone != DeckZone.Commander && !known.Contains(entry.OracleId))
-            .Select(entry => entry.OracleId)
-            .ToHashSet(StringComparer.Ordinal);
+            .Where(entry => entry.Zone != DeckZone.Commander)
+            .GroupBy(entry => (entry.OracleId, entry.Zone))
+            .Where(group => !before.TryGetValue(group.Key, out var copies)
+                || !copies.SequenceEqual(Copies(group.Select(entry => (entry.SelectedPrintingScryfallId, entry.Quantity)))))
+            .SelectMany(group => group)
+            .ToHashSet();
     }
+
+    /// \brief Puts the copies of a card in a zone (printing, quantity) in printing order, ready to be compared.
+    private static (string PrintingId, int Quantity)[] Copies(IEnumerable<(string PrintingId, int Quantity)> copies) =>
+        copies.OrderBy(copy => copy.PrintingId, StringComparer.Ordinal).ToArray();
 
     /// \brief Rebuilds deck entries from the snapshot.
     /// \return One new entry per snapshot entry.

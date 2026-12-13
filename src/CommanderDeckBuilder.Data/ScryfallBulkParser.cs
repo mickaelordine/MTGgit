@@ -82,6 +82,7 @@ public static class ScryfallBulkParser
             {
                 Name = face.Name ?? string.Empty,
                 OracleId = face.OracleId,
+                ManaCost = face.ManaCost,
                 TypeLine = face.TypeLine ?? string.Empty,
                 OracleText = face.OracleText,
                 Power = face.Power,
@@ -204,6 +205,9 @@ public static class ScryfallBulkParser
 
         [JsonPropertyName("oracle_id")]
         public string? OracleId { get; init; }
+
+        [JsonPropertyName("mana_cost")]
+        public string? ManaCost { get; init; }
 
         [JsonPropertyName("type_line")]
         public string? TypeLine { get; init; }

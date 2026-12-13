@@ -33,9 +33,6 @@ public sealed partial class DeckListViewModel : ObservableObject
     /// </summary>
     public DeckZone? Zone { get; }
 
-    /// \brief Gets whether this list can group its cards by tag (the Sideboard always groups by card type).
-    public bool CanGroupByTag => Zone != DeckZone.Sideboard;
-
     /// <summary>
     /// Gets the current grouped deck content.
     /// </summary>
@@ -87,7 +84,7 @@ public sealed partial class DeckListViewModel : ObservableObject
     private IEnumerable<DeckViewGroup> BuildGroups()
     {
         var visible = ZoneEntries().ToHashSet();
-        return _projection.GetGroups(_deck, TagsEnabled && CanGroupByTag, _sort, _price)
+        return _projection.GetGroups(_deck, TagsEnabled, _sort, _price)
             .Select(group => group with { Entries = group.Entries.Where(visible.Contains).ToArray() })
             .Where(group => group.Entries.Count > 0);
     }

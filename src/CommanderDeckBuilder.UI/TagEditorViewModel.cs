@@ -131,10 +131,11 @@ public sealed partial class TagEditorViewModel : ObservableObject
     }
 
     /// \brief Adds an existing tag (a suggestion or a recent tag) with one click.
+    /// \param parameter The tag; anything else (the {DisconnectedItem} of a removed button) is ignored.
     [RelayCommand]
-    private Task PickTagAsync(string? tag)
+    private Task PickTagAsync(object? parameter)
     {
-        if (tag is null)
+        if (parameter is not string tag)
         {
             return Task.CompletedTask;
         }
@@ -153,10 +154,12 @@ public sealed partial class TagEditorViewModel : ObservableObject
     }
 
     /// \brief Takes a suggested tag (global or recent) out of the suggestions; the cards that carry it keep it.
+    /// \param parameter The tag; anything else is ignored: the menu item is removed with its tag, so WPF asks again with
+    ///        its {DisconnectedItem} when the command ends (a typed parameter would throw and crash the app).
     [RelayCommand]
-    private async Task RemoveSuggestionAsync(string? tag)
+    private async Task RemoveSuggestionAsync(object? parameter)
     {
-        if (tag is null)
+        if (parameter is not string tag)
         {
             return;
         }

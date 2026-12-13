@@ -30,7 +30,7 @@ public sealed class DeckZonesViewModelTests
         Assert.Equal(DeckZone.Mainboard, main.Zones.SelectedTab?.Zone);
         var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
         Assert.Contains(view.Descendants(), element => element.Name.LocalName == "TabControl"
-            && (string?)element.Attribute("SelectedItem") == "{Binding Zones.SelectedTab}");
+            && (string?)element.Attribute("SelectedItem") == "{Binding SelectedSection}");
     }
 
     [Fact]

@@ -220,9 +220,9 @@ internal sealed class FakeDialogService : IDialogService
 
     public void ShowImportDeck(ImportDeckViewModel dialog) => OnImportDeck(dialog);
 
-    public Action<BulkAddViewModel> OnBulkAdd { get; set; } = _ => { };
+    public Action<BulkEditViewModel> OnBulkEdit { get; set; } = _ => { };
 
-    public void ShowBulkAdd(BulkAddViewModel dialog) => OnBulkAdd(dialog);
+    public void ShowBulkEdit(BulkEditViewModel dialog) => OnBulkEdit(dialog);
 
     public Action<ExportDeckViewModel> OnExportDeck { get; set; } = _ => { };
 
@@ -302,8 +302,10 @@ internal sealed class UiHarness
 
     public MainWindowViewModel CreateMainViewModel() =>
         new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
-            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Decks, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkAdd, Printings,
-            new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser));
+            new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Decks, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkEdit, Printings,
+            new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser), new DeckInfoViewModel(Session, ManaCosts));
+
+    public FakeManaCostSource ManaCosts { get; } = new();
 
     public FakeBrowser Browser { get; } = new();
 
@@ -317,7 +319,7 @@ internal sealed class UiHarness
 
     public PlaytestViewModel CreatePlaytest() => new(Seeds, Printings, ImageCache, Tokens);
 
-    public BulkAddViewModel CreateBulkAdd() => new(new DeckImportService(Catalog), Session);
+    public BulkEditViewModel CreateBulkEdit() => new(new DeckImportService(Catalog), Session);
 
     public ShellViewModel CreateShell(bool start = true)
     {
@@ -616,4 +618,13 @@ internal sealed class FakeHiddenGemSource : IHiddenGemSource
         Loads++;
         return Failure is null ? Task.FromResult(Gems) : Task.FromException<HiddenGemCollection>(Failure);
     }
+}
+
+/// \brief Mana costs set by the test, by oracle id.
+internal sealed class FakeManaCostSource : ICardManaCostSource
+{
+    public Dictionary<string, string> Costs { get; } = new(StringComparer.Ordinal);
+
+    public Task<IReadOnlyDictionary<string, string>> GetManaCostsAsync(IReadOnlyCollection<string> oracleIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(oracleIds.Where(Costs.ContainsKey).ToDictionary(id => id, id => Costs[id]));
 }

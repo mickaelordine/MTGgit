@@ -6,7 +6,8 @@
              xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}"
-             Focusable="True" FocusVisualStyle="{x:Null}" Loaded="Builder_Loaded" DataContextChanged="Builder_DataContextChanged">
+             Focusable="True" FocusVisualStyle="{x:Null}" Loaded="Builder_Loaded" DataContextChanged="Builder_DataContextChanged"
+             PreviewMouseDown="Builder_PreviewMouseDown">
     <!-- Find in deck: Ctrl+F opens the bar, F3 / Shift+F3 move between the matching cards. -->
     <UserControl.InputBindings>
         <KeyBinding Modifiers="Ctrl" Key="F" Command="{Binding Find.OpenCommand}" />
@@ -17,30 +18,33 @@
         <local:SetContainsConverter x:Key="SetContains" />
         <local:SameObjectConverter x:Key="SameObject" />
         <local:TagColorConverter x:Key="TagColor" />
+        <local:CardIdentityBrushConverter x:Key="CardIdentityBrush" />
         <!-- One deck entry row: violation dot, quantity, name; actions on right-click. -->
         <DataTemplate x:Key="DeckEntryTemplate">
             <Border BorderThickness="3,0,0,0"
                     CornerRadius="8" Margin="0,1.5" Padding="10,5" Cursor="Hand"
                     MouseEnter="DeckEntry_MouseEnter"
                     PreviewMouseLeftButtonDown="DeckEntry_PreviewMouseLeftButtonDown" MouseMove="DeckEntry_MouseMove"
+                    MouseLeftButtonUp="DeckEntry_MouseLeftButtonUp"
                     Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}">
                 <Border.Style>
                     <!-- Hover feedback; right-click opens the actions. -->
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
-                        <Setter Property="BorderBrush" Value="{DynamicResource ThemeCardBorderBrush}" />
+                        <!-- The stripe on the left is in the card's color identity: the deck's main colors show at a glance. -->
+                        <Setter Property="BorderBrush" Value="{Binding CardColorIdentity, Converter={StaticResource CardIdentityBrush}}" />
                         <Style.Triggers>
-                            <!-- A card that is not in the last commit is green until it is committed. -->
+                            <!-- A card changed since the last commit (new, moved, other copies or printing) is green until it is committed. -->
                             <DataTrigger Value="True">
                                 <DataTrigger.Binding>
                                     <MultiBinding Converter="{StaticResource SetContains}">
-                                        <Binding Path="OracleId" />
-                                        <Binding Path="Tag.Zones.NewCardIds" RelativeSource="{RelativeSource Self}" />
+                                        <Binding />
+                                        <Binding Path="Tag.Zones.ChangedEntries" RelativeSource="{RelativeSource Self}" />
                                     </MultiBinding>
                                 </DataTrigger.Binding>
                                 <Setter Property="Background" Value="{DynamicResource AddedBackgroundBrush}" />
                                 <Setter Property="BorderBrush" Value="{DynamicResource AddedBrush}" />
-                                <Setter Property="ToolTip" Value="New since the last commit" />
+                                <Setter Property="ToolTip" Value="Changed since the last commit" />
                             </DataTrigger>
                             <!-- Hover highlight, but not while Add Tag is open (the row under the mouse is not the tagged card). -->
                             <MultiDataTrigger>
@@ -50,6 +54,19 @@
                                 </MultiDataTrigger.Conditions>
                                 <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
                             </MultiDataTrigger>
+                            <!-- The card locked in the preview (clicked) is filled in the selection blue; a second click unlocks it. -->
+                            <DataTrigger Value="True">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource SameObject}">
+                                        <Binding />
+                                        <Binding Path="Tag.LockedEntry" RelativeSource="{RelativeSource Self}" />
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter Property="Background" Value="{DynamicResource SelectedBackgroundBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource SelectedBrush}" />
+                                <Setter Property="BorderThickness" Value="2" />
+                                <Setter Property="ToolTip" Value="Locked in the preview: click it again, or anywhere else, to unlock" />
+                            </DataTrigger>
                             <!-- The current Find in deck match (F3) is outlined. -->
                             <DataTrigger Value="True">
                                 <DataTrigger.Binding>
@@ -75,11 +92,11 @@
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                         <MenuItem Header="− Remove a copy" Style="{StaticResource DangerMenuItem}" Command="{Binding Zones.DecrementCommand}"
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                        <MenuItem Header="Move to Mainboard" Command="{Binding Zones.MoveToMainboardCommand}"
+                        <MenuItem Header="Move to Mainboard" Style="{StaticResource HiddenWhenDisabledMenuItem}" Command="{Binding Zones.MoveToMainboardCommand}"
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                        <MenuItem Header="Move to Sideboard" Command="{Binding Zones.MoveToSideboardCommand}"
+                        <MenuItem Header="Move to Sideboard" Style="{StaticResource HiddenWhenDisabledMenuItem}" Command="{Binding Zones.MoveToSideboardCommand}"
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                        <MenuItem Header="Move to Considering" Command="{Binding Zones.MoveToConsideringCommand}"
+                        <MenuItem Header="Move to Considering" Style="{StaticResource HiddenWhenDisabledMenuItem}" Command="{Binding Zones.MoveToConsideringCommand}"
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                         <MenuItem Header="✕ Remove from deck" Style="{StaticResource DangerMenuItem}" Command="{Binding Zones.RemoveCommand}"
                                   CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -215,8 +232,8 @@
                         </StackPanel>
                         <Button Style="{StaticResource HeaderAction}" Content="▶ Playtest" FontWeight="SemiBold"
                                 ToolTip="Goldfish this deck: draw a hand, mulligan, play turns" Command="{Binding PlaytestCommand}" />
-                        <Button Style="{StaticResource HeaderAction}" Content="Bulk add…" Command="{Binding BulkAddCommand}"
-                                ToolTip="Paste a card list (e.g. from EDHREC) into the zone being shown" />
+                        <Button Style="{StaticResource HeaderAction}" Content="Bulk edit…" Command="{Binding BulkEditCommand}"
+                                ToolTip="Edit the zone being shown as text: add lines or paste a list (e.g. from EDHREC) to add cards, delete lines to remove them" />
                         <Button Style="{StaticResource HeaderAction}" Content="Export…"
                                 ToolTip="Copy the deck as Moxfield or plain text" Command="{Binding ExportCommand}" />
                     </StackPanel>
@@ -393,7 +410,7 @@
                          The grid hugs the picture (centered), so the button sits on the card, not on the empty panel. -->
                     <Grid HorizontalAlignment="Center">
                         <Image Source="{Binding Preview.SelectedPrintingImagePath}" Stretch="Uniform" local:RoundedClip.CornerRadius="14" />
-                        <Button Style="{StaticResource FlipButton}" Command="{Binding Preview.FlipCommand}"
+                        <Button x:Name="FlipButton" Style="{StaticResource FlipButton}" Command="{Binding Preview.FlipCommand}"
                                 Margin="0,12,12,0" HorizontalAlignment="Right" VerticalAlignment="Top"
                                 ToolTip="Turn the card over (double-faced card)"
                                 Visibility="{Binding Preview.HasBackFace, Converter={StaticResource BoolToVisibility}}" />
@@ -443,6 +460,7 @@
                         <TextBlock Text="{Binding Zones.ErrorMessage}" Margin="0,0,12,0" VerticalAlignment="Center"
                                    FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
                         <!-- Card order inside every group: mana value, name or price; the arrow flips the direction. -->
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsInfoShown, Converter={StaticResource InverseBoolToVisibility}}">
                         <TextBlock Text="Order by" VerticalAlignment="Center" Margin="0,0,6,0"
                                    Foreground="{DynamicResource MutedForegroundBrush}" />
                         <ComboBox ItemsSource="{Binding Zones.SortOptions}" SelectedValue="{Binding Zones.SortOrder}"
@@ -454,6 +472,7 @@
                         <ToggleButton Content="#  Group by tag" IsChecked="{Binding Zones.TagsEnabled}" Style="{StaticResource AccentToggle}"
                                       Visibility="{Binding Zones.CanGroupByTag, Converter={StaticResource BoolToVisibility}}"
                                       ToolTip="Group the cards by #tag instead of by card type" />
+                        </StackPanel>
                     </StackPanel>
                     <!-- Find in deck (Ctrl+F): matching words are highlighted; Enter / F3 next, Shift+Enter / Shift+F3 previous. -->
                     <Border Grid.Row="0" Panel.ZIndex="2" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,44,4,0"
@@ -478,7 +497,7 @@
                             <Button Content="✕" Command="{Binding Find.CloseCommand}" ToolTip="Close (Esc)" Style="{StaticResource RowButton}" />
                         </StackPanel>
                     </Border>
-                    <TabControl Grid.Row="0" ItemsSource="{Binding Zones.Tabs}" SelectedItem="{Binding Zones.SelectedTab}" Background="Transparent" BorderThickness="0">
+                    <TabControl Grid.Row="0" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}" Background="Transparent" BorderThickness="0">
                         <TabControl.ItemContainerStyle>
                             <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
                                 <Setter Property="Header" Value="{Binding}" />
@@ -489,8 +508,18 @@
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                                <!-- Info has no card count (null): no badge. -->
                                                 <Border Margin="8,0,0,0" Padding="7,0" CornerRadius="8" VerticalAlignment="Center"
                                                         BorderThickness="1" BorderBrush="{DynamicResource ThemeAccentBrush}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding CardCount}" Value="{x:Null}">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
                                                     <TextBlock Text="{Binding CardCount}" FontSize="12" Foreground="{DynamicResource ThemeAccentBrush}" />
                                                 </Border>
                                             </StackPanel>
@@ -499,7 +528,9 @@
                                 </Setter>
                             </Style>
                         </TabControl.ItemContainerStyle>
-                        <TabControl.ContentTemplate>
+                        <TabControl.ContentTemplateSelector>
+                            <local:SectionTemplateSelector>
+                            <local:SectionTemplateSelector.ZoneTemplate>
                             <DataTemplate>
                                 <!-- Groups fill the columns that fit the width (shortest column first); only vertical scrolling. -->
                                 <!-- A card dragged near the top or bottom scrolls the area (DragAutoScroll). -->
@@ -578,7 +609,156 @@
                                     </ItemsControl>
                                 </ScrollViewer>
                             </DataTemplate>
-                        </TabControl.ContentTemplate>
+                            </local:SectionTemplateSelector.ZoneTemplate>
+                            <local:SectionTemplateSelector.InfoTemplate>
+                            <DataTemplate>
+                                <!-- Info: color wheel, mana curve per color with the tipping point, land-drop odds (as edhpowerlevel.com). -->
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <Grid Margin="0,8,12,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="320" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <!-- 1. Color wheel: share of each color among the mana symbols of the deck. -->
+                                        <Border Grid.Column="0" Margin="0,0,12,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}"
+                                                Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="Colors" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Text="Share of each color among the mana symbols of the cards" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,12" />
+                                                <local:DonutChart Slices="{Binding ColorSlices}" Width="180" Height="180" Thickness="34"
+                                                                  GapBrush="{DynamicResource SurfaceBrush}" />
+                                                <ItemsControl ItemsSource="{Binding ColorSlices}" Margin="0,12,0,0">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel Margin="0,2">
+                                                                <Ellipse DockPanel.Dock="Left" Width="12" Height="12" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                                         Fill="{Binding Color, Converter={StaticResource ManaColorBrush}}" />
+                                                                <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding Name}" />
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- 2. Mana curve per color, 0 to 8+, with the tipping point. -->
+                                        <Border Grid.Column="1" Margin="0,0,0,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}"
+                                                Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="Mana curve" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,12" TextWrapping="Wrap">
+                                                    <Run Text="Nonland cards of the Mainboard per mana value and color. Tipping point:" />
+                                                    <Run Text="{Binding TippingPoint, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource WindowForegroundBrush}" />
+                                                    <Run Text="· Avg. mana value:" />
+                                                    <Run Text="{Binding AverageManaValueText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource WindowForegroundBrush}" />
+                                                </TextBlock>
+                                                <local:ManaCurveChart Series="{Binding CurveSeries}" Labels="{Binding CurveLabels}" Marker="{Binding TippingPoint}"
+                                                                      Height="220" Foreground="{DynamicResource MutedForegroundBrush}"
+                                                                      GridBrush="{DynamicResource DividerBrush}" />
+                                                <!-- The exact numbers: one row per color, one column per mana value. -->
+                                                <Grid Margin="0,12,0,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="100" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding CurveLabels}">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <UniformGrid Rows="1" />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                        <ItemsControl.ItemTemplate>
+                                                            <DataTemplate>
+                                                                <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontWeight="SemiBold"
+                                                                           Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                            </DataTemplate>
+                                                        </ItemsControl.ItemTemplate>
+                                                    </ItemsControl>
+                                                </Grid>
+                                                <ItemsControl ItemsSource="{Binding CurveSeries}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,3,0,0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="100" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <Ellipse Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                                             Fill="{Binding Color, Converter={StaticResource ManaColorBrush}}" />
+                                                                    <TextBlock Text="{Binding Name}" />
+                                                                </StackPanel>
+                                                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Counts}">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <UniformGrid Rows="1" />
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <TextBlock Text="{Binding}" HorizontalAlignment="Center" />
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- 3. Land drops: mana screw, mana flood and the sweet spot of the opening turns. -->
+                                        <Border Grid.Row="1" Grid.ColumnSpan="2" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}"
+                                                Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="Land drops" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,12" TextWrapping="Wrap">
+                                                    <Run Text="{Binding LandsText, Mode=OneWay}" />
+                                                    <Run Text="· a draw every turn, the first one included (Commander)" />
+                                                </TextBlock>
+                                                <TextBlock Text="🔩 Mana Screw" FontSize="15" FontWeight="Bold" />
+                                                <TextBlock TextWrapping="Wrap" Margin="0,2,0,4">
+                                                    <Run Text="{Binding ScrewText, Mode=OneWay}" FontWeight="Bold" FontSize="15" />
+                                                    <Run Text="Chance of not drawing the land you need based on…" />
+                                                </TextBlock>
+                                                <WrapPanel Margin="0,0,0,14">
+                                                    <TextBlock Text="Missing" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <ComboBox ItemsSource="{Binding CountOptions}" SelectedItem="{Binding MissingDrops}" Width="60" />
+                                                    <TextBlock Text="or more land drops before playing" VerticalAlignment="Center" Margin="6,0" />
+                                                    <ComboBox ItemsSource="{Binding LandOptions}" SelectedValue="{Binding ScrewLands}" SelectedValuePath="Value"
+                                                              DisplayMemberPath="Label" Width="200" />
+                                                    <TextBlock Text="lands" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                                </WrapPanel>
+                                                <TextBlock Text="🌊 Mana Flood" FontSize="15" FontWeight="Bold" />
+                                                <TextBlock TextWrapping="Wrap" Margin="0,2,0,4">
+                                                    <Run Text="{Binding FloodText, Mode=OneWay}" FontWeight="Bold" FontSize="15" />
+                                                    <Run Text="Chance of drawing too many lands based on…" />
+                                                </TextBlock>
+                                                <WrapPanel Margin="0,0,0,14">
+                                                    <TextBlock Text="Having" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <ComboBox ItemsSource="{Binding CountOptions}" SelectedItem="{Binding ExcessLands}" Width="60" />
+                                                    <TextBlock Text="or more excess lands in hand on turn" VerticalAlignment="Center" Margin="6,0" />
+                                                    <ComboBox ItemsSource="{Binding LandOptions}" SelectedValue="{Binding FloodTurn}" SelectedValuePath="Value"
+                                                              DisplayMemberPath="Label" Width="200" />
+                                                </WrapPanel>
+                                                <TextBlock Text="🍬 Sweet Spot" FontSize="15" FontWeight="Bold" />
+                                                <TextBlock TextWrapping="Wrap" Margin="0,2,0,0">
+                                                    <Run Text="{Binding SweetSpotText, Mode=OneWay}" FontWeight="Bold" FontSize="15" />
+                                                    <Run Text="Chance of drawing the desired amount of lands without a flood or screw." />
+                                                    <Run Text="{Binding SweetSpotDescription, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </ScrollViewer>
+                            </DataTemplate>
+                            </local:SectionTemplateSelector.InfoTemplate>
+                            </local:SectionTemplateSelector>
+                        </TabControl.ContentTemplateSelector>
                     </TabControl>
                     </Grid>
                 </Grid>

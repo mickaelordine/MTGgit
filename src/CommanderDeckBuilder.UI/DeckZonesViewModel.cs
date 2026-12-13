@@ -131,9 +131,9 @@ public sealed partial class DeckZonesViewModel : ObservableObject
             ? price.Eur ?? price.Usd
             : null;
 
-    /// \brief Gets the cards not in the last commit (their rows are green).
+    /// \brief Gets the entries changed since the last commit: new, moved, other copies or printing (their rows are green).
     [ObservableProperty]
-    private IReadOnlySet<string> _newCardIds = new HashSet<string>();
+    private IReadOnlySet<DeckCardEntry> _changedEntries = new HashSet<DeckCardEntry>();
 
     /// \brief Gets the color of every tag of the open deck (tag to "#RRGGBB").
     [ObservableProperty]
@@ -145,9 +145,20 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     /// \brief Gets the zone tabs (Mainboard, Sideboard, Considering); empty while no deck is open.
     public ObservableCollection<DeckListViewModel> Tabs { get; } = [];
 
-    /// \brief Gets or sets whether every tab groups its cards by tag instead of by card type.
-    [ObservableProperty]
-    private bool _tagsEnabled;
+    /// \brief Gets or sets whether the tab being shown groups its cards by tag instead of by card type; every zone keeps
+    ///        its own choice (off when a deck opens).
+    public bool TagsEnabled
+    {
+        get => SelectedTab?.TagsEnabled ?? false;
+        set
+        {
+            if (SelectedTab is { } tab && tab.TagsEnabled != value)
+            {
+                tab.TagsEnabled = value;
+                OnPropertyChanged();
+            }
+        }
+    }
 
     /// \brief Gets why the last action was refused (e.g. an invalid number of copies), or null.
     [ObservableProperty]
@@ -156,24 +167,17 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     /// \brief Gets or sets the tab being shown; opening a deck selects the Mainboard.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanGroupByTag))]
+    [NotifyPropertyChangedFor(nameof(TagsEnabled))]
     private DeckListViewModel? _selectedTab;
 
-    /// \brief Gets whether the tab being shown can group its cards by tag (the Sideboard never does).
-    public bool CanGroupByTag => SelectedTab?.CanGroupByTag ?? false;
-
-    partial void OnTagsEnabledChanged(bool value)
-    {
-        foreach (var tab in Tabs)
-        {
-            tab.TagsEnabled = value;
-        }
-    }
+    /// \brief Gets whether a tab is shown whose cards can be grouped by tag (every zone can).
+    public bool CanGroupByTag => SelectedTab is not null;
 
     private void Refresh()
     {
-        NewCardIds = _session.Deck is { } deck && _session.Head is { } head
-            ? head.Snapshot.NewCardsIn(deck)
-            : new HashSet<string>();
+        ChangedEntries = _session.Deck is { } deck && _session.Head is { } head
+            ? head.Snapshot.ChangedEntriesIn(deck)
+            : new HashSet<DeckCardEntry>();
         TagColorsUpdate = RefreshTagColorsAsync(_session.Deck?.Entries.SelectMany(entry => entry.Tags).ToArray() ?? []);
         if (!ReferenceEquals(_shownDeck, _session.Deck))
         {
@@ -183,7 +187,7 @@ public sealed partial class DeckZonesViewModel : ObservableObject
             {
                 foreach (var zone in TabZones)
                 {
-                    Tabs.Add(new DeckListViewModel(_shownDeck, zone) { TagsEnabled = TagsEnabled });
+                    Tabs.Add(new DeckListViewModel(_shownDeck, zone));
                 }
             }
 
@@ -263,13 +267,22 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(IsInThe99))]
     private void Remove(DeckCardEntry? entry) => Edit(entry, (deck, printing, zone) => deck.RemoveCard(printing, zone));
 
-    [RelayCommand(CanExecute = nameof(IsInThe99))]
+    /// \brief A card of the 99 moves to any zone but the one it is already in.
+    private static bool CanMoveTo(DeckCardEntry? entry, DeckZone zone) => IsInThe99(entry) && entry!.Zone != zone;
+
+    private static bool CanMoveToMainboard(DeckCardEntry? entry) => CanMoveTo(entry, DeckZone.Mainboard);
+
+    private static bool CanMoveToSideboard(DeckCardEntry? entry) => CanMoveTo(entry, DeckZone.Sideboard);
+
+    private static bool CanMoveToConsidering(DeckCardEntry? entry) => CanMoveTo(entry, DeckZone.Considering);
+
+    [RelayCommand(CanExecute = nameof(CanMoveToMainboard))]
     private void MoveToMainboard(DeckCardEntry? entry) => Move(entry, DeckZone.Mainboard);
 
-    [RelayCommand(CanExecute = nameof(IsInThe99))]
+    [RelayCommand(CanExecute = nameof(CanMoveToSideboard))]
     private void MoveToSideboard(DeckCardEntry? entry) => Move(entry, DeckZone.Sideboard);
 
-    [RelayCommand(CanExecute = nameof(IsInThe99))]
+    [RelayCommand(CanExecute = nameof(CanMoveToConsidering))]
     private void MoveToConsidering(DeckCardEntry? entry) => Move(entry, DeckZone.Considering);
 
     /// \brief Copies the card's name; a clipboard held by another program is reported, never a crash.
@@ -292,10 +305,12 @@ public sealed partial class DeckZonesViewModel : ObservableObject
         }
     }
 
+    /// \brief Opens the printing selector of an entry and applies the chosen printing.
+    /// \param parameter The entry; anything else (the {DisconnectedItem} of a rebuilt row) is ignored.
     [RelayCommand]
-    private async Task ChangePrintingAsync(DeckCardEntry? entry)
+    private async Task ChangePrintingAsync(object? parameter)
     {
-        if (entry is null)
+        if (parameter is not DeckCardEntry entry)
         {
             return;
         }

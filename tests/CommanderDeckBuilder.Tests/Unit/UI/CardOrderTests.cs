@@ -108,7 +108,7 @@ public sealed class CardOrderTests
         Assert.Equal("Label", (string?)order.Attribute("DisplayMemberPath"));
         var direction = Assert.Single(bar.Elements(Presentation + "Button"), button => (string?)button.Attribute("Command") == "{Binding Zones.ToggleSortDirectionCommand}");
         Assert.Equal("{Binding Zones.SortDirectionSymbol}", (string?)direction.Attribute("Content"));
-        Assert.DoesNotContain(bar.Elements(), element => (string?)element.Attribute("Command") == "{Binding BulkAddCommand}");
+        Assert.DoesNotContain(bar.Elements(), element => (string?)element.Attribute("Command") == "{Binding BulkEditCommand}");
     }
 
     [Fact]

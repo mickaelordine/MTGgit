@@ -89,7 +89,37 @@ public partial class DeckBuilderView : UserControl
 
     /// \brief Forwards hovering a search result to the preview panel (WPF has no command for MouseEnter).
     private void SearchResult_MouseEnter(object sender, MouseEventArgs e) =>
-        Builder.Preview.ShowSearchResultCommand.Execute(((FrameworkElement)sender).DataContext);
+        Builder.HoverSearchResultCommand.Execute(((FrameworkElement)sender).DataContext);
+
+    /// \brief A click on a card row locks the preview on that card.
+    private void DeckEntry_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
+        Builder.LockEntryCommand.Execute(((FrameworkElement)sender).DataContext);
+
+    /// \brief Any click on the page unlocks the preview, except on a card row (it locks that card) and on the flip button
+    ///        (it turns the locked card over).
+    private void Builder_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel { LockedEntry: not null } builder
+            && !IsWithin(e.OriginalSource as DependencyObject, element => ReferenceEquals(element, FlipButton) || element is Border { Tag: MainWindowViewModel, DataContext: DeckCardEntry }))
+        {
+            builder.UnlockPreviewCommand.Execute(null);
+        }
+    }
+
+    /// \brief Gets whether an element or one of its parents (visual, else logical, e.g. a Run in a TextBlock) matches.
+    private static bool IsWithin(DependencyObject? element, Func<DependencyObject, bool> match)
+    {
+        for (var current = element; current is not null;
+             current = current is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
+        {
+            if (match(current))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// \brief Forwards hovering a deck entry to the builder (the preview, unless Add Tag is open).
     private void DeckEntry_MouseEnter(object sender, MouseEventArgs e) =>

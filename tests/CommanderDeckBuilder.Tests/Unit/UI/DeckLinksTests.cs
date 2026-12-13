@@ -89,7 +89,7 @@ public sealed class DeckLinksTests
     }
 
     [Fact]
-    public void EdhPowerLevelPlaytestBulkAddAndExportAreOneAlignedRow()
+    public void EdhPowerLevelPlaytestBulkEditAndExportAreOneAlignedRow()
     {
         var view = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml"));
         var row = view.Descendants(Presentation + "Button")
@@ -97,9 +97,9 @@ public sealed class DeckLinksTests
             .Select(button => (string?)button.Attribute("Content"))
             .ToArray();
 
-        Assert.Equal(["EDH Power Level ↗", "MTG Print ↗", "▶ Playtest", "Bulk add…", "Export…"], row);
-        var bulkAdd = Assert.Single(view.Descendants(Presentation + "Button"), button => (string?)button.Attribute("Command") == "{Binding BulkAddCommand}");
-        Assert.Equal("{StaticResource HeaderAction}", (string?)bulkAdd.Attribute("Style"));
+        Assert.Equal(["EDH Power Level ↗", "MTG Print ↗", "▶ Playtest", "Bulk edit…", "Export…"], row);
+        var bulkEdit = Assert.Single(view.Descendants(Presentation + "Button"), button => (string?)button.Attribute("Command") == "{Binding BulkEditCommand}");
+        Assert.Equal("{StaticResource HeaderAction}", (string?)bulkEdit.Attribute("Style"));
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using CommanderDeckBuilder.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -12,7 +14,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IDialogService _dialogs;
     private readonly Func<ExportDeckViewModel> _createExportDeck;
     private readonly Func<HistoryViewModel> _createHistory;
-    private readonly Func<BulkAddViewModel> _createBulkAdd;
+    private readonly Func<BulkEditViewModel> _createBulkEdit;
     private readonly IPrintingService _printings;
     private long _deckPriceVersion;
     private Guid? _previewedDeckId;
@@ -26,9 +28,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param dialogs Opens the export and history windows and asks the commit message.
     /// \param createExportDeck Creates the export dialog.
     /// \param createHistory Creates the history window.
-    /// \param createBulkAdd Creates the bulk-add dialog.
+    /// \param createBulkEdit Creates the bulk-edit dialog.
     /// \param printings Gives the prices of the deck's printings.
     /// \param links The links that take the deck to a site (EDH Power Level).
+    /// \param info The Info section (colors, curve, land-drop odds).
     public MainWindowViewModel(
         DeckSession session,
         CardPreviewViewModel preview,
@@ -38,9 +41,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IDialogService dialogs,
         Func<ExportDeckViewModel> createExportDeck,
         Func<HistoryViewModel> createHistory,
-        Func<BulkAddViewModel> createBulkAdd,
+        Func<BulkEditViewModel> createBulkEdit,
         IPrintingService printings,
-        DeckLinksViewModel links)
+        DeckLinksViewModel links,
+        DeckInfoViewModel info)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(preview);
@@ -50,14 +54,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(createExportDeck);
         ArgumentNullException.ThrowIfNull(createHistory);
-        ArgumentNullException.ThrowIfNull(createBulkAdd);
+        ArgumentNullException.ThrowIfNull(createBulkEdit);
         ArgumentNullException.ThrowIfNull(printings);
         ArgumentNullException.ThrowIfNull(links);
+        ArgumentNullException.ThrowIfNull(info);
+        Info = info;
         _session = session;
         _dialogs = dialogs;
         _createExportDeck = createExportDeck;
         _createHistory = createHistory;
-        _createBulkAdd = createBulkAdd;
+        _createBulkEdit = createBulkEdit;
         _printings = printings;
         Links = links;
         Preview = preview;
@@ -65,6 +71,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Zones = zones;
         Find = new DeckFindViewModel(zones);
         TagEditor = tagEditor;
+        Zones.Tabs.CollectionChanged += (_, _) => RefreshSections();
+        Zones.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DeckZonesViewModel.SelectedTab) && Zones.SelectedTab is { } tab)
+            {
+                SelectedSection = tab;
+            }
+        };
+        RefreshSections();
         _session.Changed += (_, _) => OnDeckChanged();
         // The card being tagged stays in the preview while the Add Tag popup is open.
         TagEditor.PropertyChanged += (_, e) =>
@@ -80,10 +95,40 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \brief Gets the latest preview change made by the builder itself (e.g. opening Add Tag).
     public Task PreviewUpdate { get; private set; } = Task.CompletedTask;
 
-    /// \brief Shows a hovered deck row in the preview, unless the Add Tag popup is open (its card stays shown).
+    /// \brief Shows a hovered deck row in the preview, unless the Add Tag popup is open (its card stays shown) or a card
+    ///        is locked in the preview.
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task HoverEntryAsync(DeckCardEntry? entry) =>
-        TagEditor.IsOpen ? Task.CompletedTask : Preview.ShowEntryCommand.ExecuteAsync(entry);
+        TagEditor.IsOpen || LockedEntry is not null ? Task.CompletedTask : Preview.ShowEntryCommand.ExecuteAsync(entry);
+
+    /// \brief Shows a hovered search result in the preview, unless a card is locked in the preview.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task HoverSearchResultAsync(CardSearchResult? card) =>
+        LockedEntry is not null ? Task.CompletedTask : Preview.ShowSearchResultCommand.ExecuteAsync(card);
+
+    /// \brief Gets the card locked in the preview by a click on its row (hovering other cards does not replace it), or null.
+    [ObservableProperty]
+    private DeckCardEntry? _lockedEntry;
+
+    /// \brief Locks the preview on a clicked card row; a click on another row moves the lock, a click on the locked row
+    ///        unlocks it.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task LockEntryAsync(DeckCardEntry? entry)
+    {
+        if (entry is not null && ReferenceEquals(entry, LockedEntry))
+        {
+            LockedEntry = null;
+            return Task.CompletedTask;
+        }
+
+        LockedEntry = entry;
+        return entry is null ? Task.CompletedTask : Preview.ShowEntryCommand.ExecuteAsync(entry);
+    }
+
+    /// \brief Unlocks the preview (a click anywhere but on a card row or on the flip button); the card stays shown
+    ///        until another one is hovered.
+    [RelayCommand]
+    private void UnlockPreview() => LockedEntry = null;
 
     /// \brief Raised when the user goes back to the deck list.
     public event EventHandler? BackRequested;
@@ -250,13 +295,52 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _dialogs.ShowExportDeck(dialog);
     }
 
-    /// \brief Opens the bulk-add dialog on the zone being shown (paste a list, e.g. from EDHREC, to fill it).
-    [RelayCommand]
-    private void BulkAdd()
+    /// \brief Gets the Info section of the open deck.
+    public DeckInfoViewModel Info { get; }
+
+    /// \brief Gets the sections of the switcher: the zone tabs, then Info.
+    public ObservableCollection<object> Sections { get; } = [];
+
+    /// \brief Gets or sets the section shown: a zone tab (also the selected zone) or Info.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInfoShown))]
+    private object? _selectedSection;
+
+    /// \brief Gets whether the Info section is shown (the card order bar is hidden then).
+    public bool IsInfoShown => SelectedSection is DeckInfoViewModel;
+
+    partial void OnSelectedSectionChanged(object? value)
     {
-        var dialog = _createBulkAdd();
-        dialog.Zone = Zones.SelectedTab?.Zone ?? DeckZone.Mainboard;
-        _dialogs.ShowBulkAdd(dialog);
+        if (value is DeckListViewModel tab)
+        {
+            Zones.SelectedTab = tab;
+        }
+    }
+
+    /// \brief Rebuilds the sections when the zone tabs change (a deck was opened).
+    private void RefreshSections()
+    {
+        Sections.Clear();
+        foreach (var tab in Zones.Tabs)
+        {
+            Sections.Add(tab);
+        }
+
+        if (Zones.Tabs.Count > 0)
+        {
+            Sections.Add(Info);
+        }
+
+        SelectedSection = Zones.SelectedTab;
+    }
+
+    /// \brief Opens the bulk-edit dialog on the zone being shown (add or remove many cards at once as text).
+    [RelayCommand]
+    private void BulkEdit()
+    {
+        var dialog = _createBulkEdit();
+        dialog.Open(Zones.SelectedTab?.Zone ?? DeckZone.Mainboard);
+        _dialogs.ShowBulkEdit(dialog);
     }
 
     private bool CanCommit() => _session.HasUncommittedChanges;
@@ -292,6 +376,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void OnDeckChanged()
     {
+        // The locked card left the deck (removed, or another deck was opened): nothing is locked any more.
+        if (LockedEntry is { } locked && _session.Deck?.Entries.Contains(locked) != true)
+        {
+            LockedEntry = null;
+        }
+
         ShowCommanderOfANewlyOpenedDeck();
         OnPropertyChanged(nameof(HasDeck));
         OnPropertyChanged(nameof(DeckName));

@@ -26,9 +26,9 @@ public interface IDialogService
     /// \param dialog The dialog view model.
     void ShowImportDeck(ImportDeckViewModel dialog);
 
-    /// \brief Shows the bulk-add dialog until the user closes it (or it closes itself after a clean add).
-    /// \param dialog The dialog view model, set on its zone.
-    void ShowBulkAdd(BulkAddViewModel dialog);
+    /// \brief Shows the bulk-edit dialog until the user closes it (or it closes itself after a clean edit).
+    /// \param dialog The dialog view model, opened on its zone.
+    void ShowBulkEdit(BulkEditViewModel dialog);
 
     /// \brief Shows the export dialog.
     /// \param dialog The dialog view model (already filled).
@@ -77,8 +77,8 @@ public sealed class DialogService : IDialogService
         ShowModal("Import a deck", new ImportDeckView { DataContext = dialog }, frame => dialog.Done += (_, _) => _host.Close(frame, true));
 
     /// <inheritdoc />
-    public void ShowBulkAdd(BulkAddViewModel dialog) =>
-        ShowModal($"Bulk add – {dialog.Zone}", new BulkAddView { DataContext = dialog }, frame => dialog.Done += (_, _) => _host.Close(frame, true));
+    public void ShowBulkEdit(BulkEditViewModel dialog) =>
+        ShowModal($"Bulk edit – {dialog.Zone}", new BulkEditView { DataContext = dialog }, frame => dialog.Done += (_, _) => _host.Close(frame, true));
 
     /// <inheritdoc />
     public void ShowExportDeck(ExportDeckViewModel dialog) =>

@@ -41,6 +41,7 @@ public sealed class ScryfallFaceDocument
 {
     public string Name { get; init; } = string.Empty;
     public string? OracleId { get; init; }
+    public string? ManaCost { get; init; }
     public string TypeLine { get; init; } = string.Empty;
     public string? OracleText { get; init; }
     public string? Power { get; init; }
@@ -223,7 +224,8 @@ public static class ScryfallCardMapper
             oracleId,
             name,
             CardNameNormalizer.ToSearchKey(name),
-            source.ManaCost,
+            // A double-faced card has no top-level cost on Scryfall: it is cast by its front face.
+            string.IsNullOrEmpty(source.ManaCost) ? frontFace?.ManaCost ?? source.ManaCost : source.ManaCost,
             source.Cmc,
             source.TypeLine,
             source.OracleText ?? JoinFaceOracleText(source.Faces),

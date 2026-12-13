@@ -58,6 +58,13 @@ public sealed class DeckImportService
     public Task<DeckListResolution> ResolveAsync(string text, CancellationToken cancellationToken = default) =>
         ResolveAsync(DeckListParser.Parse(text), cancellationToken);
 
+    /// \brief Looks some already parsed lines up in the catalog (nothing is added yet).
+    /// \param lines The lines.
+    /// \param cancellationToken Cancels the catalog lookups.
+    /// \return The cards found and the lines not found.
+    public Task<DeckListResolution> ResolveAsync(IReadOnlyList<DeckListLine> lines, CancellationToken cancellationToken = default) =>
+        ResolveAsync(new ParsedDeckList(lines, []), cancellationToken);
+
     /// \brief Bulk add: puts every resolved line into one zone of an existing deck, whatever section it was written under.
     /// \details A card already in the zone gets the copies added; a line the deck refuses (e.g. its Commander) is reported.
     /// \param deck The deck to fill.

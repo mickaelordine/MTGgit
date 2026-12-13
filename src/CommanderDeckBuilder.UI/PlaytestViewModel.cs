@@ -16,6 +16,7 @@ public sealed partial class PlaytestViewModel : ObservableObject
     private readonly HashSet<int> _markedForBottom = [];
     private readonly HashSet<int> _selected = [];
     private IReadOnlyDictionary<string, string> _imagePaths = new Dictionary<string, string>();
+    private IReadOnlyDictionary<string, string> _backImagePaths = new Dictionary<string, string>();
 
     /// \brief Creates the table.
     /// \param seeds Picks the seed of each new game.
@@ -147,10 +148,11 @@ public sealed partial class PlaytestViewModel : ObservableObject
         }
     }
 
-    /// \brief Finds the cached picture of every printing of the deck, then shows them.
+    /// \brief Finds the cached picture of every printing of the deck (both faces of a double-faced card), then shows them.
     private async Task LoadImagesAsync(Deck deck)
     {
         var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var backPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in deck.Entries.DistinctBy(entry => entry.SelectedPrintingScryfallId))
         {
             if (!Guid.TryParse(entry.OracleId, out var oracleId))
@@ -167,14 +169,19 @@ public sealed partial class PlaytestViewModel : ObservableObject
             try
             {
                 paths[entry.SelectedPrintingScryfallId] = await _images.GetImagePathAsync(printing!.ScryfallId, imageUri);
+                if (Uri.TryCreate(printing.BackImageUriNormal, UriKind.Absolute, out var backUri))
+                {
+                    backPaths[entry.SelectedPrintingScryfallId] = await _images.GetBackImagePathAsync(printing.ScryfallId, backUri);
+                }
             }
             catch (Exception exception) when (PrintingImages.IsMissingPicture(exception))
             {
-                // A card without a picture shows its name only.
+                // A card without a picture shows its name only (and a missing back cannot be turned to).
             }
         }
 
         _imagePaths = paths;
+        _backImagePaths = backPaths;
         OnPropertyChanged(string.Empty);
     }
 
@@ -385,6 +392,12 @@ public sealed partial class PlaytestViewModel : ObservableObject
         }
     }
 
+    /// \brief Transforms a double-faced card (its back picture shows), or turns it back: on the card, or on every selected
+    ///        card (single-faced ones stay as they are).
+    [RelayCommand]
+    private void Transform(PlaytestCardView? card) =>
+        Act(card, (state, id) => _backImagePaths.ContainsKey(state.CardOf(id).Card.PrintingId) ? state.Transform(id) : state);
+
     /// \brief Turns a card face down, or back face up.
     [RelayCommand]
     private void ToggleFaceDown(PlaytestCardView? card) => Act(card, (state, id) => state.CardOf(id).FaceDown != card!.FaceDown ? state : state.ToggleFaceDown(id));
@@ -446,8 +459,14 @@ public sealed partial class PlaytestViewModel : ObservableObject
     }
 
     private IReadOnlyList<PlaytestCardView> Views(IEnumerable<PlaytestCard> cards) =>
-        cards.Select(card => new PlaytestCardView(card, ImageOf(card), _markedForBottom.Contains(card.InstanceId), _selected.Contains(card.InstanceId))).ToArray();
+        cards.Select(card => new PlaytestCardView(card, ImageOf(card), _markedForBottom.Contains(card.InstanceId), _selected.Contains(card.InstanceId))
+        {
+            CanTransform = _backImagePaths.ContainsKey(card.Card.PrintingId),
+        }).ToArray();
 
+    /// \brief Gets the picture of the face a card shows: its back when it is transformed.
     private string? ImageOf(PlaytestCard card) =>
-        _imagePaths.GetValueOrDefault(card.Card.PrintingId) ?? _tokenImagePaths.GetValueOrDefault(card.Card.PrintingId);
+        (card.Transformed ? _backImagePaths.GetValueOrDefault(card.Card.PrintingId) : null)
+        ?? _imagePaths.GetValueOrDefault(card.Card.PrintingId)
+        ?? _tokenImagePaths.GetValueOrDefault(card.Card.PrintingId);
 }

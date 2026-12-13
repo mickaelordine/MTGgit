@@ -77,6 +77,9 @@
                             <MenuItem Header="Add counter" Command="{Binding AddCounterCommand}"
                                       Visibility="{Binding PlacementTarget.DataContext.CanHaveCounters, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}}" />
                             <MenuItem Header="Turn face down / up" Command="{Binding ToggleFaceDownCommand}" />
+                            <!-- A double-faced card shows its other face. -->
+                            <MenuItem Header="Transform (flip)" Command="{Binding TransformCommand}"
+                                      Visibility="{Binding PlacementTarget.DataContext.CanTransform, RelativeSource={RelativeSource AncestorType=ContextMenu}, Converter={StaticResource BoolToVisibility}}" />
                         </ContextMenu>
                     </Border.ContextMenu>
                     <Grid>

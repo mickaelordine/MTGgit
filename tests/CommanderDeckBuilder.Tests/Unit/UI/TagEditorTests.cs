@@ -112,19 +112,31 @@ public sealed class TagEditorTests
     }
 
     [Fact]
-    public async Task GroupingByTagAppliesToEveryTabButTheSideboard()
+    public async Task EachZoneTurnsGroupingByTagOnAndOffOnItsOwn()
     {
         var (harness, main, entry) = await SelectedSolRingAsync();
         harness.Session.Edit(deck => deck.AddTag(entry.SelectedPrintingScryfallId, "#Ramp"));
         DeckZonesViewModelTests.Add(harness, Shock);
         var shock = DeckZonesViewModelTests.Entries(main, DeckZone.Mainboard).Single(e => e.CardName == "Shock");
+        harness.Session.Edit(deck => deck.AddTag(shock.SelectedPrintingScryfallId, "#Burn"));
         main.Zones.MoveToSideboardCommand.Execute(shock);
 
         main.Zones.TagsEnabled = true;
 
-        Assert.All(main.Zones.Tabs, tab => Assert.True(tab.TagsEnabled));
         Assert.Equal(["#ramp"], DeckZonesViewModelTests.Tab(main, DeckZone.Mainboard).Groups.Select(group => group.Name));
         Assert.Equal(["Instant"], DeckZonesViewModelTests.Tab(main, DeckZone.Sideboard).Groups.Select(group => group.Name));
+        Assert.False(DeckZonesViewModelTests.Tab(main, DeckZone.Considering).TagsEnabled);
+
+        main.Zones.SelectedTab = DeckZonesViewModelTests.Tab(main, DeckZone.Sideboard);
+        Assert.False(main.Zones.TagsEnabled);
+        main.Zones.TagsEnabled = true;
+
+        Assert.Equal(["#burn"], DeckZonesViewModelTests.Tab(main, DeckZone.Sideboard).Groups.Select(group => group.Name));
+        main.Zones.SelectedTab = DeckZonesViewModelTests.Tab(main, DeckZone.Mainboard);
+        Assert.True(main.Zones.TagsEnabled);
+        main.Zones.TagsEnabled = false;
+        Assert.Equal(["Artifact"], DeckZonesViewModelTests.Tab(main, DeckZone.Mainboard).Groups.Select(group => group.Name));
+        Assert.True(DeckZonesViewModelTests.Tab(main, DeckZone.Sideboard).TagsEnabled);
         Assert.Null(typeof(CommanderDeckBuilder.UI.DeckZonesViewModel).GetProperty("TagFilter"));
         Assert.DoesNotContain("TagFilter", System.IO.File.ReadAllText(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml")));
     }
@@ -137,6 +149,28 @@ public sealed class TagEditorTests
         main.Zones.RemoveCommand.Execute(entry);
 
         Assert.Null(main.TagEditor.SelectedEntry);
+        Assert.Empty(main.TagEditor.Tags);
+    }
+
+    [Fact]
+    public async Task CommandsWhoseButtonTheyRemoveAcceptTheDisconnectedItemWithoutCrashing()
+    {
+        // A menu item or button removed from its list gets {DisconnectedItem} as parameter; when its async command ends
+        // WPF asks CanExecute with it again (the crash seen when a suggested tag was removed).
+        var (_, main, _) = await SelectedSolRingAsync();
+        var disconnected = System.Windows.Data.BindingOperations.DisconnectedSource;
+
+        foreach (var command in new System.Windows.Input.ICommand[]
+                 {
+                     main.TagEditor.RemoveSuggestionCommand,
+                     main.TagEditor.PickTagCommand,
+                     main.Zones.ChangePrintingCommand,
+                 })
+        {
+            command.CanExecute(disconnected);
+            command.Execute(disconnected);
+        }
+
         Assert.Empty(main.TagEditor.Tags);
     }
 

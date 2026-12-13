@@ -22,6 +22,9 @@
     <SolidColorBrush x:Key="FindHighlightBrush" Color="#FFFFD60A" />
     <SolidColorBrush x:Key="FindHighlightForegroundBrush" Color="#FF1D1D1F" />
     <SolidColorBrush x:Key="FindCurrentBrush" Color="#FFFF9F0A" />
+    <!-- The card locked in the preview (clicked): the whole row in the selection blue. -->
+    <SolidColorBrush x:Key="SelectedBrush" Color="#FF0A84FF" />
+    <SolidColorBrush x:Key="SelectedBackgroundBrush" Color="#FF0B3A66" />
 
     <!-- Commander identity palette: design-time defaults mirroring IdentityPalette's Colorless palette. Replaced at runtime by ColorIdentityThemeService. -->
     <SolidColorBrush x:Key="ThemePrimaryBrush" Color="#FFA6A6A6" />

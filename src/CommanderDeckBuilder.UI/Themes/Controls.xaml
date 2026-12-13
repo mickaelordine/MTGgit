@@ -5,6 +5,7 @@
          Popups, context menus and tooltips are separate visual trees: they do not inherit the window's text color,
          so every surface they use sets its own foreground. -->
     <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
     <local:ManaColorBrushConverter x:Key="ManaColorBrush" />
     <!-- Soft, Apple-like look: Segoe UI Variable (the closest system font to SF Pro), round corners, borderless
          surfaces, hover and press that fade in, thin scroll bars, switches. -->
@@ -145,7 +146,7 @@
         <Setter Property="FontWeight" Value="Normal" />
     </Style>
 
-    <!-- The deck header actions (EDH Power Level, MTG Print, Playtest, Bulk add, Export): one height, aligned on top. -->
+    <!-- The deck header actions (EDH Power Level, MTG Print, Playtest, Bulk edit, Export): one height, aligned on top. -->
     <Style x:Key="HeaderAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Height" Value="34" />
         <Setter Property="MinWidth" Value="96" />
@@ -580,6 +581,15 @@
             <Trigger Property="IsHighlighted" Value="True">
                 <Setter Property="Foreground" Value="{DynamicResource ViolationBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A menu action that makes no sense for this item (e.g. "Move to Sideboard" on a Sideboard card) is not shown at all. -->
+    <Style x:Key="HiddenWhenDisabledMenuItem" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
             </Trigger>
         </Style.Triggers>
     </Style>
