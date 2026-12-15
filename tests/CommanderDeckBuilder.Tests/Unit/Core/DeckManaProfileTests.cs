@@ -80,6 +80,22 @@ public sealed class DeckManaProfileTests
         Assert.Equal((1, 0.0, 0, 0), (profile.TippingPoint, profile.AverageManaValue, profile.LibrarySize, profile.Lands));
     }
 
+    [Fact]
+    public void TheProductionCountsTheLandsThenTheOtherSourcesOfTheMainboardPerColor()
+    {
+        var produced = new Dictionary<string, string>
+        {
+            [Atraxa.OracleId] = "W", [Bolt.OracleId] = "R", // Commander zone and Sideboard: not counted
+            [Elves.OracleId] = "G", [Ring.OracleId] = "C", [Forest.OracleId] = "G", [Pathway.OracleId] = "UG", [Emrakul.OracleId] = "C",
+        };
+
+        var production = ManaProduction.Of(Setup(), produced);
+
+        Assert.Equal([('U', 1), ('G', 5), ('C', 2)], production.Select(line => (line.Color, line.Total)));
+        Assert.Equal([4, 0, 1, 0, 0, 0, 0, 0, 0, 0], production.Single(line => line.Color == 'G').Sources);
+        Assert.Equal([0, 0, 1, 0, 0, 0, 0, 0, 0, 1], production.Single(line => line.Color == 'C').Sources);
+    }
+
     // ---- verification ----
 
     [Fact]

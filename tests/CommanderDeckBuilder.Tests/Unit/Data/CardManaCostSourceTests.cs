@@ -30,6 +30,32 @@ public sealed class CardManaCostSourceTests
     }
 
     [Fact]
+    public async Task TheCatalogGivesTheManaEachCardCanProduce()
+    {
+        using var fixture = new SearchStorageFixture();
+        var json = """
+            [
+              { "oracle_id": "oracle-sea", "name": "Tropical Island", "type_line": "Land", "id": "p-1", "produced_mana": ["G", "U"] },
+              { "oracle_id": "oracle-sea", "name": "Tropical Island", "type_line": "Land", "id": "p-2", "produced_mana": ["G", "U"] },
+              { "oracle_id": "oracle-bolt", "name": "Lightning Bolt", "type_line": "Instant", "id": "p-3" }
+            ]
+            """;
+        var entries = new List<ScryfallCatalogEntry>();
+        await foreach (var document in ScryfallBulkParser.ReadAsync(new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(json))))
+        {
+            entries.Add(ScryfallCardMapper.Map(document));
+        }
+
+        await ImportAsync(fixture, [.. entries]);
+        var source = new SqliteCardManaCostSource(fixture.Paths);
+        var produced = await source.GetProducedManaAsync(["oracle-sea", "oracle-bolt"]);
+
+        Assert.Equal("UG", Assert.Single(produced).Value);
+        await ImportAsync(fixture); // a new snapshot replaces the old one
+        Assert.Empty(await source.GetProducedManaAsync(["oracle-sea"]));
+    }
+
+    [Fact]
     public void ADoubleFacedCardTakesTheManaCostOfItsFrontFace()
     {
         var source = new ScryfallCardDocument

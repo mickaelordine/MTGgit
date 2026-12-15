@@ -320,7 +320,7 @@ public sealed class HistoryViewModelTests
         await SelectAsync(history, history.Rows[1]);
         history.CompareWithWorkingCopy = true;
         await history.PendingDiff;
-        Assert.Equal("Restore Card", history.RestoreCardLabel);
+        Assert.Equal("Restore Card", history.DiffRows.Single().RestoreLabel);
 
         await history.RestoreCardCommand.ExecuteAsync(history.DiffRows.Single());
 
@@ -335,7 +335,7 @@ public sealed class HistoryViewModelTests
         var (harness, main) = await TwoCommitsAsync();
         harness.Session.Edit(deck => deck.RemoveCard(PrintingOf(harness, SolRing)));
         var history = await OpenHistoryAsync(harness);
-        Assert.Equal("Discard Change", history.RestoreCardLabel);
+        Assert.Equal("Discard Change", history.DiffRows.Single().RestoreLabel);
 
         await history.RestoreCardCommand.ExecuteAsync(history.DiffRows.Single());
 
@@ -345,12 +345,76 @@ public sealed class HistoryViewModelTests
     }
 
     [Fact]
+    public async Task RestoreCardBringsBackACardTheSelectedCommitRemoved()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        harness.Session.Edit(deck => deck.RemoveCard(PrintingOf(harness, Bolt)));
+        await harness.Session.CommitAsync("Cut bolt");
+        var history = await OpenHistoryAsync(harness); // HEAD, compared with its parent: the default view
+
+        await history.RestoreCardCommand.ExecuteAsync(history.DiffRows.Single());
+
+        Assert.Contains(harness.Session.Deck!.Entries, entry => entry.CardName == "Lightning Bolt");
+    }
+
+    [Fact]
+    public async Task TheLastCommitsOwnChangeCanBeUndone()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var history = await OpenHistoryAsync(harness);
+        var row = history.DiffRows.Single();
+        Assert.Equal("Undo Change", row.RestoreLabel);
+        Assert.True(history.RestoreCardCommand.CanExecute(row));
+
+        await history.RestoreCardCommand.ExecuteAsync(row);
+
+        Assert.DoesNotContain(harness.Session.Deck!.Entries, entry => entry.CardName == "Lightning Bolt");
+        Assert.Contains(harness.Session.Deck!.Entries, entry => entry.CardName == "Sol Ring");
+    }
+
+    [Fact]
+    public async Task ACardAddedByAnOldCommitAndRemovedSinceIsRestoredFromThatCommit()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        harness.Session.Edit(deck => deck.RemoveCard(PrintingOf(harness, SolRing)));
+        var history = await OpenHistoryAsync(harness);
+        await SelectAsync(history, history.Rows.Single(row => row.Message == "Add ramp"));
+        Assert.Equal("Restore Card", history.DiffRows.Single().RestoreLabel);
+
+        await history.RestoreCardCommand.ExecuteAsync(history.DiffRows.Single());
+
+        Assert.Contains(harness.Session.Deck!.Entries, entry => entry.CardName == "Sol Ring");
+    }
+
+    [Fact]
+    public async Task AChangeWithNothingToRestoreHasItsButtonOff()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        harness.Session.Edit(deck => deck.RemoveCard(PrintingOf(harness, Bolt)));
+        await harness.Session.CommitAsync("Cut bolt");
+        DeckZonesViewModelTests.Add(harness, Bolt); // the deck has it again as it was before the cut
+        var history = await OpenHistoryAsync(harness);
+        await SelectAsync(history, history.Rows.Single(row => row.Message == "Cut bolt"));
+
+        Assert.False(history.RestoreCardCommand.CanExecute(history.DiffRows.Single()));
+    }
+
+    [Fact]
+    public async Task RestoreCardAcceptsTheDisconnectedItemOfItsRemovedButton()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var history = await OpenHistoryAsync(harness);
+
+        Assert.False(history.RestoreCardCommand.CanExecute(System.Windows.Data.BindingOperations.DisconnectedSource));
+    }
+
+    [Fact]
     public void EachDiffRowHasTheRestoreButton()
     {
         var buttons = Xaml("HistoryView.xaml").Descendants(Presentation + "Button");
 
         Assert.Contains(buttons, button => (string?)button.Attribute("Command") == "{Binding DataContext.RestoreCardCommand, RelativeSource={RelativeSource AncestorType=local:HistoryView}}"
-            && (string?)button.Attribute("Content") == "{Binding DataContext.RestoreCardLabel, RelativeSource={RelativeSource AncestorType=local:HistoryView}}");
+            && (string?)button.Attribute("Content") == "{Binding RestoreLabel}");
     }
 
     // ---- Slice 5: old vs new printing preview ----

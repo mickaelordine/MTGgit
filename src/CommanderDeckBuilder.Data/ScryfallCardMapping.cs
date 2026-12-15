@@ -15,6 +15,7 @@ public sealed class ScryfallCardDocument
     public string? Power { get; init; }
     public string? Toughness { get; init; }
     public IReadOnlyList<string> ColorIdentity { get; init; } = [];
+    public IReadOnlyList<string> ProducedMana { get; init; } = [];
     public string? CommanderLegality { get; init; }
     public string ScryfallId { get; init; } = string.Empty;
     public string SetCode { get; init; } = string.Empty;
@@ -61,7 +62,11 @@ public sealed record OracleCardRecord(
     string TypeLine,
     string? OracleText,
     string ColorIdentity,
-    string? CommanderLegality);
+    string? CommanderLegality)
+{
+    /// \brief Gets the mana the card can produce, in WUBRGC order ("WU", "C"; empty when it makes none).
+    public string ProducedMana { get; init; } = string.Empty;
+}
 
 /// \brief Represents one released printing of an oracle card.
 public sealed record CardPrintingRecord(
@@ -230,7 +235,11 @@ public static class ScryfallCardMapper
             source.TypeLine,
             source.OracleText ?? JoinFaceOracleText(source.Faces),
             normalizedColorIdentity,
-            source.CommanderLegality);
+            source.CommanderLegality)
+        {
+            ProducedMana = string.Concat(ManaProduction.Symbols.Where(symbol =>
+                source.ProducedMana.Contains(symbol.ToString(), StringComparer.OrdinalIgnoreCase))),
+        };
 
         var printing = new CardPrintingRecord(
             source.ScryfallId,

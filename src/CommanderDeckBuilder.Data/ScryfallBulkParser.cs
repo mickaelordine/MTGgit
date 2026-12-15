@@ -67,6 +67,7 @@ public static class ScryfallBulkParser
             Power = source.Power,
             Toughness = source.Toughness,
             ColorIdentity = source.ColorIdentity ?? [],
+            ProducedMana = source.ProducedMana ?? [],
             CommanderLegality = source.Legalities?.Commander,
             ScryfallId = source.ScryfallId ?? string.Empty,
             SetCode = source.SetCode ?? string.Empty,
@@ -124,6 +125,9 @@ public static class ScryfallBulkParser
 
         [JsonPropertyName("color_identity")]
         public string[]? ColorIdentity { get; init; }
+
+        [JsonPropertyName("produced_mana")]
+        public string[]? ProducedMana { get; init; }
 
         [JsonPropertyName("legalities")]
         public JsonLegalities? Legalities { get; init; }

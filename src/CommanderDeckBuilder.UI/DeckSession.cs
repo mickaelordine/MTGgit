@@ -136,6 +136,10 @@ public sealed class DeckSession
     public DeckDiffResult DiffWithParent(DeckCommit commit, IReadOnlyList<DeckCommit> history) =>
         _versionControl.DiffWithParent(commit, history);
 
+    /// \brief Picks the commit a card of a commit's own diff is restored from, or null when there is nothing to restore.
+    public DeckCommit? RestoreSourceOf(DeckCommit commit, IReadOnlyList<DeckCommit> history, string oracleId) =>
+        Deck is { } deck ? _versionControl.RestoreSourceOf(commit, history, deck, oracleId) : null;
+
     private Deck RequireDeck() => Deck ?? throw new InvalidOperationException("Open a deck first.");
 
     /// \brief Opens an imported deck as a new deck of the library; it is saved right away.

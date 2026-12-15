@@ -108,6 +108,12 @@ public sealed partial class DiffRowViewModel : ObservableObject
     /// \brief Gets the card the row is about (used by Restore Card).
     public string OracleId { get; }
 
+    /// \brief Gets the commit the row's button takes the card back to, or null when there is nothing to restore.
+    public string? RestoreSourceId { get; internal set; }
+
+    /// \brief Gets the label of the row's button: "Discard Change", "Restore Card" or "Undo Change".
+    public string RestoreLabel { get; internal set; } = "Restore Card";
+
     /// \brief Gets the printing before a printing switch, else null.
     public string? OldPrintingId { get; }
 
@@ -180,15 +186,11 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     /// \brief Gets or sets the selected row.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RestoreCardLabel))]
     private HistoryRowViewModel? _selectedRow;
 
     /// \brief Gets or sets whether a commit is compared with the working copy instead of its parent.
     [ObservableProperty]
     private bool _compareWithWorkingCopy;
-
-    /// \brief Gets the label of the per-row button: the uncommitted row discards, a commit restores.
-    public string RestoreCardLabel => SelectedRow?.IsUncommitted == true ? "Discard Change" : "Restore Card";
 
     /// \brief Reloads the rows and keeps the selected commit when it still exists.
     public async Task RefreshAsync()
@@ -278,18 +280,48 @@ public sealed partial class HistoryViewModel : ObservableObject
         await RefreshAsync();
     }
 
-    /// \brief Puts one card back to the selected commit (HEAD for the uncommitted row).
-    [RelayCommand]
-    private async Task RestoreCardAsync(DiffRowViewModel? change)
+    /// \brief Whether a change has a state to go back to. The parameter is not typed: the refresh removes the clicked
+    /// button, whose parameter becomes {DisconnectedItem} (a typed command would throw).
+    private static bool CanRestoreCard(object? change) => change is DiffRowViewModel { RestoreSourceId: not null };
+
+    /// \brief Puts the card of a change back to the row's restore source.
+    /// \param change The change (DiffRowViewModel); anything else is ignored.
+    [RelayCommand(CanExecute = nameof(CanRestoreCard))]
+    private async Task RestoreCardAsync(object? change)
     {
-        var source = SelectedRow?.Commit ?? _session.Head;
-        if (change is null || source is null)
+        if (change is not DiffRowViewModel { RestoreSourceId: { } sourceId } row)
         {
             return;
         }
 
-        await _session.RestoreCardAsync(source.Id, change.OracleId);
+        await _session.RestoreCardAsync(sourceId, row.OracleId);
         await RefreshAsync();
+    }
+
+    /// \brief Gives each change the commit its button goes back to: HEAD for the uncommitted row, the compared commit
+    /// against the working copy, else what undoes or brings back the commit's own change.
+    private void SetRestoreSources(IReadOnlyList<DiffRowViewModel> rows, HistoryRowViewModel? selected, bool withWorkingCopy)
+    {
+        foreach (var row in rows)
+        {
+            if (selected?.Commit is not { } commit)
+            {
+                (row.RestoreSourceId, row.RestoreLabel) = (_session.Head?.Id, "Discard Change");
+            }
+            else if (withWorkingCopy)
+            {
+                row.RestoreSourceId = commit.Id;
+            }
+            else
+            {
+                var source = _session.RestoreSourceOf(commit, _history, row.OracleId);
+                row.RestoreSourceId = source?.Id;
+                // Going back before the commit undoes its change, unless the commit had removed the card: then it is restored.
+                row.RestoreLabel = source is not null && source.Id != commit.Id && commit.Snapshot.EntriesOf(row.OracleId).Count > 0
+                    ? "Undo Change"
+                    : "Restore Card";
+            }
+        }
     }
 
     /// \brief Loads the old and new images of a hovered printing switch; a missing picture leaves them empty.
@@ -327,12 +359,15 @@ public sealed partial class HistoryViewModel : ObservableObject
     private async Task UpdateDiffAsync()
     {
         var version = ++_diffVersion;
-        var diff = Compare(SelectedRow);
+        var selected = SelectedRow;
+        var diff = Compare(selected);
         var rows = diff is null ? [] : await ToRowsAsync(diff);
         if (version != _diffVersion)
         {
             return;
         }
+
+        SetRestoreSources(rows, selected, CompareWithWorkingCopy);
 
         SelectedChange = null;
         DiffRows.Clear();

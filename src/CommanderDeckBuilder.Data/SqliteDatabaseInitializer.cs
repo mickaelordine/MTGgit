@@ -151,6 +151,12 @@ public sealed class SqliteDatabaseInitializer
     [
         // Round 11: tags taken out of the Add Tag suggestions ("Remove" on a suggested tag).
         new(2, "CREATE TABLE IF NOT EXISTS HiddenTags (Tag TEXT NOT NULL PRIMARY KEY);"),
+        // Round 19: the mana each card can produce. Forgetting the sync date makes the next sync download the catalog
+        // again, so the table gets filled.
+        new(3, """
+            CREATE TABLE IF NOT EXISTS CardProducedMana (OracleId TEXT NOT NULL PRIMARY KEY, Symbols TEXT NOT NULL);
+            DELETE FROM SyncMetadata;
+            """),
     ];
 
     private readonly LocalStoragePaths _paths;

@@ -315,6 +315,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             Zones.SelectedTab = tab;
         }
+        else if (value is DeckInfoViewModel info)
+        {
+            info.Refresh();
+        }
     }
 
     /// \brief Rebuilds the sections when the zone tabs change (a deck was opened).

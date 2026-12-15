@@ -84,6 +84,16 @@ public interface IDeckVersionControlService
     /// \brief Puts one card back to its state in a commit (absent there: removed); the other cards are untouched.
     Task RestoreCardAsync(Guid deckId, Deck workingCopy, string commitId, string oracleId);
 
+    /// \brief Picks the commit a card shown in a commit's own diff (vs its parent) is restored from (no storage access).
+    /// \details The card as the commit left it, when the deck no longer has it that way; else (the commit removed the
+    ///          card, or the deck still has it as committed) the card as it was before the commit: the change is undone.
+    /// \param commit The commit whose change is shown.
+    /// \param history The history the parent is looked up in.
+    /// \param workingCopy The deck.
+    /// \param oracleId The card.
+    /// \return The source of the single-card restore, or null when there is nothing to restore.
+    DeckCommit? RestoreSourceOf(DeckCommit commit, IReadOnlyList<DeckCommit> history, Deck workingCopy, string oracleId);
+
     /// \brief Deletes a commit that is not worth keeping; the working copy is untouched (deleting HEAD leaves its changes uncommitted).
     /// \return The HEAD after the deletion.
     /// \exception InvalidOperationException The commit is the initial one, or not in the deck's history.
@@ -200,7 +210,27 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
     {
         ArgumentNullException.ThrowIfNull(workingCopy);
         var commit = await RequireCommitAsync(deckId, commitId);
-        workingCopy.ReplaceCard(oracleId, commit.Snapshot.Entries.Where(entry => entry.OracleId == oracleId).Select(entry => entry.ToEntry()));
+        workingCopy.ReplaceCard(oracleId, commit.Snapshot.EntriesOf(oracleId).Select(entry => entry.ToEntry()));
+    }
+
+    /// <inheritdoc />
+    public DeckCommit? RestoreSourceOf(DeckCommit commit, IReadOnlyList<DeckCommit> history, Deck workingCopy, string oracleId)
+    {
+        ArgumentNullException.ThrowIfNull(commit);
+        ArgumentNullException.ThrowIfNull(history);
+        ArgumentNullException.ThrowIfNull(workingCopy);
+        var current = DeckSnapshot.Of(workingCopy);
+        if (commit.Snapshot.EntriesOf(oracleId).Count > 0 && !commit.Snapshot.HasSameCardAs(current, oracleId))
+        {
+            return commit;
+        }
+
+        // The initial commit has nothing before it, and a deck never loses its Commander card.
+        return ParentOf(commit, history) is { } parent
+            && !parent.Snapshot.HasSameCardAs(current, oracleId)
+            && (parent.Snapshot.EntriesOf(oracleId).Count > 0 || current.EntriesOf(oracleId).All(entry => entry.Zone != DeckZone.Commander))
+                ? parent
+                : null;
     }
 
     /// <inheritdoc />
@@ -221,9 +251,11 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
     {
         ArgumentNullException.ThrowIfNull(commit);
         ArgumentNullException.ThrowIfNull(history);
-        var parent = history.FirstOrDefault(candidate => candidate.Id == commit.ParentId);
-        return _diff.ComputeDiff(parent?.Snapshot ?? DeckSnapshot.FromEntries([]), commit.Snapshot);
+        return _diff.ComputeDiff(ParentOf(commit, history)?.Snapshot ?? DeckSnapshot.FromEntries([]), commit.Snapshot);
     }
+
+    private static DeckCommit? ParentOf(DeckCommit commit, IReadOnlyList<DeckCommit> history) =>
+        history.FirstOrDefault(candidate => candidate.Id == commit.ParentId);
 
     private async Task<DeckCommit> RequireCommitAsync(Guid deckId, string commitId) =>
         await _store.GetAsync(deckId, commitId) ?? throw new InvalidOperationException("The commit is not in the history of this deck.");

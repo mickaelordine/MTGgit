@@ -43,6 +43,7 @@ public sealed class ScryfallBulkImporter
             if (entry is MappedScryfallCard mapped)
             {
                 await UpsertOracleCardAsync(connection, transaction, mapped.OracleCard, cancellationToken);
+                await UpsertProducedManaAsync(connection, transaction, mapped.OracleCard, cancellationToken);
                 await UpsertCardPrintingAsync(connection, transaction, mapped.CardPrinting, cancellationToken);
                 await InsertTokenLinksAsync(connection, transaction, mapped.Tokens, cancellationToken);
             }
@@ -72,6 +73,7 @@ public sealed class ScryfallBulkImporter
         command.CommandText = """
             DELETE FROM Commanders;
             DELETE FROM CardTokens;
+            DELETE FROM CardProducedMana;
             DELETE FROM Tokens;
             DELETE FROM CardPrintings;
             DELETE FROM OracleCards;
@@ -143,6 +145,30 @@ public sealed class ScryfallBulkImporter
         AddParameter(command, "$oracleText", card.OracleText);
         AddParameter(command, "$colorIdentity", card.ColorIdentity);
         AddParameter(command, "$commanderLegality", card.CommanderLegality);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// \brief Stores the mana a card can produce (nothing for a card that makes none).
+    /// \param connection The open SQLite connection.
+    /// \param transaction The transaction that owns the write.
+    /// \param card The normalized oracle card record.
+    /// \param cancellationToken Cancels the SQL command.
+    private static async Task UpsertProducedManaAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        OracleCardRecord card,
+        CancellationToken cancellationToken)
+    {
+        if (card.ProducedMana.Length == 0)
+        {
+            return;
+        }
+
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "INSERT OR REPLACE INTO CardProducedMana (OracleId, Symbols) VALUES ($oracleId, $symbols);";
+        AddParameter(command, "$oracleId", card.OracleId);
+        AddParameter(command, "$symbols", card.ProducedMana);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 

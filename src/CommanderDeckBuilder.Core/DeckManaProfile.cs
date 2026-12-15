@@ -107,7 +107,8 @@ public sealed class DeckManaProfile
     /// \return True for a land.
     public static bool IsLand(string typeLine) => typeLine.Contains("Land", StringComparison.Ordinal);
 
-    private static int BucketOf(decimal manaValue) => (int)Math.Min(CurveTop, Math.Floor(manaValue));
+    /// \brief Gets the curve bucket of a mana value (the last one holds 8 and above).
+    internal static int BucketOf(decimal manaValue) => (int)Math.Min(CurveTop, Math.Floor(manaValue));
 
     /// \brief The smallest mana value with at least half of the nonland cards at or below it, kept within 1…8.
     private static int TippingPointOf(IReadOnlyList<ManaCurveBucket> curve, int spellCount)

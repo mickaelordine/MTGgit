@@ -169,7 +169,9 @@
                             </TextBlock>
                             <TextBlock Grid.Column="1" Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <Button Grid.Column="2" Padding="8,1" Margin="8,2,0,2"
-                                    Content="{Binding DataContext.RestoreCardLabel, RelativeSource={RelativeSource AncestorType=local:HistoryView}}"
+                                    Content="{Binding RestoreLabel}"
+                                    ToolTip="Restore Card brings the card back, Undo Change puts it back as it was before this commit. Off when the deck already has it that way."
+                                    ToolTipService.ShowOnDisabled="True"
                                     Command="{Binding DataContext.RestoreCardCommand, RelativeSource={RelativeSource AncestorType=local:HistoryView}}"
                                     CommandParameter="{Binding}" />
                         </Grid>

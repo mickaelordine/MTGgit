@@ -59,6 +59,39 @@ public sealed class DeckInfoTests
     }
 
     [Fact]
+    public async Task TheInfoShowsTheManaProductionReadAgainWhenTheSectionIsOpened()
+    {
+        var (harness, main) = await OpenAsync();
+        await main.Info.Update;
+        Assert.Empty(main.Info.ProductionSeries);
+
+        harness.ManaCosts.Produced[Mountain.OracleId] = "R"; // the catalog sync ended after the deck was opened
+        main.SelectedSection = main.Info;
+        await main.Info.Update;
+
+        var red = Assert.Single(main.Info.ProductionSeries);
+        Assert.Equal(('R', "Red (10)"), (red.Color, red.Name));
+        Assert.Equal([10, 0, 0, 0, 0, 0, 0, 0, 0, 0], red.Counts);
+        Assert.Equal(["Lands", "0", "1", "2", "3", "4", "5", "6", "7", "8+"], main.Info.ProductionLabels);
+    }
+
+    [Fact]
+    public void TheManaTableLaysOutItsLabelsAndRows() => Sta.Run(() =>
+    {
+        var table = new ManaCurveTable { Labels = new[] { "Lands", "0" }, Series = new[] { new ManaCurveSeries('G', "Green (3)", [2, 1]) } };
+        table.Measure(new System.Windows.Size(600, 400));
+        table.Arrange(new System.Windows.Rect(0, 0, 600, 400));
+        table.UpdateLayout();
+
+        Assert.Equal(["Lands", "0", "Green (3)", "2", "1"], Texts(table));
+    });
+
+    private static IEnumerable<string> Texts(System.Windows.DependencyObject element) =>
+        Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(element))
+            .Select(index => System.Windows.Media.VisualTreeHelper.GetChild(element, index))
+            .SelectMany(child => child is System.Windows.Controls.TextBlock text ? [text.Text] : Texts(child));
+
+    [Fact]
     public async Task TheOddsStartFromTheTippingPointAndFollowTheSelections()
     {
         var (_, main) = await OpenAsync();
@@ -130,6 +163,7 @@ public sealed class DeckInfoTests
         Assert.Contains(tabs.Descendants(), element => element.Name.LocalName == "DonutChart" && (string?)element.Attribute("Slices") == "{Binding ColorSlices}");
         Assert.Contains(tabs.Descendants(), element => element.Name.LocalName == "ManaCurveChart"
             && (string?)element.Attribute("Series") == "{Binding CurveSeries}" && (string?)element.Attribute("Marker") == "{Binding TippingPoint}");
+        Assert.Contains(tabs.Descendants(), element => element.Name.LocalName == "ManaCurveChart" && (string?)element.Attribute("Series") == "{Binding ProductionSeries}");
         var orderBar = view.Descendants(Presentation + "StackPanel")
             .Single(panel => panel.Elements().Any(element => (string?)element.Attribute("IsChecked") == "{Binding Zones.TagsEnabled}"));
         Assert.Equal("{Binding IsInfoShown, Converter={StaticResource InverseBoolToVisibility}}", (string?)orderBar.Attribute("Visibility"));

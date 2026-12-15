@@ -11,10 +11,10 @@ namespace CommanderDeckBuilder.UI;
 /// \param PercentText The share as text ("83.3%").
 public sealed record ColorSlice(char Color, string Name, double Share, string PercentText);
 
-/// \brief One line of the mana curve: the cards of a color by mana value 0…7 and 8+.
+/// \brief One line of a mana chart: the cards of a color by mana value 0…7 and 8+ (the mana production has the lands first).
 /// \param Color W, U, B, R, G, or C for the colorless cards.
 /// \param Name The color name.
-/// \param Counts The cards per mana value (9 values).
+/// \param Counts The cards per column of the chart.
 public sealed record ManaCurveSeries(char Color, string Name, IReadOnlyList<int> Counts);
 
 /// \brief A choice of the land-drop selectors ("3 (Tipping Point)").
@@ -65,6 +65,9 @@ public sealed partial class DeckInfoViewModel : ObservableObject
     public IReadOnlyList<string> CurveLabels { get; } =
         Enumerable.Range(0, DeckManaProfile.CurveTop).Select(value => value.ToString(CultureInfo.InvariantCulture)).Append($"{DeckManaProfile.CurveTop}+").ToArray();
 
+    /// \brief Gets the labels of the mana production: the lands, then the curve's mana values.
+    public IReadOnlyList<string> ProductionLabels => ["Lands", .. CurveLabels];
+
     /// \brief Gets the choices of the missing-drops and excess-lands selectors.
     public IReadOnlyList<int> CountOptions { get; } = [1, 2, 3, 4];
 
@@ -75,6 +78,10 @@ public sealed partial class DeckInfoViewModel : ObservableObject
     /// \brief Gets the curve lines: one per color of the cards, then the colorless cards.
     [ObservableProperty]
     private IReadOnlyList<ManaCurveSeries> _curveSeries = [];
+
+    /// \brief Gets the mana production lines: one per color the Mainboard can produce, the total in the name ("Green (12)").
+    [ObservableProperty]
+    private IReadOnlyList<ManaCurveSeries> _productionSeries = [];
 
     /// \brief Gets the tipping point (median mana value of the nonland cards).
     [ObservableProperty]
@@ -132,6 +139,9 @@ public sealed partial class DeckInfoViewModel : ObservableObject
 
     partial void OnFloodTurnChanged(int value) => RefreshOdds();
 
+    /// \brief Reads the catalog again: a sync may have updated it since the last change of the deck.
+    public void Refresh() => Update = RefreshAsync();
+
     private async Task RefreshAsync()
     {
         var version = ++_version;
@@ -142,11 +152,15 @@ public sealed partial class DeckInfoViewModel : ObservableObject
 
         var oracleIds = deck.Entries.Select(entry => entry.OracleId).Distinct(StringComparer.Ordinal).ToArray();
         var costs = await _manaCosts.GetManaCostsAsync(oracleIds);
+        var producedMana = await _manaCosts.GetProducedManaAsync(oracleIds);
         if (version != _version || !ReferenceEquals(deck, _session.Deck))
         {
             return;
         }
 
+        ProductionSeries = ManaProduction.Of(deck, producedMana)
+            .Select(line => new ManaCurveSeries(line.Color, $"{ColorNames[line.Color]} ({line.Total})", line.Sources))
+            .ToArray();
         Show(DeckManaProfile.Of(deck, costs), _session.DeckId);
     }
 

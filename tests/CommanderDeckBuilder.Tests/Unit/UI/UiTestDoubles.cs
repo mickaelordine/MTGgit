@@ -627,4 +627,9 @@ internal sealed class FakeManaCostSource : ICardManaCostSource
 
     public Task<IReadOnlyDictionary<string, string>> GetManaCostsAsync(IReadOnlyCollection<string> oracleIds, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(oracleIds.Where(Costs.ContainsKey).ToDictionary(id => id, id => Costs[id]));
+
+    public Dictionary<string, string> Produced { get; } = new(StringComparer.Ordinal);
+
+    public Task<IReadOnlyDictionary<string, string>> GetProducedManaAsync(IReadOnlyCollection<string> oracleIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(oracleIds.Where(Produced.ContainsKey).ToDictionary(id => id, id => Produced[id]));
 }

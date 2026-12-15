@@ -17,6 +17,8 @@
     <SolidColorBrush x:Key="WarningBrush" Color="#FFFFD60A" />
     <SolidColorBrush x:Key="AddedBrush" Color="#FF30D158" />
     <SolidColorBrush x:Key="AddedBackgroundBrush" Color="#FF1E3A27" />
+    <SolidColorBrush x:Key="RemovedBackgroundBrush" Color="#FF452222" />
+    <SolidColorBrush x:Key="MovedBackgroundBrush" Color="#FF403814" />
     <SolidColorBrush x:Key="OverlayBackdropBrush" Color="#8C000000" />
     <!-- Find in deck (Ctrl+F): matched words and the outline of the current card. -->
     <SolidColorBrush x:Key="FindHighlightBrush" Color="#FFFFD60A" />

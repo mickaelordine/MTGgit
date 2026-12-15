@@ -105,6 +105,18 @@ public sealed class SchemaVersionTests : IDisposable
         Assert.Equal(["HiddenTags"], Query<string>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'HiddenTags'"));
     }
 
+    [Fact]
+    public void AVersionTwoDatabaseGainsTheProducedManaAndDownloadsTheCatalogAgain()
+    {
+        new SqliteDatabaseInitializer(_paths).Initialize();
+        Execute("DROP TABLE CardProducedMana; INSERT INTO SyncMetadata VALUES ('default-cards', '2026-12-01'); PRAGMA user_version = 2;");
+
+        new SqliteDatabaseInitializer(_paths).Initialize();
+
+        Assert.Equal(["CardProducedMana"], Query<string>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'CardProducedMana'"));
+        Assert.Empty(Query<string>("SELECT UpdatedAt FROM SyncMetadata"));
+    }
+
     private int Version() => int.Parse(Query<int>("PRAGMA user_version").Single());
 
     private string[] Query<T>(string sql) where T : notnull

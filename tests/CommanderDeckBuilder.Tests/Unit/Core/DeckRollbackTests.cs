@@ -150,6 +150,30 @@ public sealed class DeckRollbackTests
     }
 
     [Fact]
+    public void ACommitsOwnChangeIsUndoneFromItsParentOrBroughtBackFromTheCommit()
+    {
+        DeckCommit[] history = [_second, _first];
+
+        Assert.Same(_first, _service.RestoreSourceOf(_second, history, _deck, "o-ring"));  // still as committed: undo
+
+        _deck.IncrementCard("p-ring");
+        Assert.Same(_second, _service.RestoreSourceOf(_second, history, _deck, "o-ring")); // changed since: as committed
+
+        _deck.RemoveCard("p-ring");
+        Assert.Same(_second, _service.RestoreSourceOf(_second, history, _deck, "o-ring")); // gone since: brought back
+        Assert.Null(_service.RestoreSourceOf(_first, history, _deck, "o-island"));         // initial commit, unchanged
+    }
+
+    [Fact]
+    public async Task TheCommanderCardIsNeverUndoneOutOfTheDeck()
+    {
+        _deck.AddCard("o-talrand", "p-talrand", DeckZone.Commander, oracleCard: new OracleCard("Talrand, Sky Summoner", "Legendary Creature", ColorIdentity.Parse("U")));
+        var third = await _service.CommitChangesAsync(DeckId, _deck, "Commander card");
+
+        Assert.Null(_service.RestoreSourceOf(third, [third, _second, _first], _deck, "o-talrand"));
+    }
+
+    [Fact]
     public async Task AnUnknownCommitCannotBeRestored()
     {
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.RestoreAsync(DeckId, _deck, "nope"));

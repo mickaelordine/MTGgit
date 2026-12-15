@@ -4,6 +4,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
+             xmlns:core="clr-namespace:CommanderDeckBuilder.Core;assembly=CommanderDeckBuilder.Core"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=local:MainWindowViewModel}"
              Focusable="True" FocusVisualStyle="{x:Null}" Loaded="Builder_Loaded" DataContextChanged="Builder_DataContextChanged"
@@ -15,7 +16,7 @@
         <KeyBinding Modifiers="Shift" Key="F3" Command="{Binding Find.PreviousCommand}" />
     </UserControl.InputBindings>
     <UserControl.Resources>
-        <local:SetContainsConverter x:Key="SetContains" />
+        <local:EntryChangeConverter x:Key="EntryChange" />
         <local:SameObjectConverter x:Key="SameObject" />
         <local:TagColorConverter x:Key="TagColor" />
         <local:CardIdentityBrushConverter x:Key="CardIdentityBrush" />
@@ -34,17 +35,40 @@
                         <!-- The stripe on the left is in the card's color identity: the deck's main colors show at a glance. -->
                         <Setter Property="BorderBrush" Value="{Binding CardColorIdentity, Converter={StaticResource CardIdentityBrush}}" />
                         <Style.Triggers>
-                            <!-- A card changed since the last commit (new, moved, other copies or printing) is green until it is committed. -->
-                            <DataTrigger Value="True">
+                            <!-- A card changed since the last commit, until it is committed: green when it came in, red when it
+                                 left the Mainboard or lost copies, yellow when it moved between Sideboard and Considering. -->
+                            <DataTrigger Value="{x:Static core:EntryChange.Added}">
                                 <DataTrigger.Binding>
-                                    <MultiBinding Converter="{StaticResource SetContains}">
+                                    <MultiBinding Converter="{StaticResource EntryChange}">
                                         <Binding />
                                         <Binding Path="Tag.Zones.ChangedEntries" RelativeSource="{RelativeSource Self}" />
                                     </MultiBinding>
                                 </DataTrigger.Binding>
                                 <Setter Property="Background" Value="{DynamicResource AddedBackgroundBrush}" />
                                 <Setter Property="BorderBrush" Value="{DynamicResource AddedBrush}" />
-                                <Setter Property="ToolTip" Value="Changed since the last commit" />
+                                <Setter Property="ToolTip" Value="Added or changed since the last commit" />
+                            </DataTrigger>
+                            <DataTrigger Value="{x:Static core:EntryChange.Removed}">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource EntryChange}">
+                                        <Binding />
+                                        <Binding Path="Tag.Zones.ChangedEntries" RelativeSource="{RelativeSource Self}" />
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter Property="Background" Value="{DynamicResource RemovedBackgroundBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource ViolationBrush}" />
+                                <Setter Property="ToolTip" Value="Taken out since the last commit" />
+                            </DataTrigger>
+                            <DataTrigger Value="{x:Static core:EntryChange.Moved}">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource EntryChange}">
+                                        <Binding />
+                                        <Binding Path="Tag.Zones.ChangedEntries" RelativeSource="{RelativeSource Self}" />
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter Property="Background" Value="{DynamicResource MovedBackgroundBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+                                <Setter Property="ToolTip" Value="Moved between Sideboard and Considering since the last commit" />
                             </DataTrigger>
                             <!-- Hover highlight, but not while Add Tag is open (the row under the mouse is not the tagged card). -->
                             <MultiDataTrigger>
@@ -622,6 +646,7 @@
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <!-- 1. Color wheel: share of each color among the mana symbols of the deck. -->
                                         <Border Grid.Column="0" Margin="0,0,12,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}"
@@ -660,59 +685,24 @@
                                                 <local:ManaCurveChart Series="{Binding CurveSeries}" Labels="{Binding CurveLabels}" Marker="{Binding TippingPoint}"
                                                                       Height="220" Foreground="{DynamicResource MutedForegroundBrush}"
                                                                       GridBrush="{DynamicResource DividerBrush}" />
-                                                <!-- The exact numbers: one row per color, one column per mana value. -->
-                                                <Grid Margin="0,12,0,0">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="100" />
-                                                        <ColumnDefinition Width="*" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding CurveLabels}">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <UniformGrid Rows="1" />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontWeight="SemiBold"
-                                                                           Foreground="{DynamicResource MutedForegroundBrush}" />
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </Grid>
-                                                <ItemsControl ItemsSource="{Binding CurveSeries}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Grid Margin="0,3,0,0">
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="100" />
-                                                                    <ColumnDefinition Width="*" />
-                                                                </Grid.ColumnDefinitions>
-                                                                <StackPanel Orientation="Horizontal">
-                                                                    <Ellipse Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                                             Fill="{Binding Color, Converter={StaticResource ManaColorBrush}}" />
-                                                                    <TextBlock Text="{Binding Name}" />
-                                                                </StackPanel>
-                                                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Counts}">
-                                                                    <ItemsControl.ItemsPanel>
-                                                                        <ItemsPanelTemplate>
-                                                                            <UniformGrid Rows="1" />
-                                                                        </ItemsPanelTemplate>
-                                                                    </ItemsControl.ItemsPanel>
-                                                                    <ItemsControl.ItemTemplate>
-                                                                        <DataTemplate>
-                                                                            <TextBlock Text="{Binding}" HorizontalAlignment="Center" />
-                                                                        </DataTemplate>
-                                                                    </ItemsControl.ItemTemplate>
-                                                                </ItemsControl>
-                                                            </Grid>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
+                                                <local:ManaCurveTable Labels="{Binding CurveLabels}" Series="{Binding CurveSeries}" />
                                             </StackPanel>
                                         </Border>
-                                        <!-- 3. Land drops: mana screw, mana flood and the sweet spot of the opening turns. -->
-                                        <Border Grid.Row="1" Grid.ColumnSpan="2" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}"
+                                        <!-- 3. Mana production: the sources of each color, lands first, then per mana value. -->
+                                        <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}"
+                                                Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="Mana production" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,12" TextWrapping="Wrap"
+                                                           Text="Cards of the Mainboard that can produce each color: the lands, then the other cards per mana value. A card counts once for each color it makes, whatever the amount." />
+                                                <local:ManaCurveChart Series="{Binding ProductionSeries}" Labels="{Binding ProductionLabels}"
+                                                                      Height="220" Foreground="{DynamicResource MutedForegroundBrush}"
+                                                                      GridBrush="{DynamicResource DividerBrush}" />
+                                                <local:ManaCurveTable Labels="{Binding ProductionLabels}" Series="{Binding ProductionSeries}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <!-- 4. Land drops: mana screw, mana flood and the sweet spot of the opening turns. -->
+                                        <Border Grid.Row="2" Grid.ColumnSpan="2" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}"
                                                 Background="{DynamicResource SurfaceBrush}">
                                             <StackPanel>
                                                 <TextBlock Text="Land drops" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />

@@ -131,9 +131,9 @@ public sealed partial class DeckZonesViewModel : ObservableObject
             ? price.Eur ?? price.Usd
             : null;
 
-    /// \brief Gets the entries changed since the last commit: new, moved, other copies or printing (their rows are green).
+    /// \brief Gets the entries changed since the last commit: new, moved, other copies or printing and how (the color of their rows).
     [ObservableProperty]
-    private IReadOnlySet<DeckCardEntry> _changedEntries = new HashSet<DeckCardEntry>();
+    private IReadOnlyDictionary<DeckCardEntry, EntryChange> _changedEntries = new Dictionary<DeckCardEntry, EntryChange>();
 
     /// \brief Gets the color of every tag of the open deck (tag to "#RRGGBB").
     [ObservableProperty]
@@ -177,7 +177,7 @@ public sealed partial class DeckZonesViewModel : ObservableObject
     {
         ChangedEntries = _session.Deck is { } deck && _session.Head is { } head
             ? head.Snapshot.ChangedEntriesIn(deck)
-            : new HashSet<DeckCardEntry>();
+            : new Dictionary<DeckCardEntry, EntryChange>();
         TagColorsUpdate = RefreshTagColorsAsync(_session.Deck?.Entries.SelectMany(entry => entry.Tags).ToArray() ?? []);
         if (!ReferenceEquals(_shownDeck, _session.Deck))
         {

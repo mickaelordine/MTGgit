@@ -80,6 +80,21 @@ public sealed class DeckSnapshot
             && Entries.Zip(other.Entries).All(pair => IsSameVersionedState(pair.First, pair.Second));
     }
 
+    /// \brief Whether one card is in the same versioned state in two snapshots (absent from both counts as the same).
+    /// \param other The other snapshot.
+    /// \param oracleId The card.
+    /// \return True when no printing, zone, quantity or tag of the card differs.
+    public bool HasSameCardAs(DeckSnapshot other, string oracleId)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return new DeckSnapshot(EntriesOf(oracleId)).HasSameEntriesAs(new DeckSnapshot(other.EntriesOf(oracleId)));
+    }
+
+    /// \brief Gets the entries of one card, in canonical order (empty when the card is absent).
+    /// \param oracleId The card.
+    /// \return The card's entries.
+    public IReadOnlyList<SnapshotEntry> EntriesOf(string oracleId) => Entries.Where(entry => entry.OracleId == oracleId).ToArray();
+
     private static bool IsSameVersionedState(SnapshotEntry left, SnapshotEntry right) =>
         left.OracleId == right.OracleId
         && left.PrintingId == right.PrintingId
@@ -87,25 +102,52 @@ public sealed class DeckSnapshot
         && left.Quantity == right.Quantity
         && left.Tags.SequenceEqual(right.Tags, StringComparer.Ordinal);
 
-    /// \brief Lists the entries of a deck whose card changed in their zone since this snapshot: new to the deck, new to
-    ///        the zone (moved), another number of copies or another printing.
+    /// \brief Lists the entries of a deck whose card changed in their zone since this snapshot, and how.
     /// \details A card is compared zone by zone, all its printings together, so every entry of a changed card in a zone
     ///          is listed. Tags are not compared (a tag alone is no change of the card); Commanders are never listed.
+    ///          More copies outside the Mainboard are Removed when the Mainboard lost copies of the card, Moved when only
+    ///          the other zone did, else Added.
     /// \param deck The deck (usually the working copy compared with HEAD).
-    /// \return The changed entries of the deck.
-    public IReadOnlySet<DeckCardEntry> ChangedEntriesIn(Deck deck)
+    /// \return The changed entries of the deck with their change.
+    public IReadOnlyDictionary<DeckCardEntry, EntryChange> ChangedEntriesIn(Deck deck)
     {
         ArgumentNullException.ThrowIfNull(deck);
         var before = Entries
             .GroupBy(entry => (entry.OracleId, entry.Zone))
             .ToDictionary(group => group.Key, group => Copies(group.Select(entry => (entry.PrintingId, entry.Quantity))));
+        var after = deck.Entries
+            .GroupBy(entry => (entry.OracleId, entry.Zone))
+            .ToDictionary(group => group.Key, group => Copies(group.Select(entry => (entry.SelectedPrintingScryfallId, entry.Quantity))));
+        int Gained(string oracleId, DeckZone zone) =>
+            after.GetValueOrDefault((oracleId, zone), []).Sum(copy => copy.Quantity)
+            - before.GetValueOrDefault((oracleId, zone), []).Sum(copy => copy.Quantity);
+
+        EntryChange ChangeOf(string oracleId, DeckZone zone)
+        {
+            var gained = Gained(oracleId, zone);
+            if (gained < 0)
+            {
+                return EntryChange.Removed;
+            }
+
+            if (gained == 0 || zone == DeckZone.Mainboard)
+            {
+                return EntryChange.Added;
+            }
+
+            if (Gained(oracleId, DeckZone.Mainboard) < 0)
+            {
+                return EntryChange.Removed;
+            }
+
+            var otherZone = zone == DeckZone.Sideboard ? DeckZone.Considering : DeckZone.Sideboard;
+            return Gained(oracleId, otherZone) < 0 ? EntryChange.Moved : EntryChange.Added;
+        }
+
         return deck.Entries
             .Where(entry => entry.Zone != DeckZone.Commander)
-            .GroupBy(entry => (entry.OracleId, entry.Zone))
-            .Where(group => !before.TryGetValue(group.Key, out var copies)
-                || !copies.SequenceEqual(Copies(group.Select(entry => (entry.SelectedPrintingScryfallId, entry.Quantity)))))
-            .SelectMany(group => group)
-            .ToHashSet();
+            .Where(entry => !before.GetValueOrDefault((entry.OracleId, entry.Zone), []).SequenceEqual(after[(entry.OracleId, entry.Zone)]))
+            .ToDictionary(entry => entry, entry => ChangeOf(entry.OracleId, entry.Zone));
     }
 
     /// \brief Puts the copies of a card in a zone (printing, quantity) in printing order, ready to be compared.
