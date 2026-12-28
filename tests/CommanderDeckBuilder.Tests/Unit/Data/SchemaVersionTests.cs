@@ -117,6 +117,18 @@ public sealed class SchemaVersionTests : IDisposable
         Assert.Empty(Query<string>("SELECT UpdatedAt FROM SyncMetadata"));
     }
 
+    [Fact]
+    public void AVersionThreeDatabaseGainsTheDeckNotesTable()
+    {
+        new SqliteDatabaseInitializer(_paths).Initialize();
+        Execute("DROP TABLE DeckNotes; PRAGMA user_version = 3;");
+
+        new SqliteDatabaseInitializer(_paths).Initialize();
+
+        Assert.Equal(4, Version());
+        Assert.Equal(["DeckNotes"], Query<string>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'DeckNotes'"));
+    }
+
     private int Version() => int.Parse(Query<int>("PRAGMA user_version").Single());
 
     private string[] Query<T>(string sql) where T : notnull

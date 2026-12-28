@@ -32,6 +32,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param printings Gives the prices of the deck's printings.
     /// \param links The links that take the deck to a site (EDH Power Level).
     /// \param info The Info section (colors, curve, land-drop odds).
+    /// \param notes The Notes section (personal notes about the deck).
+    /// \param similar The Similar section (cards with a similar text).
     public MainWindowViewModel(
         DeckSession session,
         CardPreviewViewModel preview,
@@ -44,7 +46,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Func<BulkEditViewModel> createBulkEdit,
         IPrintingService printings,
         DeckLinksViewModel links,
-        DeckInfoViewModel info)
+        DeckInfoViewModel info,
+        DeckNotesViewModel notes,
+        SimilarCardsViewModel similar)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(preview);
@@ -58,7 +62,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(printings);
         ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(info);
+        ArgumentNullException.ThrowIfNull(notes);
+        ArgumentNullException.ThrowIfNull(similar);
         Info = info;
+        Notes = notes;
+        Similar = similar;
         _session = session;
         _dialogs = dialogs;
         _createExportDeck = createExportDeck;
@@ -108,6 +116,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// \brief Gets the card locked in the preview by a click on its row (hovering other cards does not replace it), or null.
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(FindSimilarCommand))]
     private DeckCardEntry? _lockedEntry;
 
     /// \brief Locks the preview on a clicked card row; a click on another row moves the lock, a click on the locked row
@@ -129,6 +138,35 @@ public sealed partial class MainWindowViewModel : ObservableObject
     ///        until another one is hovered.
     [RelayCommand]
     private void UnlockPreview() => LockedEntry = null;
+
+    private bool CanFindSimilar() => LockedEntry is not null;
+
+    /// \brief Opens the Similar section on the locked card; the preview is unlocked, so hovering the results shows them.
+    [RelayCommand(CanExecute = nameof(CanFindSimilar), AllowConcurrentExecutions = true)]
+    private Task FindSimilarAsync()
+    {
+        if (LockedEntry is not { } entry)
+        {
+            return Task.CompletedTask;
+        }
+
+        LockedEntry = null;
+        if (!Sections.Contains(Similar))
+        {
+            Sections.Add(Similar);
+        }
+
+        SelectedSection = Similar;
+        return Similar.ShowAsync(entry);
+    }
+
+    /// \brief Closes the Similar section and shows the last zone again.
+    [RelayCommand]
+    private void CloseSimilar()
+    {
+        SelectedSection = Zones.SelectedTab;
+        Sections.Remove(Similar);
+    }
 
     /// \brief Raised when the user goes back to the deck list.
     public event EventHandler? BackRequested;
@@ -298,16 +336,22 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \brief Gets the Info section of the open deck.
     public DeckInfoViewModel Info { get; }
 
-    /// \brief Gets the sections of the switcher: the zone tabs, then Info.
+    /// \brief Gets the Notes section of the open deck.
+    public DeckNotesViewModel Notes { get; }
+
+    /// \brief Gets the Similar section (in the switcher once Find similar was used on the open deck).
+    public SimilarCardsViewModel Similar { get; }
+
+    /// \brief Gets the sections of the switcher: the zone tabs, then Info, Notes and, while open, Similar.
     public ObservableCollection<object> Sections { get; } = [];
 
-    /// \brief Gets or sets the section shown: a zone tab (also the selected zone) or Info.
+    /// \brief Gets or sets the section shown: a zone tab (also the selected zone), Info, Notes or Similar.
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsInfoShown))]
+    [NotifyPropertyChangedFor(nameof(IsZoneShown))]
     private object? _selectedSection;
 
-    /// \brief Gets whether the Info section is shown (the card order bar is hidden then).
-    public bool IsInfoShown => SelectedSection is DeckInfoViewModel;
+    /// \brief Gets whether a zone's cards are shown (the card order bar is hidden for the other sections).
+    public bool IsZoneShown => SelectedSection is DeckListViewModel;
 
     partial void OnSelectedSectionChanged(object? value)
     {
@@ -333,6 +377,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (Zones.Tabs.Count > 0)
         {
             Sections.Add(Info);
+            Sections.Add(Notes);
         }
 
         SelectedSection = Zones.SelectedTab;

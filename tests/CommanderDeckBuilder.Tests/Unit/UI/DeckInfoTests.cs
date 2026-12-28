@@ -14,15 +14,15 @@ public sealed class DeckInfoTests
     private static readonly CardSearchResult Mountain = Cards.Card("Mountain", "", "Basic Land — Mountain");
 
     [Fact]
-    public async Task InfoIsTheSectionAfterTheThreeZones()
+    public async Task InfoIsTheSectionAfterTheThreeZonesThenNotes()
     {
         var (_, main) = await OpenAsync();
 
-        Assert.Equal(4, main.Sections.Count);
+        Assert.Equal(5, main.Sections.Count);
         Assert.Equal(main.Zones.Tabs, main.Sections.Take(3));
         Assert.Same(main.Info, main.Sections[3]);
         Assert.Same(main.Zones.SelectedTab, main.SelectedSection);
-        Assert.False(main.IsInfoShown);
+        Assert.True(main.IsZoneShown);
     }
 
     [Fact]
@@ -34,10 +34,10 @@ public sealed class DeckInfoTests
 
         main.SelectedSection = main.Info;
 
-        Assert.True(main.IsInfoShown);
+        Assert.False(main.IsZoneShown);
         Assert.Same(sideboard, main.Zones.SelectedTab);
         main.SelectedSection = main.Zones.Tabs[0];
-        Assert.False(main.IsInfoShown);
+        Assert.True(main.IsZoneShown);
         Assert.Equal(DeckZone.Mainboard, main.Zones.SelectedTab?.Zone);
     }
 
@@ -166,7 +166,7 @@ public sealed class DeckInfoTests
         Assert.Contains(tabs.Descendants(), element => element.Name.LocalName == "ManaCurveChart" && (string?)element.Attribute("Series") == "{Binding ProductionSeries}");
         var orderBar = view.Descendants(Presentation + "StackPanel")
             .Single(panel => panel.Elements().Any(element => (string?)element.Attribute("IsChecked") == "{Binding Zones.TagsEnabled}"));
-        Assert.Equal("{Binding IsInfoShown, Converter={StaticResource InverseBoolToVisibility}}", (string?)orderBar.Attribute("Visibility"));
+        Assert.Equal("{Binding IsZoneShown, Converter={StaticResource BoolToVisibility}}", (string?)orderBar.Attribute("Visibility"));
     }
 
     private static string Percent(double value) => (value * 100).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "%";

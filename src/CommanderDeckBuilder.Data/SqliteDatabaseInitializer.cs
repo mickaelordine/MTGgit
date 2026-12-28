@@ -157,6 +157,8 @@ public sealed class SqliteDatabaseInitializer
             CREATE TABLE IF NOT EXISTS CardProducedMana (OracleId TEXT NOT NULL PRIMARY KEY, Symbols TEXT NOT NULL);
             DELETE FROM SyncMetadata;
             """),
+        // Personal notes of each deck (library data, outside the deck's history); a deck without a row has none.
+        new(4, "CREATE TABLE IF NOT EXISTS DeckNotes (DeckId TEXT NOT NULL PRIMARY KEY, Notes TEXT NOT NULL);"),
     ];
 
     private readonly LocalStoragePaths _paths;

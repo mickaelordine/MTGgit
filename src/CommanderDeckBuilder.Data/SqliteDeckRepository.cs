@@ -90,6 +90,20 @@ public sealed class SqliteDeckRepository : IDeckRepository
     }
 
     /// <inheritdoc />
+    public async Task SaveNotesAsync(Guid id, string notes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(notes);
+        await using var connection = await OpenAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            """
+            INSERT INTO DeckNotes (DeckId, Notes) VALUES (@Id, @Notes)
+            ON CONFLICT (DeckId) DO UPDATE SET Notes = excluded.Notes
+            """,
+            new { Id = id.ToString("D"), Notes = notes },
+            cancellationToken: cancellationToken));
+    }
+
+    /// <inheritdoc />
     public async Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await using var connection = await OpenAsync(cancellationToken);
@@ -122,13 +136,17 @@ public sealed class SqliteDeckRepository : IDeckRepository
             Enum.Parse<DeckZone>(card.Zone),
             JsonSerializer.Deserialize<string[]>(card.Tags),
             card.CardName is null ? null : new OracleCard(card.CardName, card.TypeLine ?? "", ColorIdentity.Parse(card.ColorIdentity ?? ""), (decimal)(card.ManaValue ?? 0))));
+        var notes = await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+            "SELECT Notes FROM DeckNotes WHERE DeckId = @Id",
+            new { deckRow.Id },
+            cancellationToken: cancellationToken));
         var deck = Deck.Restore(
             PrimaryCommanderOf(deckRow),
             SecondaryCommanderOf(deckRow),
             entries,
             isDirty: deckRow.HasPendingChanges != 0);
 
-        return new SavedDeck(id, deckRow.Name, deck, new GameRecord((int)deckRow.Wins, (int)deckRow.Losses));
+        return new SavedDeck(id, deckRow.Name, deck, new GameRecord((int)deckRow.Wins, (int)deckRow.Losses), notes ?? string.Empty);
     }
 
     /// <inheritdoc />
@@ -229,6 +247,7 @@ public sealed class SqliteDeckRepository : IDeckRepository
         foreach (var sql in new[]
         {
             "DELETE FROM DeckCards WHERE DeckId = @Id",
+            "DELETE FROM DeckNotes WHERE DeckId = @Id",
             "DELETE FROM DeckBranches WHERE DeckId = @Id",
             "DELETE FROM DeckCommits WHERE DeckId = @Id",
             "DELETE FROM Decks WHERE Id = @Id",

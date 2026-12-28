@@ -303,7 +303,10 @@ internal sealed class UiHarness
     public MainWindowViewModel CreateMainViewModel() =>
         new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
             new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Decks, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkEdit, Printings,
-            new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser), new DeckInfoViewModel(Session, ManaCosts));
+            new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser), new DeckInfoViewModel(Session, ManaCosts), new DeckNotesViewModel(Session),
+            new SimilarCardsViewModel(Session, Similarity, Printings));
+
+    public FakeSimilarityService Similarity { get; } = new();
 
     public FakeManaCostSource ManaCosts { get; } = new();
 
@@ -462,6 +465,19 @@ internal sealed class FakeDeckRepository : IDeckRepository
 
     public Dictionary<Guid, GameRecord> Records { get; } = [];
 
+    public Dictionary<Guid, string> Notes { get; } = [];
+
+    public Task SaveNotesAsync(Guid id, string notes, CancellationToken cancellationToken = default)
+    {
+        if (Fails)
+        {
+            return Task.FromException(new System.IO.IOException("disk full"));
+        }
+
+        Notes[id] = notes;
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<string>> ListTagsAsync(CancellationToken cancellationToken = default) =>
         ListFails
             ? Task.FromException<IReadOnlyList<string>>(new InvalidOperationException("database is locked"))
@@ -481,7 +497,7 @@ internal sealed class FakeDeckRepository : IDeckRepository
     public Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default) =>
         LoadFails
             ? Task.FromException<SavedDeck?>(new InvalidOperationException("database is locked"))
-            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck, Records.GetValueOrDefault(id)) : null);
+            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck, Records.GetValueOrDefault(id), Notes.GetValueOrDefault(id, string.Empty)) : null);
 
     public Task<IReadOnlyList<DeckSummary>> ListAsync(CancellationToken cancellationToken = default) =>
         ListFails
@@ -632,4 +648,40 @@ internal sealed class FakeManaCostSource : ICardManaCostSource
 
     public Task<IReadOnlyDictionary<string, string>> GetProducedManaAsync(IReadOnlyCollection<string> oracleIds, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(oracleIds.Where(Produced.ContainsKey).ToDictionary(id => id, id => Produced[id]));
+}
+
+/// \brief Similar cards given by the test, recording what was asked.
+internal sealed class FakeSimilarityService : ICardSimilarityService
+{
+    private TaskCompletionSource? _hold;
+
+    public List<SimilarCardsRequest> Requests { get; } = [];
+
+    public IReadOnlyList<string> Effects { get; set; } = [];
+
+    /// \brief The cards found; null when the catalog does not know the chosen card.
+    public IReadOnlyList<SimilarCard>? Found { get; set; } = [];
+
+    public Exception? Failure { get; set; }
+
+    /// \brief Makes the next search wait; its result is the one set when it was asked.
+    public TaskCompletionSource HoldNext() => _hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public async Task<SimilarCards?> FindSimilarAsync(SimilarCardsRequest request, CancellationToken cancellationToken = default)
+    {
+        Requests.Add(request);
+        var answer = Found is null ? null : new SimilarCards(Effects, Found);
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        if (_hold is { } hold)
+        {
+            _hold = null;
+            await hold.Task;
+        }
+
+        return answer;
+    }
 }

@@ -91,16 +91,20 @@ public partial class DeckBuilderView : UserControl
     private void SearchResult_MouseEnter(object sender, MouseEventArgs e) =>
         Builder.HoverSearchResultCommand.Execute(((FrameworkElement)sender).DataContext);
 
+    /// \brief Shows a hovered similar card in the preview.
+    private void SimilarCard_MouseEnter(object sender, MouseEventArgs e) =>
+        Builder.HoverSearchResultCommand.Execute((((FrameworkElement)sender).DataContext as SimilarCardRow)?.Card);
+
     /// \brief A click on a card row locks the preview on that card.
     private void DeckEntry_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
         Builder.LockEntryCommand.Execute(((FrameworkElement)sender).DataContext);
 
-    /// \brief Any click on the page unlocks the preview, except on a card row (it locks that card) and on the flip button
-    ///        (it turns the locked card over).
+    /// \brief Any click on the page unlocks the preview, except on a card row (it locks that card), on the flip button
+    ///        (it turns the locked card over) and on Find similar (it needs the locked card).
     private void Builder_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (DataContext is MainWindowViewModel { LockedEntry: not null } builder
-            && !IsWithin(e.OriginalSource as DependencyObject, element => ReferenceEquals(element, FlipButton) || element is Border { Tag: MainWindowViewModel, DataContext: DeckCardEntry }))
+            && !IsWithin(e.OriginalSource as DependencyObject, element => ReferenceEquals(element, FlipButton) || ReferenceEquals(element, FindSimilarButton) || element is Border { Tag: MainWindowViewModel, DataContext: DeckCardEntry }))
         {
             builder.UnlockPreviewCommand.Execute(null);
         }

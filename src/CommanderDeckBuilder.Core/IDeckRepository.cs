@@ -5,7 +5,8 @@ namespace CommanderDeckBuilder.Core;
 /// \param Name The display name chosen by the user.
 /// \param Deck The deck working state.
 /// \param Record The deck's wins and losses at your table.
-public sealed record SavedDeck(Guid Id, string Name, Deck Deck, GameRecord Record = default);
+/// \param Notes The personal notes about the deck (plain text, empty when there are none).
+public sealed record SavedDeck(Guid Id, string Name, Deck Deck, GameRecord Record = default, string Notes = "");
 
 /// \brief One row of the deck library, enough to list a deck without loading its cards.
 /// \param Id The library identifier of the deck.
@@ -37,6 +38,12 @@ public interface IDeckRepository
     /// \param record The new record.
     /// \param cancellationToken Cancels the database work.
     Task SaveRecordAsync(Guid id, GameRecord record, CancellationToken cancellationToken = default);
+
+    /// \brief Replaces the personal notes of a deck (the deck's cards and dirty state are untouched, nothing is versioned).
+    /// \param id The library identifier of the deck.
+    /// \param notes The new notes, as typed (empty for none).
+    /// \param cancellationToken Cancels the database work.
+    Task SaveNotesAsync(Guid id, string notes, CancellationToken cancellationToken = default);
 
     /// \brief Loads a deck, rebuilding card data from the local catalog.
     /// \param id The library identifier of the deck.

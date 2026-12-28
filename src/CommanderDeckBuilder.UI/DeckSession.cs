@@ -49,6 +49,9 @@ public sealed class DeckSession
     /// \brief Gets the open deck's wins and losses at your table.
     public GameRecord Record { get; private set; }
 
+    /// \brief Gets the open deck's personal notes (empty when there are none or no deck is open).
+    public string Notes { get; private set; } = string.Empty;
+
     /// \brief Gets the HEAD commit of the open deck's main branch, or null when no deck is open.
     public DeckCommit? Head { get; private set; }
 
@@ -169,7 +172,7 @@ public sealed class DeckSession
     {
         ArgumentNullException.ThrowIfNull(saved);
         var head = await _versionControl.InitializeAsync(saved.Id, saved.Deck);
-        SetOpenDeck(saved.Deck, saved.Id, saved.Name, head, saved.Record);
+        SetOpenDeck(saved.Deck, saved.Id, saved.Name, head, saved.Record, saved.Notes);
     }
 
     /// \brief Replaces the open deck's win/loss record and saves it; the deck itself does not change (not dirty, not versioned).
@@ -181,6 +184,17 @@ public sealed class DeckSession
         Record = change(Record);
         Changed?.Invoke(this, EventArgs.Empty);
         await SaveUnderLockAsync(() => _decks.SaveRecordAsync(id, Record));
+    }
+
+    /// \brief Replaces the open deck's notes and saves them; the deck itself does not change (not dirty, not versioned).
+    /// \details Changed is not raised: only the notes section shows them, and it is the one writing.
+    /// \param notes The notes as typed.
+    public Task ChangeNotesAsync(string notes)
+    {
+        ArgumentNullException.ThrowIfNull(notes);
+        var id = DeckId ?? throw new InvalidOperationException("Open a deck first.");
+        Notes = notes;
+        return SaveUnderLockAsync(() => _decks.SaveNotesAsync(id, notes));
     }
 
     /// \brief Closes the open deck (back to the Home); the theme returns to Colorless.
@@ -200,7 +214,15 @@ public sealed class DeckSession
     /// \param card The catalog card.
     /// \param printing The printing to add (usually the latest).
     /// \param count How many copies to add (one change, one save).
-    public void AddToMainboard(CardSearchResult card, CardPrinting printing, int count = 1)
+    public void AddToMainboard(CardSearchResult card, CardPrinting printing, int count = 1) =>
+        Add(card, printing, DeckZone.Mainboard, count);
+
+    /// \brief Adds copies of a card, in the given printing, to a zone of the open deck.
+    /// \param card The catalog card.
+    /// \param printing The printing to add.
+    /// \param zone The zone.
+    /// \param count How many copies to add (one change, one save).
+    public void Add(CardSearchResult card, CardPrinting printing, DeckZone zone, int count = 1)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(printing);
@@ -208,10 +230,10 @@ public sealed class DeckSession
         var printingId = printing.ScryfallId.ToString("D");
         Edit(deck =>
         {
-            deck.AddCard(card.OracleId, printingId, DeckZone.Mainboard, oracleCard: OracleCard.From(card));
+            deck.AddCard(card.OracleId, printingId, zone, oracleCard: OracleCard.From(card));
             if (count > 1)
             {
-                deck.AddCopies(printingId, count - 1, DeckZone.Mainboard);
+                deck.AddCopies(printingId, count - 1, zone);
             }
         });
     }
@@ -225,9 +247,10 @@ public sealed class DeckSession
         NotifyAndSave();
     }
 
-    private void SetOpenDeck(Deck? deck, Guid? id, string? name, DeckCommit? head, GameRecord record = default)
+    private void SetOpenDeck(Deck? deck, Guid? id, string? name, DeckCommit? head, GameRecord record = default, string notes = "")
     {
         Record = record;
+        Notes = notes;
         Deck = deck;
         DeckId = id;
         DeckName = name;

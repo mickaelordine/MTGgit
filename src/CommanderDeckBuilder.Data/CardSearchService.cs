@@ -41,15 +41,7 @@ public sealed class CardSearchService : ICardSearchService
 
         return CardSearchRanking.Rank(candidates, request.Query)
             .Take(request.Limit)
-            .Select(candidate => new CardSearchResult(
-                candidate.OracleId,
-                candidate.Name,
-                candidate.NormalizedName,
-                candidate.ColorIdentity,
-                candidate.IsPossibleCommander,
-                candidate.TypeLine,
-                candidate.OracleText,
-                candidate.ManaValue))
+            .Select(candidate => candidate.ToResult())
             .ToArray();
     }
 }

@@ -441,6 +441,20 @@
                     </Grid>
                     <TextBlock Text="{Binding Preview.PriceText}" FontSize="16" FontWeight="SemiBold" Margin="4,10,4,0"
                                HorizontalAlignment="Center" Foreground="{DynamicResource WindowForegroundBrush}" ToolTip="Market price of this printing (last catalog sync)" />
+                    <!-- Only for a clicked (locked) card: the cards with a similar text, in their own tab. -->
+                    <Button x:Name="FindSimilarButton" Content="Find similar" Command="{Binding FindSimilarCommand}" Margin="4,10,4,0"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontWeight="SemiBold"
+                            ToolTip="Cards with a similar effect, within the Commander's colors">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                 </StackPanel>
             </Border>
 
@@ -484,7 +498,7 @@
                         <TextBlock Text="{Binding Zones.ErrorMessage}" Margin="0,0,12,0" VerticalAlignment="Center"
                                    FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
                         <!-- Card order inside every group: mana value, name or price; the arrow flips the direction. -->
-                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsInfoShown, Converter={StaticResource InverseBoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsZoneShown, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="Order by" VerticalAlignment="Center" Margin="0,0,6,0"
                                    Foreground="{DynamicResource MutedForegroundBrush}" />
                         <ComboBox ItemsSource="{Binding Zones.SortOptions}" SelectedValue="{Binding Zones.SortOrder}"
@@ -532,7 +546,7 @@
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                                                <!-- Info has no card count (null): no badge. -->
+                                                <!-- Info, Notes and Similar have no card count (null): no badge. -->
                                                 <Border Margin="8,0,0,0" Padding="7,0" CornerRadius="8" VerticalAlignment="Center"
                                                         BorderThickness="1" BorderBrush="{DynamicResource ThemeAccentBrush}">
                                                     <Border.Style>
@@ -747,6 +761,107 @@
                                 </ScrollViewer>
                             </DataTemplate>
                             </local:SectionTemplateSelector.InfoTemplate>
+                            <local:SectionTemplateSelector.NotesTemplate>
+                            <DataTemplate>
+                                <!-- Notes: free text about the deck, saved as it is typed (not versioned). -->
+                                <DockPanel Margin="0,8,12,12">
+                                    <TextBlock DockPanel.Dock="Top" Text="Your notes about the deck: kept with it, never committed."
+                                               Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,0,8" />
+                                    <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
+                                             TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                                             SpellCheck.IsEnabled="False" />
+                                </DockPanel>
+                            </DataTemplate>
+                            </local:SectionTemplateSelector.NotesTemplate>
+                            <local:SectionTemplateSelector.SimilarTemplate>
+                            <DataTemplate>
+                                <!-- Similar: the effects of the chosen card as filters, then the similar cards, closest first. -->
+                                <DockPanel Margin="0,8,12,12">
+                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource RowButton}" Content="✕" ToolTip="Close this tab" VerticalAlignment="Top"
+                                                Command="{Binding DataContext.CloseSimilarCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}" />
+                                        <StackPanel>
+                                            <TextBlock FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" TextTrimming="CharacterEllipsis">
+                                                <Run Text="Similar to" />
+                                                <Run Text="{Binding SourceName, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Text="Within the Commander's colors, without the cards already in the deck. Choose the effects a card must have:"
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,8" />
+                                            <ItemsControl ItemsSource="{Binding Effects}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <ToggleButton Content="{Binding Name}" IsChecked="{Binding IsRequired}" Style="{StaticResource AccentToggle}"
+                                                                      Margin="0,0,6,6" ToolTip="Only cards with this effect" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="Searching… (the first search reads the text of every card)" Foreground="{DynamicResource MutedForegroundBrush}"
+                                                       Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
+                                            <TextBlock Text="{Binding StatusMessage}" FontWeight="SemiBold" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding StatusMessage}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding Results}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="Transparent" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
+                                                            Padding="12,8" Margin="0,0,8,0" MouseEnter="SimilarCard_MouseEnter">
+                                                        <DockPanel>
+                                                            <TextBlock DockPanel.Dock="Left" Text="{Binding ScoreText}" Width="52" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource ThemeAccentBrush}" ToolTip="More similar" />
+                                                            <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                                                                <TextBlock Text="{Binding AddedTo}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                                           Foreground="{DynamicResource AddedBrush}" />
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <StackPanel.Style>
+                                                                        <Style TargetType="StackPanel">
+                                                                            <Setter Property="Visibility" Value="Hidden" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding AddedTo}" Value="{x:Null}">
+                                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </StackPanel.Style>
+                                                                    <Button Content="+ Main" ToolTip="Add to the Mainboard" CommandParameter="{Binding}"
+                                                                            Command="{Binding DataContext.Similar.AddToMainboardCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}" />
+                                                                    <Button Content="+ Side" ToolTip="Add to the Sideboard" CommandParameter="{Binding}" Margin="6,0,0,0"
+                                                                            Command="{Binding DataContext.Similar.AddToSideboardCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}" />
+                                                                    <Button Content="+ Considering" ToolTip="Add to Considering" CommandParameter="{Binding}" Margin="6,0,0,0"
+                                                                            Command="{Binding DataContext.Similar.AddToConsideringCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}" />
+                                                                </StackPanel>
+                                                            </Grid>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Card.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding DetailsText}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                           Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                                <TextBlock Text="{Binding EffectsText}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                                           Foreground="{DynamicResource WindowForegroundBrush}" ToolTip="Effects in common" />
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </DataTemplate>
+                            </local:SectionTemplateSelector.SimilarTemplate>
                             </local:SectionTemplateSelector>
                         </TabControl.ContentTemplateSelector>
                     </TabControl>
