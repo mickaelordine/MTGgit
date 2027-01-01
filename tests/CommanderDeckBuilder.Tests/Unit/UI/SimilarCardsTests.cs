@@ -66,7 +66,7 @@ public sealed class SimilarCardsTests
         await harness.Session.CreateDeckAsync("Another", Cards.Krenko, null);
 
         Assert.DoesNotContain(main.Similar, main.Sections);
-        Assert.Equal(5, main.Sections.Count);
+        Assert.Equal(7, main.Sections.Count);
     }
 
     [Theory]
@@ -180,7 +180,8 @@ public sealed class SimilarCardsTests
         Assert.Equal("FindSimilarButton", (string?)button.Attribute(XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Name"));
         Assert.Contains("FindSimilarButton", System.IO.File.ReadAllText(XamlFiles.Path("src/CommanderDeckBuilder.UI/DeckBuilderView.xaml.cs")));
 
-        var template = view.Descendants().Single(element => element.Name.LocalName == "SectionTemplateSelector.SimilarTemplate");
+        // The rows are shared by every tab that suggests cards.
+        var template = view.Descendants(Presentation + "DataTemplate").Single(element => (string?)element.Attribute(XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Key") == "SuggestionRow");
         var commands = template.Descendants(Presentation + "Button").Select(element => (string?)element.Attribute("Command")).ToArray();
         foreach (var zone in new[] { "Mainboard", "Sideboard", "Considering" })
         {

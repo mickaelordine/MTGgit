@@ -7,14 +7,6 @@ namespace CommanderDeckBuilder.Data;
 /// \brief Finds similar cards in the local catalog; the index is built at the first search and again after a catalog sync.
 public sealed class CardSimilarityService : ICardSimilarityService
 {
-    private const string CardsSql = """
-        SELECT OracleCards.OracleId, Name, NormalizedName, ColorIdentity, TypeLine, OracleText, CommanderLegality,
-               Cmc AS ManaValue, Commanders.OracleId AS CommanderOracleId
-        FROM OracleCards
-        LEFT JOIN Commanders ON Commanders.OracleId = OracleCards.OracleId
-        ORDER BY OracleCards.OracleId
-        """;
-
     private const string CatalogVersionSql = "SELECT DatasetName || '=' || UpdatedAt FROM SyncMetadata ORDER BY DatasetName";
 
     private readonly LocalStoragePaths _paths;
@@ -50,17 +42,8 @@ public sealed class CardSimilarityService : ICardSimilarityService
                 return built.Index;
             }
 
-            var rows = await connection.QueryAsync<CardRow>(new CommandDefinition(CardsSql, cancellationToken: cancellationToken));
-            var index = new CardSimilarityIndex(rows.Select(row => new CardSearchCandidate(
-                row.OracleId,
-                row.Name,
-                row.ColorIdentity,
-                row.CommanderOracleId is not null,
-                row.NormalizedName,
-                row.TypeLine,
-                row.OracleText,
-                row.CommanderLegality,
-                (decimal)row.ManaValue)));
+            var cards = await SqliteCardCandidates.ReadAsync(connection, string.Empty, null, cancellationToken);
+            var index = new CardSimilarityIndex(cards, await SqliteOracleTags.ReadAsync(connection, cancellationToken));
             _built = (version, index);
             return index;
         }
@@ -69,15 +52,4 @@ public sealed class CardSimilarityService : ICardSimilarityService
             _building.Release();
         }
     }
-
-    private sealed record CardRow(
-        string OracleId,
-        string Name,
-        string NormalizedName,
-        string ColorIdentity,
-        string TypeLine,
-        string? OracleText,
-        string? CommanderLegality,
-        double ManaValue,
-        string? CommanderOracleId);
 }

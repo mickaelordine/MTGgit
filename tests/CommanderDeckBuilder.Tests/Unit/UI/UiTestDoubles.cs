@@ -304,7 +304,9 @@ internal sealed class UiHarness
         new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
             new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Decks, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkEdit, Printings,
             new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser), new DeckInfoViewModel(Session, ManaCosts), new DeckNotesViewModel(Session),
-            new SimilarCardsViewModel(Session, Similarity, Printings));
+            new SimilarCardsViewModel(Session, Similarity, Printings), new ScryLensCardsViewModel(Session, ScryLens, Printings), new SuggestedCardsViewModel(Session, ScryLens, Printings), new DeckAnalysisViewModel(Session, ScryLens, Printings, Browser));
+
+    public FakeScryLensService ScryLens { get; } = new();
 
     public FakeSimilarityService Similarity { get; } = new();
 
@@ -651,6 +653,60 @@ internal sealed class FakeManaCostSource : ICardManaCostSource
 }
 
 /// \brief Similar cards given by the test, recording what was asked.
+internal sealed class FakeScryLensService : IScryLensService
+{
+    private TaskCompletionSource? _hold;
+
+    public List<ScryLensRequest> Requests { get; } = [];
+
+    /// \brief The cards found; null when ScryLens does not know the asked card.
+    public IReadOnlyList<SimilarCard>? Found { get; set; } = [];
+
+    public Exception? Failure { get; set; }
+
+    /// \brief Makes the next search wait.
+    public TaskCompletionSource HoldNext() => _hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public async Task<IReadOnlyList<SimilarCard>?> RecommendAsync(ScryLensRequest request, CancellationToken cancellationToken = default)
+    {
+        Requests.Add(request);
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        if (_hold is { } hold)
+        {
+            _hold = null;
+            await hold.Task;
+        }
+
+        return Found;
+    }
+
+    /// \brief The analysis given for every deck; each deck asked is recorded.
+    public DeckAnalysis Analysis { get; set; } = new(new DeckBracket(2, "Bracket 2", []), [], [], [], [], new DeckCombos(0, 0, [], []), [], "2026-12-31");
+
+    public List<ScryLensRequest> Analyzed { get; } = [];
+
+    public Task<DeckAnalysis> AnalyzeAsync(ScryLensRequest request, CancellationToken cancellationToken = default)
+    {
+        Analyzed.Add(request);
+        return Failure is null ? Task.FromResult(Analysis) : Task.FromException<DeckAnalysis>(Failure);
+    }
+
+    /// \brief The tags found; each text asked is recorded.
+    public IReadOnlyList<ScryLensTag> Tags { get; set; } = [];
+
+    public List<string> TagTexts { get; } = [];
+
+    public Task<IReadOnlyList<ScryLensTag>> FindTagsAsync(string text, int limit, CancellationToken cancellationToken = default)
+    {
+        TagTexts.Add(text);
+        return Task.FromResult<IReadOnlyList<ScryLensTag>>(Tags.Where(tag => tag.Slug.Contains(text)).Take(limit).ToArray());
+    }
+}
+
 internal sealed class FakeSimilarityService : ICardSimilarityService
 {
     private TaskCompletionSource? _hold;

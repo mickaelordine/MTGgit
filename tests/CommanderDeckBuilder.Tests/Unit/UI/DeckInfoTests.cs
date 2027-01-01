@@ -18,7 +18,7 @@ public sealed class DeckInfoTests
     {
         var (_, main) = await OpenAsync();
 
-        Assert.Equal(5, main.Sections.Count);
+        Assert.Equal(7, main.Sections.Count);
         Assert.Equal(main.Zones.Tabs, main.Sections.Take(3));
         Assert.Same(main.Info, main.Sections[3]);
         Assert.Same(main.Zones.SelectedTab, main.SelectedSection);

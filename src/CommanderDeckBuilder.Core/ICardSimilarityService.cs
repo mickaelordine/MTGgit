@@ -34,4 +34,16 @@ public sealed record SimilarCards(IReadOnlyList<string> Effects, IReadOnlyList<S
 /// \param Card The card.
 /// \param Score How similar it is, from 0 to 1.
 /// \param SharedEffects The effects both cards have.
-public sealed record SimilarCard(CardSearchResult Card, double Score, IReadOnlyList<string> SharedEffects);
+public sealed record SimilarCard(CardSearchResult Card, double Score, IReadOnlyList<string> SharedEffects)
+{
+    /// \brief Gets what ScryLens knows about the card, or null when the card was not found by ScryLens.
+    public ScryLensFacts? Facts { get; init; }
+}
+
+/// \brief What ScryLens knows about a card, at the date of its data.
+/// \param Price The price.
+/// \param IsGameChanger Whether the card is on the Game Changers list.
+/// \param IsRareGem Whether few decks play it.
+/// \param IsNew Whether it is a recent card, never printed before.
+/// \param ComboWith The cards of the deck it makes a two-card combo with.
+public sealed record ScryLensFacts(CardPrice Price, bool IsGameChanger, bool IsRareGem, bool IsNew, IReadOnlyList<string> ComboWith);

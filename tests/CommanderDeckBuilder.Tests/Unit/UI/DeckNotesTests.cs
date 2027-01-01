@@ -14,8 +14,8 @@ public sealed class DeckNotesTests
     {
         var (_, main) = await DeckZonesViewModelTests.OpenDeckAsync();
 
-        Assert.Same(main.Info, main.Sections[^2]);
-        Assert.Same(main.Notes, main.Sections[^1]);
+        Assert.Same(main.Info, main.Sections[^4]);
+        Assert.Same(main.Notes, main.Sections[^3]);
         Assert.Equal(("Notes", (int?)null), (main.Notes.Name, main.Notes.CardCount));
         main.SelectedSection = main.Notes;
         Assert.False(main.IsZoneShown);

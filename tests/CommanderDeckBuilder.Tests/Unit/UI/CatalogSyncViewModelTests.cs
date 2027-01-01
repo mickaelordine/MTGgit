@@ -72,6 +72,51 @@ public sealed class CatalogSyncViewModelTests
     }
 
     [Fact]
+    public async Task TheOtherDataIsDownloadedAfterTheCatalogAndAFailureDoesNotStopTheRest()
+    {
+        var sync = new FakeSyncService();
+        var failing = new FakeDownload("Scryfall tags") { Failure = new HttpRequestException("offline") };
+        var working = new FakeDownload("ScryLens data");
+        var viewModel = new CatalogSyncViewModel(sync, [failing, working]);
+
+        var running = viewModel.StartAsync();
+        await sync.Started;
+        Assert.Equal((0, 0), (failing.Calls, working.Calls));
+        sync.Finish(new SyncResult(Downloaded: false));
+        await running;
+
+        Assert.Equal((1, 1), (failing.Calls, working.Calls));
+        Assert.False(viewModel.IsSyncing);
+        Assert.Equal("Card database up to date. Scryfall tags not updated: offline", viewModel.StatusMessage);
+    }
+
+    [Fact]
+    public async Task TheOtherDataIsDownloadedEvenWhenTheCatalogFails()
+    {
+        var sync = new FakeSyncService();
+        var download = new FakeDownload("ScryLens data");
+        var viewModel = new CatalogSyncViewModel(sync, [download]);
+
+        var running = viewModel.StartAsync();
+        sync.Fail(new HttpRequestException("down"));
+        await running;
+
+        Assert.Equal(1, download.Calls);
+        Assert.Equal("Card database sync failed: down", viewModel.StatusMessage);
+    }
+
+    [Fact]
+    public void TheAppDownloadsTheTagsAndNothingForScryLens()
+    {
+        Sta.Run(() =>
+        {
+            using var provider = AppHost.CreateServiceProvider();
+
+            Assert.Equal(["Scryfall tags"], provider.GetServices<IBackgroundDownload>().Select(download => download.Name));
+        });
+    }
+
+    [Fact]
     public void TheFooterShowsTheSyncStatus()
     {
         var window = XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/MainWindow.xaml"));
@@ -90,6 +135,21 @@ public sealed class CatalogSyncViewModelTests
             Assert.IsType<ScryfallSyncService>(provider.GetRequiredService<IScryfallSyncService>());
             Assert.Same(provider.GetRequiredService<CatalogSyncViewModel>(), provider.GetRequiredService<ShellViewModel>().CatalogSync);
         });
+    }
+
+    private sealed class FakeDownload(string name) : IBackgroundDownload
+    {
+        public string Name => name;
+
+        public int Calls { get; private set; }
+
+        public Exception? Failure { get; init; }
+
+        public Task DownloadAsync(CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Failure is null ? Task.CompletedTask : Task.FromException(Failure);
+        }
     }
 
     private sealed class FakeSyncService : IScryfallSyncService

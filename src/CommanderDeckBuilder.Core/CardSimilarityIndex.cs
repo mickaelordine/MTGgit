@@ -4,12 +4,16 @@ using System.Text.RegularExpressions;
 namespace CommanderDeckBuilder.Core;
 
 /// \brief Compares the rules text of every catalog card with the text of a chosen one.
-/// \details A card is described by its effects (CardEffects) and by its words and word pairs; both are compared by cosine
-///          similarity, where what few cards have weighs more (inverse document frequency). Immutable once built.
+/// \details A card is described by its effects (CardEffects), by its words and word pairs and, when known, by its community
+///          tags (OracleTagIndex); all are compared by cosine similarity, where what few cards have weighs more (inverse
+///          document frequency). Immutable once built.
 public sealed class CardSimilarityIndex
 {
     /// \brief How much the effects count against the words.
     private const double EffectShare = 0.55;
+
+    /// \brief How much the community tags count against the effects and words together, for a card that has tags.
+    private const double TagShare = 0.4;
 
     /// \brief Cards below this score have nothing relevant in common.
     private const double MinimumScore = 0.1;
@@ -23,10 +27,14 @@ public sealed class CardSimilarityIndex
     private readonly Dictionary<string, int> _positions;
     private readonly FeatureSpace _effectSpace;
     private readonly FeatureSpace _wordSpace;
+    private readonly FeatureSpace _tagSpace;
+    private readonly IReadOnlySet<string>[] _tags;
+    private readonly IReadOnlyList<string>[] _ownTags;
 
     /// \brief Reads the text of every card; this is the slow part, a search is fast.
     /// \param cards The catalog cards.
-    public CardSimilarityIndex(IEnumerable<CardSearchCandidate> cards)
+    /// \param tags The community tags of the cards, if known.
+    public CardSimilarityIndex(IEnumerable<CardSearchCandidate> cards, OracleTagIndex? tags = null)
     {
         ArgumentNullException.ThrowIfNull(cards);
         _cards = cards.ToArray();
@@ -48,6 +56,12 @@ public sealed class CardSimilarityIndex
         _effectSpace = new FeatureSpace(_effects.Select(effects => effects.Select(effect => (long)IdOf(effect, ids)).ToArray()).ToArray());
         ids.Clear();
         _wordSpace = new FeatureSpace(texts.Select(text => WordsAndPairs(text, ids)).ToArray());
+        ids.Clear();
+        _tags = _cards.Select(card => (IReadOnlySet<string>)(tags?.TagsAndAncestorsOf(card.OracleId) ?? []).Select(OracleTagIndex.EffectNameOf).ToHashSet(StringComparer.OrdinalIgnoreCase)).ToArray();
+        _tagSpace = new FeatureSpace(_tags.Select(names => names.Select(name => (long)IdOf(name, ids)).ToArray()).ToArray());
+        var cardsWithTag = _tags.SelectMany(names => names).GroupBy(name => name, StringComparer.OrdinalIgnoreCase).ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
+        // A tag no other card has filters nothing.
+        _ownTags = _cards.Select(card => (IReadOnlyList<string>)(tags?.TagsOf(card.OracleId) ?? []).Select(OracleTagIndex.EffectNameOf).Where(name => cardsWithTag[name] > 1).ToArray()).ToArray();
     }
 
     /// \brief Finds the cards similar to a chosen one that can be played in the deck.
@@ -65,22 +79,29 @@ public sealed class CardSimilarityIndex
         var wordScores = _wordSpace.CompareWith(chosen);
         // A card without a known effect is compared by its words only.
         var effectShare = _effects[chosen].Count > 0 ? EffectShare : 0;
+        var tagScores = _tagSpace.CompareWith(chosen);
+        var tagShare = _tags[chosen].Count > 0 ? TagShare : 0;
+        var chosenEffects = _effects[chosen].Union(_ownTags[chosen], StringComparer.OrdinalIgnoreCase).ToArray();
         var excluded = request.ExcludedOracleIds.ToHashSet(StringComparer.Ordinal);
         var cards = Enumerable.Range(0, _cards.Length)
             .Where(position => position != chosen)
-            .Select(position => (Position: position, Score: Score(chosen, position, (effectShare * effectScores[position]) + ((1 - effectShare) * wordScores[position]))))
+            .Select(position => (Position: position, Score: Score(chosen, position,
+                (tagShare * tagScores[position]) + ((1 - tagShare) * ((effectShare * effectScores[position]) + ((1 - effectShare) * wordScores[position]))))))
             .Where(item => item.Score >= MinimumScore)
             .OrderByDescending(item => item.Score)
             .ThenBy(item => _cards[item.Position].Name, StringComparer.Ordinal)
             .ThenBy(item => _cards[item.Position].OracleId, StringComparer.Ordinal)
             .Where(item => !excluded.Contains(_cards[item.Position].OracleId)
-                && request.RequiredEffects.All(effect => _effects[item.Position].Contains(effect))
+                && request.RequiredEffects.All(effect => Has(item.Position, effect))
                 && CardSearchEligibility.IsEligible(_cards[item.Position], request.CommanderIdentity, enforceColorIdentity: true, onlyCommanders: false))
             .Take(request.Limit)
-            .Select(item => new SimilarCard(_cards[item.Position].ToResult(), item.Score, _effects[chosen].Intersect(_effects[item.Position]).ToArray()))
+            .Select(item => new SimilarCard(_cards[item.Position].ToResult(), item.Score, chosenEffects.Where(effect => Has(item.Position, effect)).ToArray()))
             .ToArray();
-        return new SimilarCards(_effects[chosen], cards);
+        return new SimilarCards(chosenEffects, cards);
     }
+
+    /// \brief Whether a card has an effect, recognized in its text or given by the community.
+    private bool Has(int card, string effect) => _effects[card].Contains(effect) || _tags[card].Contains(effect);
 
     /// \brief Lowers the text similarity a little for another card type or a distant mana value.
     private double Score(int chosen, int other, double textSimilarity)

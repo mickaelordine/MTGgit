@@ -11,13 +11,16 @@ public sealed partial class CatalogSyncViewModel : ObservableObject
     private const long ProgressStep = 1_000;
 
     private readonly IScryfallSyncService _sync;
+    private readonly IReadOnlyList<IBackgroundDownload> _downloads;
 
     /// \brief Creates the view model.
     /// \param sync The catalog synchronization service.
-    public CatalogSyncViewModel(IScryfallSyncService sync)
+    /// \param downloads The other data to bring up to date after the catalog.
+    public CatalogSyncViewModel(IScryfallSyncService sync, IEnumerable<IBackgroundDownload>? downloads = null)
     {
         ArgumentNullException.ThrowIfNull(sync);
         _sync = sync;
+        _downloads = downloads?.ToArray() ?? [];
     }
 
     /// \brief Gets whether a sync is running.
@@ -28,7 +31,7 @@ public sealed partial class CatalogSyncViewModel : ObservableObject
     [ObservableProperty]
     private string? _statusMessage;
 
-    /// \brief Checks Scryfall and downloads the catalog when missing or stale; never throws.
+    /// \brief Checks Scryfall and downloads the catalog when missing or stale, then the other data; never throws.
     /// \return A task that completes when the sync has finished or failed.
     public async Task StartAsync()
     {
@@ -44,10 +47,29 @@ public sealed partial class CatalogSyncViewModel : ObservableObject
         {
             StatusMessage = $"Card database sync failed: {exception.Message}";
         }
-        finally
+
+        await DownloadTheRestAsync();
+        IsSyncing = false;
+    }
+
+    /// \brief Brings the other data up to date; the footer keeps the catalog's outcome and adds what failed.
+    private async Task DownloadTheRestAsync()
+    {
+        var outcome = StatusMessage;
+        foreach (var download in _downloads)
         {
-            IsSyncing = false;
+            StatusMessage = $"Updating {download.Name}…";
+            try
+            {
+                await Task.Run(() => download.DownloadAsync());
+            }
+            catch (Exception exception)
+            {
+                outcome += $" {download.Name} not updated: {exception.Message}";
+            }
         }
+
+        StatusMessage = outcome;
     }
 
     /// \brief Turns import progress into footer messages (WPF marshals scalar property changes to the UI thread).

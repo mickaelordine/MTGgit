@@ -36,6 +36,23 @@ public sealed class CardSimilarityServiceTests
     }
 
     [Fact]
+    public async Task TheTagsOfTheCatalogAreComparedToo()
+    {
+        using var fixture = Catalog();
+        using (var connection = new SqliteConnection(fixture.Paths.ConnectionString))
+        {
+            connection.Execute("""
+                INSERT INTO OracleTags (TagNumber, TagId, Slug, ParentIds) VALUES (1, 't', 'evasion', '');
+                INSERT INTO CardOracleTags (OracleId, TagNumber) VALUES ('o-counsel', 1), ('o-air', 1);
+                """);
+        }
+
+        var similar = await new CardSimilarityService(fixture.Paths).FindSimilarAsync(Request("o-counsel"));
+
+        Assert.Equal(["Evasion"], Assert.Single(similar!.Cards).SharedEffects);
+    }
+
+    [Fact]
     public async Task ACardTheCatalogDoesNotKnowGivesNothing()
     {
         using var fixture = Catalog();

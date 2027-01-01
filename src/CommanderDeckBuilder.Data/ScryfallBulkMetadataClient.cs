@@ -9,7 +9,7 @@ public sealed record BulkDatasetMetadata(Uri DownloadUri, DateTimeOffset Updated
 /// \brief Retrieves metadata for Scryfall bulk datasets.
 public sealed class ScryfallBulkMetadataClient
 {
-    private const string DefaultCardsEndpoint = "https://api.scryfall.com/bulk-data/default-cards";
+    private const string Endpoint = "https://api.scryfall.com/bulk-data/";
     private readonly HttpClient _httpClient;
 
     /// \brief Initializes a metadata client with an HTTP client.
@@ -24,10 +24,17 @@ public sealed class ScryfallBulkMetadataClient
     /// \param cancellationToken Cancels the HTTP request and JSON deserialization.
     /// \return The validated download URI and UTC update timestamp.
     /// \exception InvalidDataException Thrown when required metadata is missing or invalid.
-    public async Task<BulkDatasetMetadata> GetDefaultCardsMetadataAsync(
-        CancellationToken cancellationToken = default)
+    public Task<BulkDatasetMetadata> GetDefaultCardsMetadataAsync(CancellationToken cancellationToken = default) =>
+        GetMetadataAsync("default-cards", cancellationToken);
+
+    /// \brief Retrieves and validates the metadata of a bulk dataset.
+    /// \param dataset The dataset ("default-cards", "oracle-tags").
+    /// \param cancellationToken Cancels the HTTP request and JSON deserialization.
+    /// \return The validated download URI and UTC update timestamp.
+    /// \exception InvalidDataException Thrown when required metadata is missing or invalid.
+    public async Task<BulkDatasetMetadata> GetMetadataAsync(string dataset, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, DefaultCardsEndpoint);
+        using var request = new HttpRequestMessage(HttpMethod.Get, Endpoint + dataset);
         request.Headers.Accept.ParseAdd("application/json");
         using var response = await _httpClient.SendAsync(request, cancellationToken);
         var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);

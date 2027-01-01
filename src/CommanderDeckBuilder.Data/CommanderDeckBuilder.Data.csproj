@@ -9,6 +9,14 @@
     <EmbeddedResource Include="HiddenGems\hidden-gems.json" LogicalName="CommanderDeckBuilder.Data.HiddenGems.hidden-gems.json" />
     <!-- The "What's new" notes of every release ship inside the app (see ReleaseNotes/README.md). -->
     <EmbeddedResource Include="ReleaseNotes\release-notes.json" LogicalName="CommanderDeckBuilder.Data.ReleaseNotes.release-notes.json" />
+    <!-- The ScryLens engine and its data, MIT License of Alessandro Grassi (see ScryLens/README.md). WithCulture: "bin" is
+         also a language code, and the files would end in a satellite assembly. -->
+    <EmbeddedResource Include="ScryLens\scrylens.wasm" LogicalName="CommanderDeckBuilder.Data.ScryLens.scrylens.wasm" />
+    <EmbeddedResource Include="ScryLens\cards.bin.gz" WithCulture="false" LogicalName="CommanderDeckBuilder.Data.ScryLens.cards.bin.gz" />
+    <EmbeddedResource Include="ScryLens\model.bin.gz" WithCulture="false" LogicalName="CommanderDeckBuilder.Data.ScryLens.model.bin.gz" />
+    <EmbeddedResource Include="ScryLens\combos.bin.gz" WithCulture="false" LogicalName="CommanderDeckBuilder.Data.ScryLens.combos.bin.gz" />
+    <EmbeddedResource Include="ScryLens\manifest.json" LogicalName="CommanderDeckBuilder.Data.ScryLens.manifest.json" />
+    <EmbeddedResource Include="ScryLens\LICENSE.txt" LogicalName="CommanderDeckBuilder.Data.ScryLens.LICENSE.txt" />
   </ItemGroup>
 
   <ItemGroup>
@@ -19,6 +27,7 @@
     <PackageReference Include="Dapper" Version="2.1.35" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.1" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.12" />
+    <PackageReference Include="Wasmtime" Version="51.0.2" />
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 

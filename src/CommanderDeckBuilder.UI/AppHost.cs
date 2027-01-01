@@ -60,6 +60,11 @@ public static class AppHost
         services.AddSingleton<DeckNotesViewModel>();
         services.AddSingleton<ICardSimilarityService, CardSimilarityService>();
         services.AddSingleton<SimilarCardsViewModel>();
+        services.AddSingleton<IScryLensService, ScryLensService>();
+        services.AddSingleton<ScryLensCardsViewModel>();
+        services.AddSingleton<SuggestedCardsViewModel>();
+        services.AddSingleton<DeckAnalysisViewModel>();
+        services.AddSingleton<IBackgroundDownload, ScryfallTagSyncService>();
         services.AddSingleton<DeckImportService>();
         services.AddSingleton<DeckExportService>();
         services.AddSingleton<IClipboard, WpfClipboard>();

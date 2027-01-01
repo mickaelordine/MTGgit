@@ -125,9 +125,52 @@ public sealed class SchemaVersionTests : IDisposable
 
         new SqliteDatabaseInitializer(_paths).Initialize();
 
-        Assert.Equal(4, Version());
+        Assert.Equal(SqliteDatabaseInitializer.LatestVersion, Version());
         Assert.Equal(["DeckNotes"], Query<string>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'DeckNotes'"));
     }
+
+    // Suite: backup before a migration (ScryLens, slice 1)
+    [Fact]
+    public void TheDatabaseIsCopiedBeforeItIsMigrated()
+    {
+        new SqliteDatabaseInitializer(_paths, []).Initialize();
+        Execute("INSERT INTO TagColors VALUES ('#ramp', 'green');");
+
+        new SqliteDatabaseInitializer(_paths, [new SchemaMigration(2, "DELETE FROM TagColors;")]).Initialize();
+
+        Assert.Empty(Query<string>("SELECT Tag FROM TagColors"));
+        using var backup = new SqliteConnection($"Data Source={BackupOf(1)};Mode=ReadOnly;Pooling=False");
+        Assert.Equal("#ramp", backup.QuerySingle<string>("SELECT Tag FROM TagColors"));
+        Assert.Equal(1, backup.QuerySingle<int>("PRAGMA user_version"));
+    }
+
+    [Fact]
+    public void ANewOrUpToDateDatabaseIsNotCopied()
+    {
+        new SqliteDatabaseInitializer(_paths).Initialize();
+        new SqliteDatabaseInitializer(_paths).Initialize();
+
+        Assert.Equal([_paths.DatabaseFile], Directory.GetFiles(_paths.DatabaseDirectory));
+    }
+
+    [Fact]
+    public void OnlyTheLatestBackupIsKeptAndOtherFilesAreLeftAlone()
+    {
+        SchemaMigration[] migrations = [new(2, "CREATE TABLE A (Id INTEGER);"), new(3, "CREATE TABLE B (Id INTEGER);")];
+        new SqliteDatabaseInitializer(_paths, []).Initialize();
+        var own = _paths.DatabaseFile + ".bak-mine";
+        File.WriteAllText(own, "mine");
+        new SqliteDatabaseInitializer(_paths, migrations[..1]).Initialize();
+        Assert.True(File.Exists(BackupOf(1)));
+
+        new SqliteDatabaseInitializer(_paths, migrations).Initialize();
+
+        Assert.False(File.Exists(BackupOf(1)));
+        Assert.True(File.Exists(BackupOf(2)));
+        Assert.Equal("mine", File.ReadAllText(own));
+    }
+
+    private string BackupOf(int version) => Path.Combine(_paths.DatabaseDirectory, $"commander-deck-builder.v{version}.bak");
 
     private int Version() => int.Parse(Query<int>("PRAGMA user_version").Single());
 

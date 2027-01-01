@@ -27,6 +27,15 @@ all:
 run:
     dotnet run --project src\CommanderDeckBuilder.UI\CommanderDeckBuilder.UI.csproj
 
+# Replaces the ScryLens engine and data shipped inside the app with today's (run it before a release, then the tests).
+update-scrylens:
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\scrylens\update.ps1
+
+# Releases a version, e.g. `just release 0.2.0`: updates ScryLens, runs the unit tests, commits the new data and pushes main
+# with the tag v0.2.0, which makes GitHub build and publish the release.
+release tag:
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\release.ps1 "{{tag}}"
+
 # Publishes a self-contained win-x64 build and packs it with Velopack into Releases\ (Setup.exe, portable zip, update
 # packages). Local only: the GitHub release is made by .github/workflows/release.yml when a vX.Y.Z tag is pushed.
 pack version="0.1.0":

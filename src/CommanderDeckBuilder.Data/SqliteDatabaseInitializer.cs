@@ -159,6 +159,11 @@ public sealed class SqliteDatabaseInitializer
             """),
         // Personal notes of each deck (library data, outside the deck's history); a deck without a row has none.
         new(4, "CREATE TABLE IF NOT EXISTS DeckNotes (DeckId TEXT NOT NULL PRIMARY KEY, Notes TEXT NOT NULL);"),
+        // Scryfall's community tags of every card (dataset "oracle-tags"), compared by Find similar.
+        new(5, """
+            CREATE TABLE IF NOT EXISTS OracleTags (TagNumber INTEGER NOT NULL PRIMARY KEY, TagId TEXT NOT NULL, Slug TEXT NOT NULL, ParentIds TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS CardOracleTags (OracleId TEXT NOT NULL, TagNumber INTEGER NOT NULL, PRIMARY KEY (OracleId, TagNumber)) WITHOUT ROWID;
+            """),
     ];
 
     private readonly LocalStoragePaths _paths;
@@ -215,10 +220,43 @@ public sealed class SqliteDatabaseInitializer
         {
             Apply(connection, new SchemaMigration(BaselineVersion, Schema));
         }
+        else if (version < latest)
+        {
+            BackUp(connection, version);
+        }
 
         foreach (var migration in _migrations.Where(migration => migration.Version > version))
         {
             Apply(connection, migration);
+        }
+    }
+
+    /// \brief Copies the database next to itself ("commander-deck-builder.v4.bak") before it is migrated, in place of the
+    /// backup of an older migration.
+    /// \details Every migration is all or nothing, so a copy that cannot be made (e.g. a full disk) does not stop the app.
+    private void BackUp(SqliteConnection connection, int version)
+    {
+        var name = Path.GetFileNameWithoutExtension(_paths.DatabaseFile);
+        var backup = Path.Combine(_paths.DatabaseDirectory, $"{name}.v{version}.bak");
+        var partial = backup + ".tmp";
+        try
+        {
+            File.Delete(partial);
+            using (var copy = new SqliteConnection($"Data Source={partial};Pooling=False"))
+            {
+                copy.Open();
+                connection.BackupDatabase(copy);
+            }
+
+            File.Move(partial, backup, overwrite: true);
+            foreach (var older in Enumerable.Range(BaselineVersion, version - BaselineVersion))
+            {
+                File.Delete(Path.Combine(_paths.DatabaseDirectory, $"{name}.v{older}.bak"));
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or SqliteException)
+        {
+            System.Diagnostics.Trace.TraceWarning($"The database could not be backed up before its migration: {exception.Message}");
         }
     }
 

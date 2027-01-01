@@ -34,6 +34,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param info The Info section (colors, curve, land-drop odds).
     /// \param notes The Notes section (personal notes about the deck).
     /// \param similar The Similar section (cards with a similar text).
+    /// \param scryLens The ScryLens section (similar cards that fit the deck, by the ScryLens model).
+    /// \param suggested The Suggested section (cards for the whole deck, by the ScryLens model, and its search).
+    /// \param analysis The Analysis section (bracket, roles, gaps and combos, by ScryLens).
     public MainWindowViewModel(
         DeckSession session,
         CardPreviewViewModel preview,
@@ -48,7 +51,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         DeckLinksViewModel links,
         DeckInfoViewModel info,
         DeckNotesViewModel notes,
-        SimilarCardsViewModel similar)
+        SimilarCardsViewModel similar,
+        ScryLensCardsViewModel scryLens,
+        SuggestedCardsViewModel suggested,
+        DeckAnalysisViewModel analysis)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(preview);
@@ -64,9 +70,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(info);
         ArgumentNullException.ThrowIfNull(notes);
         ArgumentNullException.ThrowIfNull(similar);
+        ArgumentNullException.ThrowIfNull(scryLens);
+        ArgumentNullException.ThrowIfNull(suggested);
+        ArgumentNullException.ThrowIfNull(analysis);
         Info = info;
         Notes = notes;
         Similar = similar;
+        ScryLens = scryLens;
+        Suggested = suggested;
+        Analysis = analysis;
+        Analysis.SearchRequested += (_, search) =>
+        {
+            Suggested.Prepare(search);
+            SelectedSection = Suggested;
+            Suggested.Open(); // it may have been the section shown already
+        };
         _session = session;
         _dialogs = dialogs;
         _createExportDeck = createExportDeck;
@@ -116,7 +134,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// \brief Gets the card locked in the preview by a click on its row (hovering other cards does not replace it), or null.
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(FindSimilarCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FindSimilarCommand), nameof(FindWithScryLensCommand))]
     private DeckCardEntry? _lockedEntry;
 
     /// \brief Locks the preview on a clicked card row; a click on another row moves the lock, a click on the locked row
@@ -143,7 +161,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// \brief Opens the Similar section on the locked card; the preview is unlocked, so hovering the results shows them.
     [RelayCommand(CanExecute = nameof(CanFindSimilar), AllowConcurrentExecutions = true)]
-    private Task FindSimilarAsync()
+    private Task FindSimilarAsync() => OpenForLockedCard(Similar, Similar.ShowAsync);
+
+    /// \brief Opens the ScryLens section on the locked card, like Find similar.
+    [RelayCommand(CanExecute = nameof(CanFindSimilar), AllowConcurrentExecutions = true)]
+    private Task FindWithScryLensAsync() => OpenForLockedCard(ScryLens, ScryLens.ShowAsync);
+
+    private Task OpenForLockedCard(object section, Func<DeckCardEntry, Task> show)
     {
         if (LockedEntry is not { } entry)
         {
@@ -151,21 +175,27 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         LockedEntry = null;
-        if (!Sections.Contains(Similar))
+        if (!Sections.Contains(section))
         {
-            Sections.Add(Similar);
+            Sections.Add(section);
         }
 
-        SelectedSection = Similar;
-        return Similar.ShowAsync(entry);
+        SelectedSection = section;
+        return show(entry);
     }
 
     /// \brief Closes the Similar section and shows the last zone again.
     [RelayCommand]
-    private void CloseSimilar()
+    private void CloseSimilar() => Close(Similar);
+
+    /// \brief Closes the ScryLens section and shows the last zone again.
+    [RelayCommand]
+    private void CloseScryLens() => Close(ScryLens);
+
+    private void Close(object section)
     {
         SelectedSection = Zones.SelectedTab;
-        Sections.Remove(Similar);
+        Sections.Remove(section);
     }
 
     /// \brief Raised when the user goes back to the deck list.
@@ -342,10 +372,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \brief Gets the Similar section (in the switcher once Find similar was used on the open deck).
     public SimilarCardsViewModel Similar { get; }
 
-    /// \brief Gets the sections of the switcher: the zone tabs, then Info, Notes and, while open, Similar.
+    /// \brief Gets the ScryLens section (in the switcher once ScryLens was used on a card of the open deck).
+    public ScryLensCardsViewModel ScryLens { get; }
+
+    /// \brief Gets the Suggested section of the open deck.
+    public SuggestedCardsViewModel Suggested { get; }
+
+    /// \brief Gets the Analysis section of the open deck.
+    public DeckAnalysisViewModel Analysis { get; }
+
+    /// \brief Gets the sections of the switcher: the zone tabs, then Info, Notes, Suggested, Analysis and, while open,
+    ///        Similar and ScryLens.
     public ObservableCollection<object> Sections { get; } = [];
 
-    /// \brief Gets or sets the section shown: a zone tab (also the selected zone), Info, Notes or Similar.
+    /// \brief Gets or sets the section shown: a zone tab (also the selected zone) or one of the other sections.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsZoneShown))]
     private object? _selectedSection;
@@ -363,6 +403,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             info.Refresh();
         }
+        else if (value is DeckWideSuggestionsViewModel section)
+        {
+            section.Open();
+        }
     }
 
     /// \brief Rebuilds the sections when the zone tabs change (a deck was opened).
@@ -378,6 +422,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             Sections.Add(Info);
             Sections.Add(Notes);
+            Sections.Add(Suggested);
+            Sections.Add(Analysis);
         }
 
         SelectedSection = Zones.SelectedTab;

@@ -80,8 +80,37 @@ public sealed class CardSimilarityIndexTests
         Assert.Null(Find("Unknown", "G"));
     }
 
-    private static SimilarCards? Find(string name, string identity, string[]? excluded = null, string[]? required = null, int limit = 50, CardSearchCandidate[]? catalog = null) =>
-        new CardSimilarityIndex(catalog ?? Catalog).Find(new SimilarCardsRequest("id-" + name, ColorIdentity.Parse(identity))
+    [Fact]
+    public void CardsWithTheSameTagsAreSimilarEvenInOtherWords()
+    {
+        CardSearchCandidate[] catalog =
+        [
+            Card("Altar", "", "Sacrifice a creature: Add {C}{C}."), Card("Gobbler", "", "Devour a friend: ~ grows."), Card("Rock", "", "{T}: Add {C}{C}."), Card("Other", "", "Flying"),
+        ];
+        var tags = new OracleTagIndex(
+            [new OracleTag("1", "sacrifice-outlet", []), new OracleTag("2", "sacrifice-outlet-creature", ["1"]), new OracleTag("3", "only-here", [])],
+            [("id-Altar", "2"), ("id-Gobbler", "2"), ("id-Altar", "3")]);
+
+        var similar = Find("Altar", "", catalog: catalog, tags: tags)!;
+
+        Assert.Equal("Gobbler", similar.Cards[0].Card.Name);
+        Assert.Equal(["Sacrifice outlet", "Sacrifice outlet creature"], similar.Cards[0].SharedEffects); // the wider tag too
+        // A tag no other card has filters nothing: it is not offered.
+        Assert.Equal(["Mana", "Sacrifice outlet", "Sacrifice outlet creature"], similar.Effects.Order());
+        Assert.Equal(["Gobbler"], Find("Altar", "", required: ["Sacrifice outlet creature"], catalog: catalog, tags: tags)!.Cards.Select(card => card.Card.Name));
+    }
+
+    [Fact]
+    public void ACardWithoutTagsIsComparedByItsTextAsBefore()
+    {
+        var tags = new OracleTagIndex([new OracleTag("1", "removal", [])], [("id-Murder", "1"), ("id-Grizzly Bears", "1")]);
+
+        Assert.Equal(Find("Blood Artist", "B,W")!.Cards.Select(card => (card.Card.Name, card.Score)),
+            Find("Blood Artist", "B,W", tags: tags)!.Cards.Select(card => (card.Card.Name, card.Score)));
+    }
+
+    private static SimilarCards? Find(string name, string identity, string[]? excluded = null, string[]? required = null, int limit = 50, CardSearchCandidate[]? catalog = null, OracleTagIndex? tags = null) =>
+        new CardSimilarityIndex(catalog ?? Catalog, tags).Find(new SimilarCardsRequest("id-" + name, ColorIdentity.Parse(identity))
         {
             ExcludedOracleIds = excluded ?? [],
             RequiredEffects = required ?? [],

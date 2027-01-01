@@ -20,6 +20,101 @@
         <local:SameObjectConverter x:Key="SameObject" />
         <local:TagColorConverter x:Key="TagColor" />
         <local:CardIdentityBrushConverter x:Key="CardIdentityBrush" />
+        <!-- A suggested card (Similar, ScryLens, Suggested): score, card, and the zones it can be added to. The commands are
+             those of the section that owns the list. -->
+        <DataTemplate x:Key="SuggestionRow">
+            <Border Background="Transparent" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
+                    Padding="12,8" Margin="0,0,8,0" MouseEnter="SimilarCard_MouseEnter">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding ScoreText}" Width="52" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource ThemeAccentBrush}" ToolTip="Best first" />
+                    <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <TextBlock Text="{Binding AddedTo}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource AddedBrush}" />
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Hidden" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding AddedTo}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <Button Content="+ Main" ToolTip="Add to the Mainboard" CommandParameter="{Binding}"
+                                    Command="{Binding DataContext.AddToMainboardCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                            <Button Content="+ Side" ToolTip="Add to the Sideboard" CommandParameter="{Binding}" Margin="6,0,0,0"
+                                    Command="{Binding DataContext.AddToSideboardCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                            <Button Content="+ Considering" ToolTip="Add to Considering" CommandParameter="{Binding}" Margin="6,0,0,0"
+                                    Command="{Binding DataContext.AddToConsideringCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Card.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding DetailsText}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                        <TextBlock Text="{Binding EffectsText}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource WindowForegroundBrush}" ToolTip="{Binding EffectsText}" />
+                        <TextBlock Text="{Binding ComboText}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource AccentBrush}"
+                                   ToolTip="Together they are a combo of Commander Spellbook">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ComboText}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="SuggestionList">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Results}" ItemTemplate="{StaticResource SuggestionRow}" />
+            </ScrollViewer>
+        </DataTemplate>
+        <!-- Why a section that suggests cards shows nothing, or why a card was not added. -->
+        <DataTemplate x:Key="SuggestionStatus">
+            <TextBlock Text="{Binding StatusMessage}" FontWeight="SemiBold" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding StatusMessage}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DataTemplate>
+        <!-- Lines of the Analysis section: a reason, an issue, a tag and a combo. -->
+        <DataTemplate x:Key="AnalysisLine">
+            <TextBlock Text="{Binding StringFormat='•  {0}'}" TextWrapping="Wrap" Margin="0,2" />
+        </DataTemplate>
+        <DataTemplate x:Key="AnalysisIssue">
+            <TextBlock Text="{Binding StringFormat='⚠  {0}'}" TextWrapping="Wrap" Margin="0,2" Foreground="{DynamicResource ViolationBrush}" />
+        </DataTemplate>
+        <DataTemplate x:Key="AnalysisTag">
+            <Button Margin="0,0,6,6" Padding="8,2" FontSize="12" CommandParameter="{Binding}"
+                    Command="{Binding DataContext.FindTagCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                <TextBlock><Run Text="{Binding Slug, Mode=OneWay}" /> <Run Text="{Binding CardCount, Mode=OneWay}" Foreground="{DynamicResource MutedForegroundBrush}" /></TextBlock>
+            </Button>
+        </DataTemplate>
+        <DataTemplate x:Key="ComboRow">
+            <DockPanel Margin="0,4">
+                <Button DockPanel.Dock="Right" Content="Steps ↗" ToolTip="Open its page on Commander Spellbook (online)" VerticalAlignment="Center" Margin="12,0,0,0" CommandParameter="{Binding}"
+                        Command="{Binding DataContext.OpenComboCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                <StackPanel>
+                    <TextBlock Text="{Binding CardsText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Result}" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding DetailsText}" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </DataTemplate>
         <!-- One deck entry row: violation dot, quantity, name; actions on right-click. -->
         <DataTemplate x:Key="DeckEntryTemplate">
             <Border BorderThickness="3,0,0,0"
@@ -455,6 +550,19 @@
                             </Style>
                         </Button.Style>
                     </Button>
+                    <Button x:Name="ScryLensButton" Content="ScryLens by Herz" Command="{Binding FindWithScryLensCommand}" Margin="4,6,4,0"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontWeight="SemiBold"
+                            ToolTip="Similar cards that fit this deck, chosen by the ScryLens AI model">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                 </StackPanel>
             </Border>
 
@@ -546,7 +654,7 @@
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                                                <!-- Info, Notes and Similar have no card count (null): no badge. -->
+                                                <!-- The sections other than the zones have no card count (null): no badge. -->
                                                 <Border Margin="8,0,0,0" Padding="7,0" CornerRadius="8" VerticalAlignment="Center"
                                                         BorderThickness="1" BorderBrush="{DynamicResource ThemeAccentBrush}">
                                                     <Border.Style>
@@ -802,66 +910,235 @@
                                             </ItemsControl>
                                             <TextBlock Text="Searching… (the first search reads the text of every card)" Foreground="{DynamicResource MutedForegroundBrush}"
                                                        Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
-                                            <TextBlock Text="{Binding StatusMessage}" FontWeight="SemiBold" TextWrapping="Wrap">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding StatusMessage}" Value="{x:Null}">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SuggestionStatus}" Focusable="False" />
                                         </StackPanel>
                                     </DockPanel>
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                        <ItemsControl ItemsSource="{Binding Results}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="Transparent" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
-                                                            Padding="12,8" Margin="0,0,8,0" MouseEnter="SimilarCard_MouseEnter">
-                                                        <DockPanel>
-                                                            <TextBlock DockPanel.Dock="Left" Text="{Binding ScoreText}" Width="52" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"
-                                                                       Foreground="{DynamicResource ThemeAccentBrush}" ToolTip="More similar" />
-                                                            <Grid DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
-                                                                <TextBlock Text="{Binding AddedTo}" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Right"
-                                                                           Foreground="{DynamicResource AddedBrush}" />
-                                                                <StackPanel Orientation="Horizontal">
-                                                                    <StackPanel.Style>
-                                                                        <Style TargetType="StackPanel">
-                                                                            <Setter Property="Visibility" Value="Hidden" />
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding AddedTo}" Value="{x:Null}">
-                                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </StackPanel.Style>
-                                                                    <Button Content="+ Main" ToolTip="Add to the Mainboard" CommandParameter="{Binding}"
-                                                                            Command="{Binding DataContext.Similar.AddToMainboardCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}" />
-                                                                    <Button Content="+ Side" ToolTip="Add to the Sideboard" CommandParameter="{Binding}" Margin="6,0,0,0"
-                                                                            Command="{Binding DataContext.Similar.AddToSideboardCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}" />
-                                                                    <Button Content="+ Considering" ToolTip="Add to Considering" CommandParameter="{Binding}" Margin="6,0,0,0"
-                                                                            Command="{Binding DataContext.Similar.AddToConsideringCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}" />
-                                                                </StackPanel>
-                                                            </Grid>
-                                                            <StackPanel VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding Card.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                                <TextBlock Text="{Binding DetailsText}" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                                           Foreground="{DynamicResource MutedForegroundBrush}" />
-                                                                <TextBlock Text="{Binding EffectsText}" FontSize="12" TextTrimming="CharacterEllipsis"
-                                                                           Foreground="{DynamicResource WindowForegroundBrush}" ToolTip="Effects in common" />
-                                                            </StackPanel>
-                                                        </DockPanel>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SuggestionList}" Focusable="False" />
                                 </DockPanel>
                             </DataTemplate>
                             </local:SectionTemplateSelector.SimilarTemplate>
+                            <local:SectionTemplateSelector.ScryLensTemplate>
+                            <DataTemplate>
+                                <!-- ScryLens: the cards similar to the chosen one, those its model finds right for the deck first. -->
+                                <DockPanel Margin="0,8,12,12">
+                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource RowButton}" Content="✕" ToolTip="Close this tab" VerticalAlignment="Top"
+                                                Command="{Binding DataContext.CloseScryLensCommand, RelativeSource={RelativeSource AncestorType=local:DeckBuilderView}}" />
+                                        <StackPanel>
+                                            <TextBlock FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" TextTrimming="CharacterEllipsis">
+                                                <Run Text="ScryLens by Herz: similar to" />
+                                                <Run Text="{Binding SourceName, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Text="Similar cards, those that fit this deck best first, chosen by an AI model trained on Commander decks. 100% is the best match."
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,8" />
+                                            <TextBlock Text="Asking ScryLens… (the first time it takes a few seconds to start)" Foreground="{DynamicResource MutedForegroundBrush}"
+                                                       Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SuggestionStatus}" Focusable="False" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SuggestionList}" Focusable="False" />
+                                </DockPanel>
+                            </DataTemplate>
+                            </local:SectionTemplateSelector.ScryLensTemplate>
+                            <local:SectionTemplateSelector.SuggestedTemplate>
+                            <DataTemplate>
+                                <!-- Suggested: the cards ScryLens's model would add to the whole deck, and its search. The controls edit the text. -->
+                                <DockPanel Margin="0,8,12,12">
+                                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                        <TextBlock Text="Suggested for this deck" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                        <TextBlock Text="Chosen for your Commander and Mainboard by ScryLens by Herz, an AI model trained on Commander decks; it works offline. Describe a card or filter to search."
+                                                   TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,8" />
+                                        <DockPanel Margin="0,0,0,8">
+                                            <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearSearchCommand}" ToolTip="Back to the best cards for the deck" Margin="6,0,0,0" />
+                                            <Button DockPanel.Dock="Right" Content="Search" Command="{Binding RefreshCommand}" ToolTip="Search for the deck as it is now (Enter)" Margin="8,0,0,0" />
+                                            <TextBox x:Name="ScryLensSearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}">
+                                                <TextBox.InputBindings>
+                                                    <KeyBinding Key="Enter" Command="{Binding RefreshCommand}" />
+                                                </TextBox.InputBindings>
+                                                <TextBox.ToolTip>
+                                                    <TextBlock xml:space="preserve">Words: whenever you draw your second card
+t:creature  mv&lt;=3  pow&gt;=4  tou&gt;=4     type, mana value, power, toughness
+eur&lt;=5  usd&lt;=5  r:rare     price, rarity
+otag:draw-engine  -otag:tutor  (otag:a OR otag:b)     Scryfall tags
+o:"second card"  -o:"enters tapped"  o:/draw (two|three)/     rules text
+c:u  c=ub  id&lt;=ub  name:Krenko     colors, identity, name
+similar:"Rhystic Study"     similar cards
+trigger:opponent  date&gt;=2025  is:firstprint     who triggers it, release date, new cards
+-is:gamechanger  -is:combo  include:lands     Game Changers, two-card combos, lands
+deck:off  sort:newest     not ranked for the deck, order (best, rare, newest, mv, eur, usd)</TextBlock>
+                                                </TextBox.ToolTip>
+                                            </TextBox>
+                                        </DockPanel>
+                                        <!-- The tags of the words being typed: a click puts the tag in the search. -->
+                                        <ItemsControl ItemsSource="{Binding TagMatches}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Margin="0,0,6,6" Padding="8,2" FontSize="12" ToolTip="{Binding Description}" CommandParameter="{Binding}"
+                                                            Command="{Binding DataContext.PickTagCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                                        <TextBlock><Run Text="{Binding Slug, Mode=OneWay}" /> <Run Text="{Binding CardCount, Mode=OneWay}" Foreground="{DynamicResource MutedForegroundBrush}" /></TextBlock>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <WrapPanel>
+                                        <ComboBox ItemsSource="{Binding Types}" SelectedValue="{Binding TypeFilter}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                                  Width="150" Margin="0,0,8,6" ToolTip="Card type" />
+                                        <ComboBox ItemsSource="{Binding ManaValues}" SelectedValue="{Binding ManaValueFilter}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                                  Width="100" Margin="0,0,8,6" ToolTip="Highest mana value" />
+                                        <ComboBox ItemsSource="{Binding Prices}" SelectedValue="{Binding PriceFilter}" SelectedValuePath="Value" DisplayMemberPath="Label"
+                                                  Width="110" Margin="0,0,8,6" ToolTip="Highest price, at the date of the ScryLens data" />
+                                        <ComboBox ItemsSource="{Binding Orders}" SelectedValue="{Binding Order}" SelectedValuePath="Order" DisplayMemberPath="Label"
+                                                  Width="130" Margin="0,0,8,6" ToolTip="Order of the cards" />
+                                        </WrapPanel>
+                                        <WrapPanel>
+                                        <CheckBox IsChecked="{Binding UsesDeck}" Content="Fit my deck" ToolTip="The cards that fit this deck best come first" VerticalAlignment="Center" Margin="0,0,14,6" />
+                                        <CheckBox IsChecked="{Binding NoGameChangers}" Content="No Game Changers" ToolTip="Leave out the cards on the Game Changers list" VerticalAlignment="Center" Margin="0,0,14,6" />
+                                        <CheckBox IsChecked="{Binding NoTwoCardCombos}" Content="No 2-card combos" ToolTip="Leave out the cards that make a two-card combo with this deck" VerticalAlignment="Center" Margin="0,0,14,6" />
+                                        <CheckBox IsChecked="{Binding NewOnly}" Content="New cards only" ToolTip="Only cards never printed before" VerticalAlignment="Center" Margin="0,0,14,6" />
+                                        <CheckBox IsChecked="{Binding IncludesLands}" Content="Lands too" ToolTip="Lands are left out otherwise" VerticalAlignment="Center" Margin="0,0,14,6" />
+                                        </WrapPanel>
+                                        <TextBlock Text="Asking ScryLens… (the first time it takes a few seconds to start)" Foreground="{DynamicResource MutedForegroundBrush}"
+                                                   Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SuggestionStatus}" Focusable="False" />
+                                    </StackPanel>
+                                    <Button DockPanel.Dock="Bottom" Content="Show more cards" Command="{Binding ShowMoreCommand}" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                            Visibility="{Binding CanShowMore, Converter={StaticResource BoolToVisibility}}" />
+                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SuggestionList}" Focusable="False" />
+                                </DockPanel>
+                            </DataTemplate>
+                            </local:SectionTemplateSelector.SuggestedTemplate>
+                            <local:SectionTemplateSelector.AnalysisTemplate>
+                            <DataTemplate>
+                                <!-- Analysis: bracket, gaps, roles, tags and combos of the deck, by ScryLens. -->
+                                <DockPanel Margin="0,8,12,12">
+                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                        <Button DockPanel.Dock="Right" Content="Refresh" ToolTip="Analyze the deck as it is now" VerticalAlignment="Top" Command="{Binding RefreshCommand}" />
+                                        <StackPanel>
+                                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}">
+                                                <Run Text="Made by ScryLens by Herz, offline. Date of its data:" />
+                                                <Run Text="{Binding Analysis.DataDate, Mode=OneWay, FallbackValue=…}" />
+                                            </TextBlock>
+                                            <TextBlock Text="Analyzing… (the first time it takes a few seconds to start)" Foreground="{DynamicResource MutedForegroundBrush}"
+                                                       Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SuggestionStatus}" Focusable="False" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel Margin="0,0,8,0">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Analysis}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <Border Margin="0,0,0,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}" Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Analysis.Bracket.Label}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Text="Estimated from the Commander and the Mainboard." TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,8" />
+                                                <ItemsControl ItemsSource="{Binding Analysis.Bracket.Reasons}" ItemTemplate="{StaticResource AnalysisLine}" />
+                                                <ItemsControl ItemsSource="{Binding Analysis.Issues}" ItemTemplate="{StaticResource AnalysisIssue}" />
+                                            </StackPanel>
+                                            </Border>
+                                            <Border Margin="0,0,0,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}" Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="Gaps" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Text="What this deck seems to lack, and the cards that could fill it." TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,8" />
+                                                <ItemsControl ItemsSource="{Binding Analysis.Gaps}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel Margin="0,4">
+                                                                <Button DockPanel.Dock="Right" Content="Find cards" VerticalAlignment="Center" Margin="12,0,0,0" CommandParameter="{Binding}"
+                                                                        Command="{Binding DataContext.FindForGapCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                                                    <Button.Style>
+                                                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Search}" Value="{x:Null}">
+                                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                </Button>
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                                    <TextBlock Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                            </Border>
+                                            <Border Margin="0,0,0,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}" Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="Roles" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Text="Cards of the deck per role, next to the usual number of a Commander deck." TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,8" />
+                                                <ItemsControl ItemsSource="{Binding Analysis.Roles}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel Margin="0,3" ToolTip="{Binding CardsText}">
+                                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" Width="190" FontWeight="SemiBold" />
+                                                                <TextBlock DockPanel.Dock="Left" Text="{Binding CountText}" Width="60" FontWeight="SemiBold">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsLow}" Value="True">
+                                                                                    <Setter Property="Foreground" Value="{DynamicResource ViolationBrush}" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                                <TextBlock Text="{Binding CardsText}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                            </Border>
+                                            <Border Margin="0,0,0,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}" Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="Main tags" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Text="What the cards of this deck do most. A click finds more cards with the tag." TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,8" />
+                                                <ItemsControl ItemsSource="{Binding Analysis.Tags}" ItemTemplate="{StaticResource AnalysisTag}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                            </Border>
+                                            <Border Margin="0,0,0,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}" Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="Combos" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Text="Combos of Commander Spellbook, the most played first." TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,8" />
+                                                <TextBlock Margin="0,4,0,4" FontWeight="SemiBold"><Run Text="In the deck:" /> <Run Text="{Binding Analysis.Combos.CompleteCount, Mode=OneWay}" /></TextBlock>
+                                                <ItemsControl ItemsSource="{Binding Analysis.Combos.Complete}" ItemTemplate="{StaticResource ComboRow}" />
+                                                <TextBlock Margin="0,4,0,4" FontWeight="SemiBold"><Run Text="In the deck, but they also need another kind of card (see their page):" /> <Run Text="{Binding Analysis.Combos.NeedMoreCount, Mode=OneWay}" /></TextBlock>
+                                                <ItemsControl ItemsSource="{Binding Analysis.Combos.NeedMore}" ItemTemplate="{StaticResource ComboRow}" />
+                                            </StackPanel>
+                                            </Border>
+                                            <Border Margin="0,0,0,12" Padding="16" CornerRadius="{StaticResource ControlCornerRadius}" Background="{DynamicResource SurfaceBrush}">
+                                            <StackPanel>
+                                                <TextBlock Text="One card away" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource ThemeAccentBrush}" />
+                                                <TextBlock Text="Adding one of these cards completes a combo with the cards of the deck." TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,2,0,8" />
+                                                <ItemsControl ItemsSource="{Binding Results}" ItemTemplate="{StaticResource SuggestionRow}" />
+                                            </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </DataTemplate>
+                            </local:SectionTemplateSelector.AnalysisTemplate>
                             </local:SectionTemplateSelector>
                         </TabControl.ContentTemplateSelector>
                     </TabControl>
