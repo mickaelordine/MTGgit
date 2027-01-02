@@ -69,25 +69,15 @@ public sealed class DeckSnapshot
             .ToArray());
     }
 
-    /// \brief Whether two snapshots hold the same versioned state (cards, printings, zones, quantities, tags).
+    /// \brief Whether two snapshots hold the same stored state (cards, printings, zones, quantities, tags).
     /// \details The card name, type line and identity are catalog data: like the diff, they are not compared.
     /// \param other The other snapshot.
-    /// \return True when nothing versioned differs.
+    /// \return True when nothing stored differs (the diff ignores the printings, this does not: they must be saved).
     public bool HasSameEntriesAs(DeckSnapshot other)
     {
         ArgumentNullException.ThrowIfNull(other);
         return Entries.Count == other.Entries.Count
-            && Entries.Zip(other.Entries).All(pair => IsSameVersionedState(pair.First, pair.Second));
-    }
-
-    /// \brief Whether one card is in the same versioned state in two snapshots (absent from both counts as the same).
-    /// \param other The other snapshot.
-    /// \param oracleId The card.
-    /// \return True when no printing, zone, quantity or tag of the card differs.
-    public bool HasSameCardAs(DeckSnapshot other, string oracleId)
-    {
-        ArgumentNullException.ThrowIfNull(other);
-        return new DeckSnapshot(EntriesOf(oracleId)).HasSameEntriesAs(new DeckSnapshot(other.EntriesOf(oracleId)));
+            && Entries.Zip(other.Entries).All(pair => IsSameStoredState(pair.First, pair.Second));
     }
 
     /// \brief Gets the entries of one card, in canonical order (empty when the card is absent).
@@ -95,7 +85,7 @@ public sealed class DeckSnapshot
     /// \return The card's entries.
     public IReadOnlyList<SnapshotEntry> EntriesOf(string oracleId) => Entries.Where(entry => entry.OracleId == oracleId).ToArray();
 
-    private static bool IsSameVersionedState(SnapshotEntry left, SnapshotEntry right) =>
+    private static bool IsSameStoredState(SnapshotEntry left, SnapshotEntry right) =>
         left.OracleId == right.OracleId
         && left.PrintingId == right.PrintingId
         && left.Zone == right.Zone
@@ -104,7 +94,7 @@ public sealed class DeckSnapshot
 
     /// \brief Lists the entries of a deck whose card changed in their zone since this snapshot, and how.
     /// \details A card is compared zone by zone, all its printings together, so every entry of a changed card in a zone
-    ///          is listed. Tags are not compared (a tag alone is no change of the card); Commanders are never listed.
+    ///          is listed. Tags and printings are not compared (alone they are no change of the card); Commanders are never listed.
     ///          More copies outside the Mainboard are Removed when the Mainboard lost copies of the card, Moved when only
     ///          the other zone did, else Added.
     /// \param deck The deck (usually the working copy compared with HEAD).
@@ -114,13 +104,11 @@ public sealed class DeckSnapshot
         ArgumentNullException.ThrowIfNull(deck);
         var before = Entries
             .GroupBy(entry => (entry.OracleId, entry.Zone))
-            .ToDictionary(group => group.Key, group => Copies(group.Select(entry => (entry.PrintingId, entry.Quantity))));
+            .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Quantity));
         var after = deck.Entries
             .GroupBy(entry => (entry.OracleId, entry.Zone))
-            .ToDictionary(group => group.Key, group => Copies(group.Select(entry => (entry.SelectedPrintingScryfallId, entry.Quantity))));
-        int Gained(string oracleId, DeckZone zone) =>
-            after.GetValueOrDefault((oracleId, zone), []).Sum(copy => copy.Quantity)
-            - before.GetValueOrDefault((oracleId, zone), []).Sum(copy => copy.Quantity);
+            .ToDictionary(group => group.Key, group => group.Sum(entry => entry.Quantity));
+        int Gained(string oracleId, DeckZone zone) => after.GetValueOrDefault((oracleId, zone)) - before.GetValueOrDefault((oracleId, zone));
 
         EntryChange ChangeOf(string oracleId, DeckZone zone)
         {
@@ -130,7 +118,7 @@ public sealed class DeckSnapshot
                 return EntryChange.Removed;
             }
 
-            if (gained == 0 || zone == DeckZone.Mainboard)
+            if (zone == DeckZone.Mainboard)
             {
                 return EntryChange.Added;
             }
@@ -146,13 +134,9 @@ public sealed class DeckSnapshot
 
         return deck.Entries
             .Where(entry => entry.Zone != DeckZone.Commander)
-            .Where(entry => !before.GetValueOrDefault((entry.OracleId, entry.Zone), []).SequenceEqual(after[(entry.OracleId, entry.Zone)]))
+            .Where(entry => Gained(entry.OracleId, entry.Zone) != 0)
             .ToDictionary(entry => entry, entry => ChangeOf(entry.OracleId, entry.Zone));
     }
-
-    /// \brief Puts the copies of a card in a zone (printing, quantity) in printing order, ready to be compared.
-    private static (string PrintingId, int Quantity)[] Copies(IEnumerable<(string PrintingId, int Quantity)> copies) =>
-        copies.OrderBy(copy => copy.PrintingId, StringComparer.Ordinal).ToArray();
 
     /// \brief Rebuilds deck entries from the snapshot.
     /// \return One new entry per snapshot entry.

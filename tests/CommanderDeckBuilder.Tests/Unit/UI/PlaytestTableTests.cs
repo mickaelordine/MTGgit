@@ -39,6 +39,8 @@ public sealed class PlaytestTableTests
     {
         var table = await TableAsync();
         table.MulliganCommand.Execute(null);
+        table.MulliganCommand.Execute(null); // the first one is free in Commander
+        Assert.Equal("Opening hand · mulligans: 2 (the first is free) · click 1 card to put on the bottom", table.OpeningHandText);
         Assert.False(table.KeepCommand.CanExecute(null));
 
         var chosen = table.Hand[3];
@@ -143,10 +145,27 @@ public sealed class PlaytestTableTests
     }
 
     [Fact]
+    public async Task AfterTheFreeMulliganTheSevenCardsCanBeKeptAtOnce()
+    {
+        var table = await TableAsync();
+        Assert.Equal("Opening hand", table.OpeningHandText);
+        table.MulliganCommand.Execute(null);
+
+        table.ClickCommand.Execute(table.Hand[0]); // nothing to put on the bottom: not marked
+
+        Assert.False(table.Hand[0].IsMarkedForBottom);
+        Assert.Equal("Opening hand · mulligans: 1 (the first is free)", table.OpeningHandText);
+        Assert.True(table.KeepCommand.CanExecute(null));
+        table.KeepCommand.Execute(null);
+        Assert.Equal((7, 1), (table.Hand.Count, table.Turn));
+    }
+
+    [Fact]
     public async Task DuringTheMulliganAClickMarksOnlyHandCardsForTheBottom()
     {
         var table = await TableAsync();
         table.MulliganCommand.Execute(null);
+        table.MulliganCommand.Execute(null); // the first one is free in Commander
 
         table.ClickCommand.Execute(table.Command[0]);
         Assert.False(table.KeepCommand.CanExecute(null));

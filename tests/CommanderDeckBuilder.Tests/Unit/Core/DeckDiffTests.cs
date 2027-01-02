@@ -108,17 +108,63 @@ public sealed class DeckDiffTests
     }
 
     [Fact]
-    public void APrintingSwitchIsReportedWithBothPrintings()
+    public void APrintingSwitchIsNotAChange()
+    {
+        var before = BaseDeck();
+        before.AddCopies("p-island", 2);
+        var after = BaseDeck();
+        after.ChangePrinting("p-ring", "p-ring-lea");
+        after.AddCard("o-island", "p-island-2", DeckZone.Mainboard, oracleCard: Island); // 3 Islands, in two printings
+        after.IncrementCard("p-island");
+
+        Assert.True(Diff(before, after).IsEmpty);
+    }
+
+    [Fact]
+    public void AMoveWithAnotherPrintingIsOnlyAMove()
     {
         var before = BaseDeck();
         var after = BaseDeck();
         after.ChangePrinting("p-ring", "p-ring-lea");
+        after.MoveCard("p-ring-lea", DeckZone.Sideboard);
 
         var diff = Diff(before, after);
 
-        var change = Assert.Single(diff.PrintingChangedCards);
-        Assert.Equal(("Sol Ring", "p-ring", "p-ring-lea"), (change.Card.Name, change.OldPrintingId, change.NewPrintingId));
         Assert.Equal(1, diff.Count);
+        var move = Assert.Single(diff.ZoneMovedCards);
+        Assert.Equal(("p-ring-lea", DeckZone.Mainboard, DeckZone.Sideboard, 1), (move.Card.PrintingId, move.FromZone, move.ToZone, move.Quantity));
+    }
+
+    [Fact]
+    public void MovingSomeCopiesIsAMoveOfThoseCopies()
+    {
+        var before = BaseDeck();
+        before.AddCopies("p-island", 2);
+        var after = BaseDeck();
+        after.IncrementCard("p-island");
+        after.AddCard("o-island", "p-island", DeckZone.Considering, oracleCard: Island);
+
+        var diff = Diff(before, after);
+
+        Assert.Equal(1, diff.Count);
+        var move = Assert.Single(diff.ZoneMovedCards);
+        Assert.Equal((DeckZone.Mainboard, DeckZone.Considering, 1), (move.FromZone, move.ToZone, move.Quantity));
+    }
+
+    [Fact]
+    public void CopiesThatDoNotArriveAnywhereAreRemoved()
+    {
+        var before = BaseDeck();
+        before.AddCopies("p-island", 2);
+        var after = BaseDeck();
+        after.MoveCard("p-island", DeckZone.Sideboard);
+
+        var diff = Diff(before, after);
+
+        Assert.Equal(2, diff.Count);
+        Assert.Equal(1, Assert.Single(diff.ZoneMovedCards).Quantity);
+        var removed = Assert.Single(diff.RemovedCards);
+        Assert.Equal((DeckZone.Mainboard, 2), (removed.Zone, removed.Quantity));
     }
 
     [Fact]
@@ -134,6 +180,7 @@ public sealed class DeckDiffTests
         Assert.Equal("Sol Ring", change.Card.Name);
         Assert.Equal(["#fast"], change.AddedTags);
         Assert.Equal(["#ramp"], change.RemovedTags);
+        Assert.Equal(DeckZone.Mainboard, change.Zone);
     }
 
     [Fact]

@@ -325,7 +325,7 @@
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4"
                                 Visibility="{Binding IsChoosingHand, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{DynamicResource WindowForegroundBrush}"
-                                   Text="{Binding State.Mulligans, StringFormat=Opening hand · mulligans: {0} · after a mulligan click the cards to put on the bottom}" />
+                                   Text="{Binding OpeningHandText}" />
                         <Button Content="Keep" Command="{Binding KeepCommand}" FontWeight="Bold" Margin="0,0,6,0" />
                         <Button Content="Mulligan" Command="{Binding MulliganCommand}" />
                     </StackPanel>
@@ -339,37 +339,46 @@
             </Border>
         </DockPanel>
 
-        <!-- Card viewer over the table: top N, scry (click the cards for the bottom), search (take a card), graveyard, exile. -->
-        <Border Grid.RowSpan="3" Grid.ColumnSpan="2" Background="{DynamicResource OverlayBackdropBrush}"
+        <!-- Card viewer over the table: top N, scry (click the cards for the bottom), search (take a card), graveyard, exile.
+             It leaves the right side to the hovered card, enlarged, so the cards can be read while choosing. -->
+        <Border x:Name="ViewerOverlay" Grid.RowSpan="3" Grid.ColumnSpan="2" Background="{DynamicResource OverlayBackdropBrush}"
                 Visibility="{Binding IsViewerOpen, Converter={StaticResource BoolToVisibility}}">
-            <Border Margin="60,40" Padding="12" CornerRadius="8" Background="{DynamicResource SurfaceBrush}"
-                    BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                        <TextBlock Text="Click the cards to put on the bottom, then confirm." VerticalAlignment="Center" Margin="0,0,12,0"
-                                   Foreground="{DynamicResource MutedForegroundBrush}"
-                                   Visibility="{Binding IsScrying, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Content="Confirm scry" Command="{Binding ConfirmScryCommand}" FontWeight="Bold" Margin="0,0,6,0"
-                                Visibility="{Binding IsScrying, Converter={StaticResource BoolToVisibility}}" />
-                        <Button Content="Close" Command="{Binding CloseViewerCommand}" />
-                    </StackPanel>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding Viewer}" ItemsPanel="{StaticResource WrapCards}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel>
-                                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource TableCardTemplate}" />
-                                        <Button Content="Take" Margin="3,0,3,6" ToolTip="Into the hand, then shuffle"
-                                                Command="{Binding DataContext.TakeToHandCommand, RelativeSource={RelativeSource AncestorType=local:PlaytestView}}"
-                                                CommandParameter="{Binding}"
-                                                Visibility="{Binding DataContext.IsSearching, RelativeSource={RelativeSource AncestorType=local:PlaytestView}, Converter={StaticResource BoolToVisibility}}" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </DockPanel>
-            </Border>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="380" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="ViewerPanel" Grid.Column="0" Margin="40,40,20,40" Padding="12" CornerRadius="8" Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource ThemeCardBorderBrush}" BorderThickness="1">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                            <TextBlock Text="Click the cards to put on the bottom, then confirm." VerticalAlignment="Center" Margin="0,0,12,0"
+                                       Foreground="{DynamicResource MutedForegroundBrush}"
+                                       Visibility="{Binding IsScrying, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Content="Confirm scry" Command="{Binding ConfirmScryCommand}" FontWeight="Bold" Margin="0,0,6,0"
+                                    Visibility="{Binding IsScrying, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Content="Close" Command="{Binding CloseViewerCommand}" />
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Viewer}" ItemsPanel="{StaticResource WrapCards}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource TableCardTemplate}" />
+                                            <Button Content="Take" Margin="3,0,3,6" ToolTip="Into the hand, then shuffle"
+                                                    Command="{Binding DataContext.TakeToHandCommand, RelativeSource={RelativeSource AncestorType=local:PlaytestView}}"
+                                                    CommandParameter="{Binding}"
+                                                    Visibility="{Binding DataContext.IsSearching, RelativeSource={RelativeSource AncestorType=local:PlaytestView}, Converter={StaticResource BoolToVisibility}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Image x:Name="ViewerPreview" Grid.Column="1" Source="{Binding HoveredImagePath, TargetNullValue={x:Null}}" Stretch="Uniform"
+                       VerticalAlignment="Top" Margin="0,40,40,40" local:RoundedClip.CornerRadius="16" />
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

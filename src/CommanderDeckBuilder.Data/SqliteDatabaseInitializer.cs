@@ -158,6 +158,7 @@ public sealed class SqliteDatabaseInitializer
             DELETE FROM SyncMetadata;
             """),
         // Personal notes of each deck (library data, outside the deck's history); a deck without a row has none.
+        // No longer used since round 20; the table stays so that the notes already written are not destroyed.
         new(4, "CREATE TABLE IF NOT EXISTS DeckNotes (DeckId TEXT NOT NULL PRIMARY KEY, Notes TEXT NOT NULL);"),
         // Scryfall's community tags of every card (dataset "oracle-tags"), compared by Find similar.
         new(5, """

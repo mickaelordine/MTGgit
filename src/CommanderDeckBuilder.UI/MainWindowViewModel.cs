@@ -32,7 +32,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param printings Gives the prices of the deck's printings.
     /// \param links The links that take the deck to a site (EDH Power Level).
     /// \param info The Info section (colors, curve, land-drop odds).
-    /// \param notes The Notes section (personal notes about the deck).
     /// \param similar The Similar section (cards with a similar text).
     /// \param scryLens The ScryLens section (similar cards that fit the deck, by the ScryLens model).
     /// \param suggested The Suggested section (cards for the whole deck, by the ScryLens model, and its search).
@@ -50,7 +49,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IPrintingService printings,
         DeckLinksViewModel links,
         DeckInfoViewModel info,
-        DeckNotesViewModel notes,
         SimilarCardsViewModel similar,
         ScryLensCardsViewModel scryLens,
         SuggestedCardsViewModel suggested,
@@ -68,13 +66,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(printings);
         ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(info);
-        ArgumentNullException.ThrowIfNull(notes);
         ArgumentNullException.ThrowIfNull(similar);
         ArgumentNullException.ThrowIfNull(scryLens);
         ArgumentNullException.ThrowIfNull(suggested);
         ArgumentNullException.ThrowIfNull(analysis);
         Info = info;
-        Notes = notes;
         Similar = similar;
         ScryLens = scryLens;
         Suggested = suggested;
@@ -366,9 +362,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \brief Gets the Info section of the open deck.
     public DeckInfoViewModel Info { get; }
 
-    /// \brief Gets the Notes section of the open deck.
-    public DeckNotesViewModel Notes { get; }
-
     /// \brief Gets the Similar section (in the switcher once Find similar was used on the open deck).
     public SimilarCardsViewModel Similar { get; }
 
@@ -381,7 +374,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \brief Gets the Analysis section of the open deck.
     public DeckAnalysisViewModel Analysis { get; }
 
-    /// \brief Gets the sections of the switcher: the zone tabs, then Info, Notes, Suggested, Analysis and, while open,
+    /// \brief Gets the sections of the switcher: the zone tabs, then Info, Suggested, Analysis and, while open,
     ///        Similar and ScryLens.
     public ObservableCollection<object> Sections { get; } = [];
 
@@ -421,7 +414,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (Zones.Tabs.Count > 0)
         {
             Sections.Add(Info);
-            Sections.Add(Notes);
             Sections.Add(Suggested);
             Sections.Add(Analysis);
         }

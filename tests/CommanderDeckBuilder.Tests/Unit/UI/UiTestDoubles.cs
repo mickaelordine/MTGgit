@@ -303,7 +303,7 @@ internal sealed class UiHarness
     public MainWindowViewModel CreateMainViewModel() =>
         new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
             new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Decks, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkEdit, Printings,
-            new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser), new DeckInfoViewModel(Session, ManaCosts), new DeckNotesViewModel(Session),
+            new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser), new DeckInfoViewModel(Session, ManaCosts),
             new SimilarCardsViewModel(Session, Similarity, Printings), new ScryLensCardsViewModel(Session, ScryLens, Printings), new SuggestedCardsViewModel(Session, ScryLens, Printings), new DeckAnalysisViewModel(Session, ScryLens, Printings, Browser));
 
     public FakeScryLensService ScryLens { get; } = new();
@@ -467,19 +467,6 @@ internal sealed class FakeDeckRepository : IDeckRepository
 
     public Dictionary<Guid, GameRecord> Records { get; } = [];
 
-    public Dictionary<Guid, string> Notes { get; } = [];
-
-    public Task SaveNotesAsync(Guid id, string notes, CancellationToken cancellationToken = default)
-    {
-        if (Fails)
-        {
-            return Task.FromException(new System.IO.IOException("disk full"));
-        }
-
-        Notes[id] = notes;
-        return Task.CompletedTask;
-    }
-
     public Task<IReadOnlyList<string>> ListTagsAsync(CancellationToken cancellationToken = default) =>
         ListFails
             ? Task.FromException<IReadOnlyList<string>>(new InvalidOperationException("database is locked"))
@@ -499,7 +486,7 @@ internal sealed class FakeDeckRepository : IDeckRepository
     public Task<SavedDeck?> LoadAsync(Guid id, CancellationToken cancellationToken = default) =>
         LoadFails
             ? Task.FromException<SavedDeck?>(new InvalidOperationException("database is locked"))
-            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck, Records.GetValueOrDefault(id), Notes.GetValueOrDefault(id, string.Empty)) : null);
+            : Task.FromResult(Saved.TryGetValue(id, out var saved) ? new SavedDeck(id, saved.Name, saved.Deck, Records.GetValueOrDefault(id)) : null);
 
     public Task<IReadOnlyList<DeckSummary>> ListAsync(CancellationToken cancellationToken = default) =>
         ListFails

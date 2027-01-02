@@ -104,25 +104,10 @@ public partial class DeckBuilderView : UserControl
     private void Builder_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (DataContext is MainWindowViewModel { LockedEntry: not null } builder
-            && !IsWithin(e.OriginalSource as DependencyObject, element => ReferenceEquals(element, FlipButton) || ReferenceEquals(element, FindSimilarButton) || ReferenceEquals(element, ScryLensButton) || element is Border { Tag: MainWindowViewModel, DataContext: DeckCardEntry }))
+            && !ElementTree.IsWithin(e.OriginalSource as DependencyObject, element => ReferenceEquals(element, FlipButton) || ReferenceEquals(element, FindSimilarButton) || ReferenceEquals(element, ScryLensButton) || element is Border { Tag: MainWindowViewModel, DataContext: DeckCardEntry }))
         {
             builder.UnlockPreviewCommand.Execute(null);
         }
-    }
-
-    /// \brief Gets whether an element or one of its parents (visual, else logical, e.g. a Run in a TextBlock) matches.
-    private static bool IsWithin(DependencyObject? element, Func<DependencyObject, bool> match)
-    {
-        for (var current = element; current is not null;
-             current = current is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(current) : LogicalTreeHelper.GetParent(current))
-        {
-            if (match(current))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// \brief Forwards hovering a deck entry to the builder (the preview, unless Add Tag is open).

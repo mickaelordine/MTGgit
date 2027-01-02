@@ -69,6 +69,27 @@ public sealed class PlaytestMulliganTests
         Assert.Throws<ArgumentException>(() => game.KeepHand([game.Hand[0].InstanceId, game.Hand[0].InstanceId]));
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    [InlineData(3, 2)]
+    public void TheFirstMulliganIsFreeInCommander(int mulligans, int toBottom)
+    {
+        var game = PlaytestState.New(PlaytestCards.Distinct(99), [PlaytestCards.Card("Krenko, Mob Boss")], seed: 11).StartGame();
+        for (var taken = 0; taken < mulligans; taken++)
+        {
+            game = game.Mulligan();
+        }
+
+        Assert.Equal(toBottom, game.CardsToBottom);
+        Assert.Throws<ArgumentException>(() => game.KeepHand(Ids(game.Hand).Take(toBottom + 1)));
+        Assert.Equal(7 - toBottom, game.KeepHand(Ids(game.Hand).Take(toBottom)).Hand.Count);
+    }
+
+    [Fact]
+    public void OutsideCommanderEveryMulliganCostsACard() => Assert.Equal(1, NewGame().StartGame().Mulligan().CardsToBottom);
+
     // verification
     [Fact]
     public void KeepingWithoutAMulliganKeepsTheSevenCards()

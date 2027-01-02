@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CommanderDeckBuilder.UI;
 
-/// \brief How a diff row changes the deck: drives the sign and its color.
+/// \brief The category of a diff row, in the order they are shown.
 public enum DiffSign
 {
     /// \brief A card or copies added (green +).
@@ -15,7 +15,10 @@ public enum DiffSign
     /// \brief A card or copies removed (red −).
     Removed,
 
-    /// \brief A zone move, printing switch or tag change (amber ~).
+    /// \brief A card moved to another zone (amber →).
+    Moved,
+
+    /// \brief A card whose tags changed (blue ~).
     Changed,
 }
 
@@ -72,37 +75,31 @@ public sealed class HistoryRowViewModel
 }
 
 /// \brief One change of the diff inspector.
-public sealed partial class DiffRowViewModel : ObservableObject
+public sealed class DiffRowViewModel
 {
-    internal DiffRowViewModel(DiffSign sign, string text, DiffCard card, string? oldPrintingId = null, string? newPrintingId = null)
+    internal DiffRowViewModel(DiffSign sign, DeckZone zone, string text, DiffCard card)
     {
         Sign = sign;
+        Zone = zone;
         Text = text;
         OracleId = card.OracleId;
         CardName = card.Name;
-        OldPrintingId = oldPrintingId;
-        NewPrintingId = newPrintingId;
-        PreviewPrintingId = newPrintingId ?? card.PrintingId;
+        PreviewPrintingId = card.PrintingId;
     }
 
     /// \brief Gets the name of the card the row is about.
     public string CardName { get; }
 
-    /// \brief Gets the printing shown when the row is clicked (the new one of a printing switch), or null.
+    /// \brief Gets the printing shown when the row is clicked, or null.
     public string? PreviewPrintingId { get; }
 
-    /// \brief Gets the kind of change.
+    /// \brief Gets the category the row is listed under.
     public DiffSign Sign { get; }
 
-    /// \brief Gets the sign shown in front of the row (+, −, ~).
-    public string Symbol => Sign switch
-    {
-        DiffSign.Added => "+",
-        DiffSign.Removed => "−",
-        _ => "~",
-    };
+    /// \brief Gets the zone the row is listed under (the zone a moved card ended in).
+    public DeckZone Zone { get; }
 
-    /// \brief Gets the description ("Sol Ring ×1 (Mainboard)", "Sol Ring: [LEA] → [CMM]").
+    /// \brief Gets the description ("Sol Ring ×1", "Sol Ring: Mainboard → Sideboard").
     public string Text { get; }
 
     /// \brief Gets the card the row is about (used by Restore Card).
@@ -113,23 +110,6 @@ public sealed partial class DiffRowViewModel : ObservableObject
 
     /// \brief Gets the label of the row's button: "Discard Change", "Restore Card" or "Undo Change".
     public string RestoreLabel { get; internal set; } = "Restore Card";
-
-    /// \brief Gets the printing before a printing switch, else null.
-    public string? OldPrintingId { get; }
-
-    /// \brief Gets the printing after a printing switch, else null.
-    public string? NewPrintingId { get; }
-
-    /// \brief Gets whether the row is a printing switch (hover shows both images).
-    public bool IsPrintingChange => OldPrintingId is not null && NewPrintingId is not null;
-
-    /// \brief Gets the cached image of the old printing, once hovered.
-    [ObservableProperty]
-    private string? _oldImagePath;
-
-    /// \brief Gets the cached image of the new printing, once hovered.
-    [ObservableProperty]
-    private string? _newImagePath;
 }
 
 /// \brief The History window: SourceTree-style commit list, diff inspector and rollbacks of the open deck (#10).
@@ -139,13 +119,12 @@ public sealed partial class HistoryViewModel : ObservableObject
     private readonly IPrintingService _printings;
     private readonly IImageCacheService _images;
     private readonly IDialogService _dialogs;
-    private long _diffVersion;
     private long _previewVersion;
     private IReadOnlyList<DeckCommit> _history = [];
 
     /// \brief Creates the History view model.
     /// \param session The open deck and its history.
-    /// \param printings The printing catalog (set codes and images of printing switches).
+    /// \param printings The printing catalog (pictures of the clicked changes).
     /// \param images The local image cache.
     /// \param dialogs Asks the hard-reset confirmation.
     public HistoryViewModel(DeckSession session, IPrintingService printings, IImageCacheService images, IDialogService dialogs)
@@ -166,8 +145,9 @@ public sealed partial class HistoryViewModel : ObservableObject
     /// \brief Gets the changes of the selected row.
     public ObservableCollection<DiffRowViewModel> DiffRows { get; } = [];
 
-    /// \brief Gets the diff being computed after the last selection or mode change.
-    public Task PendingDiff { get; private set; } = Task.CompletedTask;
+    /// \brief Gets whether the selected row has a diff with nothing in it (e.g. an old commit that only switched printings).
+    [ObservableProperty]
+    private bool _hasNoChanges;
 
     /// \brief Gets or sets the change clicked in the diff inspector (its card is previewed).
     [ObservableProperty]
@@ -205,10 +185,9 @@ public sealed partial class HistoryViewModel : ObservableObject
         }
 
         SelectedRow = Rows.FirstOrDefault(row => selectedId is not null && row.Commit?.Id == selectedId) ?? Rows.FirstOrDefault();
-        await PendingDiff;
     }
 
-    partial void OnSelectedRowChanged(HistoryRowViewModel? value) => PendingDiff = UpdateDiffAsync();
+    partial void OnSelectedRowChanged(HistoryRowViewModel? value) => UpdateDiff();
 
     partial void OnSelectedChangeChanged(DiffRowViewModel? value) => PendingPreview = PreviewChangeAsync(value);
 
@@ -230,7 +209,11 @@ public sealed partial class HistoryViewModel : ObservableObject
         }
     }
 
-    partial void OnCompareWithWorkingCopyChanged(bool value) => PendingDiff = UpdateDiffAsync();
+    partial void OnCompareWithWorkingCopyChanged(bool value) => UpdateDiff();
+
+    /// \brief Closes the picture of the clicked change.
+    [RelayCommand]
+    private void ClosePreview() => SelectedChange = null;
 
     [RelayCommand]
     private async Task RestoreToWorkingCopyAsync(HistoryRowViewModel? row)
@@ -324,20 +307,6 @@ public sealed partial class HistoryViewModel : ObservableObject
         }
     }
 
-    /// \brief Loads the old and new images of a hovered printing switch; a missing picture leaves them empty.
-    [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task PreviewPrintingsAsync(DiffRowViewModel? change)
-    {
-        if (change is not { IsPrintingChange: true } || !Guid.TryParse(change.OracleId, out var oracleId))
-        {
-            return;
-        }
-
-        var printings = await _printings.GetPrintingsForCardAsync(oracleId);
-        change.OldImagePath = await ImageOfAsync(printings, change.OldPrintingId!);
-        change.NewImagePath = await ImageOfAsync(printings, change.NewPrintingId!);
-    }
-
     private async Task<string?> ImageOfAsync(IReadOnlyList<CardPrinting> printings, string printingId)
     {
         var printing = printings.FirstOrDefault(candidate => candidate.HasId(printingId));
@@ -356,18 +325,11 @@ public sealed partial class HistoryViewModel : ObservableObject
         }
     }
 
-    private async Task UpdateDiffAsync()
+    private void UpdateDiff()
     {
-        var version = ++_diffVersion;
-        var selected = SelectedRow;
-        var diff = Compare(selected);
-        var rows = diff is null ? [] : await ToRowsAsync(diff);
-        if (version != _diffVersion)
-        {
-            return;
-        }
-
-        SetRestoreSources(rows, selected, CompareWithWorkingCopy);
+        var diff = Compare(SelectedRow);
+        var rows = diff is null ? [] : ToRows(diff);
+        SetRestoreSources(rows, SelectedRow, CompareWithWorkingCopy);
 
         SelectedChange = null;
         DiffRows.Clear();
@@ -375,6 +337,8 @@ public sealed partial class HistoryViewModel : ObservableObject
         {
             DiffRows.Add(row);
         }
+
+        HasNoChanges = diff is { IsEmpty: true };
     }
 
     /// \brief The uncommitted row compares HEAD with the deck; a commit shows its own diff, or the deck against it.
@@ -386,42 +350,29 @@ public sealed partial class HistoryViewModel : ObservableObject
         { Commit: { } commit } => _session.DiffWithParent(commit, _history),
     };
 
-    private async Task<IReadOnlyList<DiffRowViewModel>> ToRowsAsync(DeckDiffResult diff)
+    /// \brief Turns a diff into rows ordered by category, zone and card name (the view groups them by the first two).
+    private static IReadOnlyList<DiffRowViewModel> ToRows(DeckDiffResult diff)
     {
         var rows = new List<DiffRowViewModel>();
         rows.AddRange(diff.AddedCards.Select(change =>
-            new DiffRowViewModel(DiffSign.Added, $"{change.Card.Name} ×{change.Quantity} ({change.Zone})", change.Card)));
+            new DiffRowViewModel(DiffSign.Added, change.Zone, $"{change.Card.Name} ×{change.Quantity}", change.Card)));
         rows.AddRange(diff.RemovedCards.Select(change =>
-            new DiffRowViewModel(DiffSign.Removed, $"{change.Card.Name} ×{change.Quantity} ({change.Zone})", change.Card)));
+            new DiffRowViewModel(DiffSign.Removed, change.Zone, $"{change.Card.Name} ×{change.Quantity}", change.Card)));
         rows.AddRange(diff.QuantityChangedCards.Select(change => new DiffRowViewModel(
             change.NewQuantity > change.OldQuantity ? DiffSign.Added : DiffSign.Removed,
-            $"{change.Card.Name} {change.OldQuantity} → {change.NewQuantity} ({change.Zone})",
+            change.Zone,
+            $"{change.Card.Name} {change.OldQuantity} → {change.NewQuantity}",
             change.Card)));
-        rows.AddRange(diff.ZoneMovedCards.Select(change =>
-            new DiffRowViewModel(DiffSign.Changed, $"{change.Card.Name}: {change.FromZone} → {change.ToZone}", change.Card)));
-        foreach (var change in diff.PrintingChangedCards)
-        {
-            var setCodes = await SetCodesAsync(change.Card.OracleId);
-            rows.Add(new DiffRowViewModel(
-                DiffSign.Changed,
-                $"{change.Card.Name}: [{SetOf(setCodes, change.OldPrintingId)}] → [{SetOf(setCodes, change.NewPrintingId)}]",
-                change.Card,
-                change.OldPrintingId,
-                change.NewPrintingId));
-        }
-
+        rows.AddRange(diff.ZoneMovedCards.Select(change => new DiffRowViewModel(
+            DiffSign.Moved,
+            change.ToZone,
+            $"{change.Card.Name}{(change.Quantity > 1 ? $" ×{change.Quantity}" : string.Empty)}: {change.FromZone} → {change.ToZone}",
+            change.Card)));
         rows.AddRange(diff.TagsChangedCards.Select(change => new DiffRowViewModel(
             DiffSign.Changed,
+            change.Zone,
             $"{change.Card.Name}: {string.Join(' ', change.AddedTags.Select(tag => "+" + tag).Concat(change.RemovedTags.Select(tag => "−" + tag)))}",
             change.Card)));
-        return rows;
+        return rows.OrderBy(row => row.Sign).ThenBy(row => row.Zone).ThenBy(row => row.CardName, StringComparer.OrdinalIgnoreCase).ToArray();
     }
-
-    private async Task<IReadOnlyList<CardPrinting>> SetCodesAsync(string oracleId) =>
-        Guid.TryParse(oracleId, out var id)
-            ? await _printings.GetPrintingsForCardAsync(id)
-            : [];
-
-    private static string SetOf(IReadOnlyList<CardPrinting> printings, string printingId) =>
-        printings.FirstOrDefault(printing => printing.HasId(printingId))?.SetCode.ToUpperInvariant() ?? "?";
 }

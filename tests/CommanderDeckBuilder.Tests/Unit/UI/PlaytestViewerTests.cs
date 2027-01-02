@@ -1,4 +1,6 @@
 using System.IO;
+using System.Windows;
+using System.Windows.Controls;
 using CommanderDeckBuilder.Core;
 using CommanderDeckBuilder.UI;
 
@@ -131,10 +133,33 @@ public sealed class PlaytestViewerTests
     }
 
     [Fact]
+    public async Task TheViewerLeavesTheRightSideToTheHoveredCard()
+    {
+        var table = await PlaytestTableTests.KeptTableAsync();
+        table.SearchCommand.Execute(null);
+
+        Sta.Run(() =>
+        {
+            var view = new PlaytestView();
+            view.DataContext = table;
+            view.Measure(new Size(1280, 760));
+            view.Arrange(new Rect(0, 0, 1280, 760));
+            view.UpdateLayout();
+            var panel = (FrameworkElement)view.FindName("ViewerPanel");
+            var preview = (Image)view.FindName("ViewerPreview");
+
+            Assert.Equal("HoveredImagePath", System.Windows.Data.BindingOperations.GetBinding(preview, Image.SourceProperty).Path.Path);
+            var panelRight = panel.TranslatePoint(new Point(panel.ActualWidth, 0), view).X;
+            Assert.InRange(panelRight, 800, 900); // the cards keep most of the width, the preview the rest
+        });
+    }
+
+    [Fact]
     public async Task OpeningAListDuringTheMulliganKeepsTheCardsMarkedForTheBottom()
     {
         var table = await PlaytestTableTests.TableAsync();
         table.MulliganCommand.Execute(null);
+        table.MulliganCommand.Execute(null); // the first one is free in Commander
         table.ClickCommand.Execute(table.Hand[1]);
 
         table.ShowGraveyardCommand.Execute(null);

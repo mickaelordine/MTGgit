@@ -104,6 +104,12 @@ public sealed partial class PlaytestViewModel : ObservableObject
     /// \brief Gets whether the opening hand is being chosen (mulligan screen).
     public bool IsChoosingHand => State.Phase == PlaytestPhase.Mulligan;
 
+    /// \brief Gets the line above the opening hand: the mulligans taken and how many cards to put on the bottom.
+    public string OpeningHandText =>
+        "Opening hand"
+        + (State.Mulligans == 0 ? string.Empty : $" · mulligans: {State.Mulligans}{(State.CardsToBottom < State.Mulligans ? " (the first is free)" : string.Empty)}")
+        + (State.CardsToBottom == 0 ? string.Empty : $" · click {State.CardsToBottom} card{(State.CardsToBottom == 1 ? string.Empty : "s")} to put on the bottom");
+
     /// \brief Starts a game of a deck: a new seed, then the opening hand.
     /// \param deck The deck to playtest.
     public void Start(Deck deck)
@@ -230,10 +236,10 @@ public sealed partial class PlaytestViewModel : ObservableObject
     private bool IsOnBattlefield(int instanceId) => State.Battlefield.Exists(card => card.InstanceId == instanceId);
 
     private bool CanGoToTheBottom(int instanceId) =>
-        (IsChoosingHand && State.Hand.Exists(card => card.InstanceId == instanceId))
+        (IsChoosingHand && State.CardsToBottom > 0 && State.Hand.Exists(card => card.InstanceId == instanceId))
         || (IsScrying && State.Peek(_viewerCount).Any(card => card.InstanceId == instanceId));
 
-    private bool CanKeep() => IsChoosingHand && _markedForBottom.Count == State.Mulligans;
+    private bool CanKeep() => IsChoosingHand && _markedForBottom.Count == State.CardsToBottom;
 
     /// \brief Keeps the opening hand, the marked cards going to the bottom.
     [RelayCommand(CanExecute = nameof(CanKeep))]

@@ -34,7 +34,7 @@ The core differentiator of this application is a **local, Git-inspired Version H
    - The application's color palette (Primary, Secondary, Accent, Header Gradients) dynamically adapts to the active Commander's Color Identity across all 32 possible MTG color combinations.
 9. **Git-Like Local Version Control (SourceTree-Style)**
    - Every deck initializes with a local `main` branch.
-   - **Live Working Tree Diff:** Any modification to a deck (adding/removing cards, changing quantities, moving between `Mainboard`/`Sideboard`/`Considering`, switching printings, or editing `#Tags`) computes a real-time diff against the `HEAD` commit.
+   - **Live Working Tree Diff:** Any modification to a deck (adding/removing cards, changing quantities, moving between `Mainboard`/`Sideboard`/`Considering`, or editing `#Tags`) computes a real-time diff against the `HEAD` commit. Switching a printing is saved with the deck but is not a change to commit.
    - **Commit Workflow:** When `HasUncommittedChanges == true`, the **Commit** button lights up. Committing requires a **mandatory, non-empty commit message** and saves an immutable snapshot in SQLite.
    - **SourceTree History View:** Displays the linear commit graph along the `main` branch. Users can select any historical commit to inspect:
      - The changes introduced in that specific commit (`Parent -> Commit`).

@@ -57,7 +57,6 @@ public static class AppHost
         services.AddSingleton<IDeckTokenCatalog, SqliteDeckTokenCatalog>();
         services.AddSingleton<ICardManaCostSource, SqliteCardManaCostSource>();
         services.AddSingleton<DeckInfoViewModel>();
-        services.AddSingleton<DeckNotesViewModel>();
         services.AddSingleton<ICardSimilarityService, CardSimilarityService>();
         services.AddSingleton<SimilarCardsViewModel>();
         services.AddSingleton<IScryLensService, ScryLensService>();

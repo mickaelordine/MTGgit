@@ -1,11 +1,15 @@
 using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using System.Xml.Linq;
 using CommanderDeckBuilder.Core;
 using CommanderDeckBuilder.UI;
 
 namespace CommanderDeckBuilder.Tests;
 
-/// \brief The History window: commit graph, diff inspector, rollbacks, single-card restore, printing preview (#10).
+/// \brief The History window: commit graph, diff inspector, rollbacks, single-card restore, card preview (#10; categories: round 20).
 public sealed class HistoryViewModelTests
 {
     private static readonly XNamespace Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
@@ -106,10 +110,10 @@ public sealed class HistoryViewModelTests
         var (harness, _) = await TwoCommitsAsync();
         var history = await OpenHistoryAsync(harness);
 
-        await SelectAsync(history, history.Rows[1]); // "Add ramp"
+        Select(history, history.Rows[1]); // "Add ramp"
 
         var row = Assert.Single(history.DiffRows);
-        Assert.Equal((DiffSign.Added, "+", "Sol Ring ×1 (Mainboard)"), (row.Sign, row.Symbol, row.Text));
+        Assert.Equal((DiffSign.Added, DeckZone.Mainboard, "Sol Ring ×1"), (row.Sign, row.Zone, row.Text));
     }
 
     [Fact]
@@ -118,7 +122,7 @@ public sealed class HistoryViewModelTests
         var (harness, _) = await TwoCommitsAsync();
         var history = await OpenHistoryAsync(harness);
 
-        await SelectAsync(history, history.Rows[2]);
+        Select(history, history.Rows[2]);
 
         Assert.All(history.DiffRows, row => Assert.Equal(DiffSign.Added, row.Sign));
     }
@@ -128,13 +132,12 @@ public sealed class HistoryViewModelTests
     {
         var (harness, _) = await TwoCommitsAsync();
         var history = await OpenHistoryAsync(harness);
-        await SelectAsync(history, history.Rows[1]); // "Add ramp": no bolt yet
+        Select(history, history.Rows[1]); // "Add ramp": no bolt yet
 
         history.CompareWithWorkingCopy = true;
-        await history.PendingDiff;
 
         var row = Assert.Single(history.DiffRows);
-        Assert.Equal((DiffSign.Added, "Lightning Bolt ×1 (Mainboard)"), (row.Sign, row.Text));
+        Assert.Equal((DiffSign.Added, "Lightning Bolt ×1"), (row.Sign, row.Text));
     }
 
     [Fact]
@@ -152,13 +155,12 @@ public sealed class HistoryViewModelTests
 
         Assert.True(history.SelectedRow!.IsUncommitted);
         Assert.Equal(
-            [(DiffSign.Added, "Lightning Bolt 1 → 3 (Mainboard)"), (DiffSign.Removed, "Sol Ring ×1 (Mainboard)")],
-            history.DiffRows.Select(row => (row.Sign, row.Text)).Order());
-        Assert.Equal("−", history.DiffRows.Single(row => row.Sign == DiffSign.Removed).Symbol);
+            [(DiffSign.Added, "Lightning Bolt 1 → 3"), (DiffSign.Removed, "Sol Ring ×1")],
+            history.DiffRows.Select(row => (row.Sign, row.Text)));
     }
 
     [Fact]
-    public async Task MovesPrintingSwitchesAndTagsAreChanges()
+    public async Task MovesAndTagChangesHaveTheirOwnCategoryAndAPrintingSwitchHasNone()
     {
         var (harness, _) = await TwoCommitsAsync();
         var lea = harness.Printings.Add(SolRing, "LEA", "270", new DateOnly(1993, 8, 5));
@@ -172,10 +174,66 @@ public sealed class HistoryViewModelTests
 
         var history = await OpenHistoryAsync(harness);
 
-        Assert.All(history.DiffRows, row => Assert.Equal((DiffSign.Changed, "~"), (row.Sign, row.Symbol)));
         Assert.Equal(
-            ["Lightning Bolt: Mainboard → Sideboard", "Sol Ring: +#ramp", "Sol Ring: [TST] → [LEA]"],
-            history.DiffRows.Select(row => row.Text).Order(StringComparer.Ordinal));
+            [(DiffSign.Moved, DeckZone.Sideboard, "Lightning Bolt: Mainboard → Sideboard"), (DiffSign.Changed, DeckZone.Mainboard, "Sol Ring: +#ramp")],
+            history.DiffRows.Select(row => (row.Sign, row.Zone, row.Text)));
+    }
+
+    [Fact]
+    public async Task APrintingSwitchAloneLeavesNothingToCommit()
+    {
+        var (harness, main) = await TwoCommitsAsync();
+        var lea = harness.Printings.Add(SolRing, "LEA", "270", new DateOnly(1993, 8, 5));
+
+        harness.Session.Edit(deck => deck.ChangePrinting(PrintingOf(harness, SolRing), lea.ScryfallId.ToString("D")));
+
+        Assert.False(main.HasPendingChanges);
+        Assert.False(main.CommitCommand.CanExecute(null));
+        Assert.DoesNotContain((await OpenHistoryAsync(harness)).Rows, row => row.IsUncommitted);
+    }
+
+    [Fact]
+    public async Task TheChangesAreOrderedByCategoryThenZoneThenName()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var cards = new[] { ("Zap", DeckZone.Mainboard), ("Abrade", DeckZone.Considering), ("Shock", DeckZone.Sideboard), ("Blaze", DeckZone.Mainboard) };
+        harness.Session.Edit(deck =>
+        {
+            deck.MoveCard(PrintingOf(harness, Bolt), DeckZone.Considering);
+            deck.RemoveCard(PrintingOf(harness, SolRing));
+            foreach (var (name, zone) in cards)
+            {
+                deck.AddCard("o-" + name, "p-" + name, zone, oracleCard: new OracleCard(name, "Instant", ColorIdentity.Parse("R")));
+            }
+        });
+
+        var history = await OpenHistoryAsync(harness);
+
+        Assert.Equal(
+            ["Added Mainboard Blaze", "Added Mainboard Zap", "Added Sideboard Shock", "Added Considering Abrade", "Removed Mainboard Sol Ring", "Moved Considering Lightning Bolt"],
+            history.DiffRows.Select(row => $"{row.Sign} {row.Zone} {row.CardName}"));
+    }
+
+    [Fact]
+    public async Task ACommitWithoutCardChangesSaysSo()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        var history = await OpenHistoryAsync(harness);
+        Assert.False(history.HasNoChanges);
+
+        history.CompareWithWorkingCopy = true; // HEAD against the same deck
+
+        Assert.True(history.HasNoChanges);
+    }
+
+    [Fact]
+    public void TheDiffListIsGroupedByCategoryThenZone()
+    {
+        var view = Xaml("HistoryView.xaml");
+
+        Assert.Equal(["Sign", "Zone"], view.Descendants(Presentation + "PropertyGroupDescription").Select(group => (string?)group.Attribute("PropertyName")));
+        var titles = view.Descendants(Presentation + "Setter").Where(setter => (string?)setter.Attribute("Property") == "Text").Select(setter => (string?)setter.Attribute("Value"));
+        Assert.Equal(["Added +", "Removed −", "Moved →", "Changed ~"], titles);
     }
 
     [Fact]
@@ -188,7 +246,8 @@ public sealed class HistoryViewModelTests
 
         Assert.Contains(("Added", "{DynamicResource AddedBrush}"), setters);
         Assert.Contains(("Removed", "{DynamicResource ViolationBrush}"), setters);
-        Assert.Contains(("Changed", "{DynamicResource WarningBrush}"), setters);
+        Assert.Contains(("Moved", "{DynamicResource WarningBrush}"), setters);
+        Assert.Contains(("Changed", "{DynamicResource AccentBrush}"), setters);
         Assert.Contains("AddedBrush", BaseThemeService.ResourceKeys);
     }
 
@@ -317,9 +376,8 @@ public sealed class HistoryViewModelTests
     {
         var (harness, main) = await TwoCommitsAsync();
         var history = await OpenHistoryAsync(harness);
-        await SelectAsync(history, history.Rows[1]);
+        Select(history, history.Rows[1]);
         history.CompareWithWorkingCopy = true;
-        await history.PendingDiff;
         Assert.Equal("Restore Card", history.DiffRows.Single().RestoreLabel);
 
         await history.RestoreCardCommand.ExecuteAsync(history.DiffRows.Single());
@@ -378,7 +436,7 @@ public sealed class HistoryViewModelTests
         var (harness, _) = await TwoCommitsAsync();
         harness.Session.Edit(deck => deck.RemoveCard(PrintingOf(harness, SolRing)));
         var history = await OpenHistoryAsync(harness);
-        await SelectAsync(history, history.Rows.Single(row => row.Message == "Add ramp"));
+        Select(history, history.Rows.Single(row => row.Message == "Add ramp"));
         Assert.Equal("Restore Card", history.DiffRows.Single().RestoreLabel);
 
         await history.RestoreCardCommand.ExecuteAsync(history.DiffRows.Single());
@@ -394,7 +452,7 @@ public sealed class HistoryViewModelTests
         await harness.Session.CommitAsync("Cut bolt");
         DeckZonesViewModelTests.Add(harness, Bolt); // the deck has it again as it was before the cut
         var history = await OpenHistoryAsync(harness);
-        await SelectAsync(history, history.Rows.Single(row => row.Message == "Cut bolt"));
+        Select(history, history.Rows.Single(row => row.Message == "Cut bolt"));
 
         Assert.False(history.RestoreCardCommand.CanExecute(history.DiffRows.Single()));
     }
@@ -415,53 +473,6 @@ public sealed class HistoryViewModelTests
 
         Assert.Contains(buttons, button => (string?)button.Attribute("Command") == "{Binding DataContext.RestoreCardCommand, RelativeSource={RelativeSource AncestorType=local:HistoryView}}"
             && (string?)button.Attribute("Content") == "{Binding RestoreLabel}");
-    }
-
-    // ---- Slice 5: old vs new printing preview ----
-
-    [Fact]
-    public async Task HoveringAPrintingChangeShowsBothImages()
-    {
-        var (harness, _) = await TwoCommitsAsync();
-        var tst = harness.Printings.Printings[Guid.Parse(SolRing.OracleId)].Single();
-        var lea = harness.Printings.Add(SolRing, "LEA", "270", new DateOnly(1993, 8, 5));
-        harness.Session.Edit(deck => deck.ChangePrinting(tst.ScryfallId.ToString("D"), lea.ScryfallId.ToString("D")));
-        var history = await OpenHistoryAsync(harness);
-        var row = history.DiffRows.Single();
-        Assert.True(row.IsPrintingChange);
-
-        await history.PreviewPrintingsCommand.ExecuteAsync(row);
-
-        Assert.Equal(FakeImageCacheService.PathFor(tst.ScryfallId), row.OldImagePath);
-        Assert.Equal(FakeImageCacheService.PathFor(lea.ScryfallId), row.NewImagePath);
-    }
-
-    [Fact]
-    public async Task OtherRowsAndMissingPicturesShowNoPreview()
-    {
-        var (harness, _) = await TwoCommitsAsync();
-        harness.Session.Edit(deck => deck.AddTag(PrintingOf(harness, SolRing), "#ramp"));
-        var history = await OpenHistoryAsync(harness);
-        var row = history.DiffRows.Single();
-        harness.ImageCache.Fails = true;
-
-        await history.PreviewPrintingsCommand.ExecuteAsync(row);
-
-        Assert.False(row.IsPrintingChange);
-        Assert.Null(row.OldImagePath);
-        Assert.Empty(harness.ImageCache.Requests);
-    }
-
-    [Fact]
-    public void ThePrintingPreviewShowsTheTwoImagesSideBySide()
-    {
-        var images = Xaml("HistoryView.xaml").Descendants(Presentation + "Image")
-            .Select(image => (string?)image.Attribute("Source")).ToArray();
-
-        Assert.Contains("{Binding OldImagePath, TargetNullValue={x:Null}}", images);
-        Assert.Contains(Xaml("HistoryView.xaml").Descendants(), element =>
-            element.Attributes().Any(attribute => attribute.Name.LocalName == "ToolTipService.IsEnabled" && attribute.Value == "{Binding IsPrintingChange}"));
-        Assert.Contains("{Binding NewImagePath, TargetNullValue={x:Null}}", images);
     }
 
     // ---- Round 11: click a card of a commit to preview it ----
@@ -496,18 +507,63 @@ public sealed class HistoryViewModelTests
     }
 
     [Fact]
-    public async Task APrintingSwitchIsPreviewedInItsNewPrinting()
+    public async Task ThePreviewCanBeClosedAndTheSameCardOpenedAgain()
     {
         var (harness, _) = await TwoCommitsAsync();
-        var tst = harness.Printings.Printings[Guid.Parse(SolRing.OracleId)].Single();
-        var lea = harness.Printings.Add(SolRing, "LEA", "270", new DateOnly(1993, 8, 5));
-        harness.Session.Edit(deck => deck.ChangePrinting(tst.ScryfallId.ToString("D"), lea.ScryfallId.ToString("D")));
         var history = await OpenHistoryAsync(harness);
-
         history.SelectedChange = history.DiffRows.Single();
         await history.PendingPreview;
 
-        Assert.Equal(FakeImageCacheService.PathFor(lea.ScryfallId), history.PreviewImagePath);
+        history.ClosePreviewCommand.Execute(null);
+
+        Assert.Null(history.SelectedChange);
+        Assert.Null(history.PreviewCardName);
+        Assert.Null(history.PreviewImagePath);
+        history.SelectedChange = history.DiffRows.Single();
+        await history.PendingPreview;
+        Assert.NotNull(history.PreviewImagePath);
+    }
+
+    [Fact]
+    public async Task AClickOutsideTheChangesAndThePreviewClosesIt()
+    {
+        var (harness, _) = await TwoCommitsAsync();
+        harness.Session.Edit(deck =>
+        {
+            deck.MoveCard(PrintingOf(harness, Bolt), DeckZone.Considering);
+            deck.RemoveCard(PrintingOf(harness, SolRing));
+        });
+        var history = await OpenHistoryAsync(harness);
+
+        Sta.Run(() =>
+        {
+            var view = new HistoryView { DataContext = history };
+            view.Measure(new Size(1040, 640));
+            view.Arrange(new Rect(0, 0, 1040, 640));
+            view.UpdateLayout();
+            Assert.Null(history.SelectedChange); // the grouped list selects nothing by itself
+            var texts = Descendants<TextBlock>(view).ToArray();
+            Assert.Equal(["Removed −", "Mainboard", "Moved →", "Considering"],
+                texts.Select(text => text.Text).Where(text => text is "Added +" or "Removed −" or "Moved →" or "Changed ~" or "Mainboard" or "Considering"));
+            history.SelectedChange = history.DiffRows[0];
+
+            Click(Descendants<ListBoxItem>(view).Single(item => item.DataContext == history.DiffRows[0]));
+            Click((UIElement)view.FindName("PreviewPanel"));
+            Assert.NotNull(history.SelectedChange);
+
+            Click(texts.Single(text => text.Text == "Removed −"));
+            Assert.Null(history.SelectedChange);
+        });
+    }
+
+    [Fact]
+    public void ThePreviewHasACloseButtonAndClosesOnAClickElsewhere()
+    {
+        var view = Xaml("HistoryView.xaml");
+
+        Assert.Contains(view.Descendants(Presentation + "Button"), button =>
+            ((string?)button.Attribute("Content"), (string?)button.Attribute("Command")) == ("✕", "{Binding ClosePreviewCommand}"));
+        Assert.Equal("History_PreviewMouseLeftButtonDown", (string?)view.Root!.Attribute("PreviewMouseLeftButtonDown"));
     }
 
     [Fact]
@@ -518,7 +574,7 @@ public sealed class HistoryViewModelTests
         history.SelectedChange = history.DiffRows.Single();
         await history.PendingPreview;
 
-        await SelectAsync(history, history.Rows[1]);
+        Select(history, history.Rows[1]);
         Assert.Null(history.PreviewImagePath);
 
         harness.ImageCache.Fails = true;
@@ -533,7 +589,8 @@ public sealed class HistoryViewModelTests
     {
         var view = Xaml("HistoryView.xaml");
 
-        Assert.Contains(view.Descendants(Presentation + "ListBox"), list => (string?)list.Attribute("SelectedItem") == "{Binding SelectedChange}");
+        Assert.Contains(view.Descendants(Presentation + "ListBox"), list => (string?)list.Attribute("SelectedItem") == "{Binding SelectedChange}"
+            && (string?)list.Attribute("IsSynchronizedWithCurrentItem") == "False"); // a grouped list would select its first card by itself
         Assert.Contains(view.Descendants(Presentation + "Image"), image => (string?)image.Attribute("Source") == "{Binding PreviewImagePath, TargetNullValue={x:Null}}");
     }
 
@@ -559,14 +616,26 @@ public sealed class HistoryViewModelTests
         return history;
     }
 
-    private static async Task SelectAsync(HistoryViewModel history, HistoryRowViewModel row)
-    {
-        history.SelectedRow = row;
-        await history.PendingDiff;
-    }
+    private static void Select(HistoryViewModel history, HistoryRowViewModel row) => history.SelectedRow = row;
 
     private static string PrintingOf(UiHarness harness, CardSearchResult card) =>
         harness.Session.Deck!.Entries.Single(entry => entry.CardName == card.Name).SelectedPrintingScryfallId;
+
+    private static void Click(UIElement element) =>
+        element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseDownEvent });
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            foreach (var match in (child is T found ? new[] { found } : []).Concat(Descendants<T>(child)))
+            {
+                yield return match;
+            }
+        }
+    }
 
     private static XDocument Xaml(string file) => XDocument.Load(XamlFiles.Path("src/CommanderDeckBuilder.UI/" + file));
 }

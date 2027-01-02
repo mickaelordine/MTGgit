@@ -165,6 +165,23 @@ public sealed class DeckRollbackTests
     }
 
     [Fact]
+    public void APrintingSwitchedSinceTheCommitDoesNotHideTheUndoOfItsChange()
+    {
+        _deck.ChangePrinting("p-ring", "p-ring-lea");
+
+        Assert.Same(_first, _service.RestoreSourceOf(_second, [_second, _first], _deck, "o-ring"));
+    }
+
+    [Fact]
+    public async Task APrintingSwitchAloneCannotBeCommitted()
+    {
+        _deck.ChangePrinting("p-ring", "p-ring-lea");
+
+        Assert.True(_service.DiffWith(_second, _deck).IsEmpty);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CommitChangesAsync(DeckId, _deck, "New art"));
+    }
+
+    [Fact]
     public async Task TheCommanderCardIsNeverUndoneOutOfTheDeck()
     {
         _deck.AddCard("o-talrand", "p-talrand", DeckZone.Commander, oracleCard: new OracleCard("Talrand, Sky Summoner", "Legendary Creature", ColorIdentity.Parse("U")));

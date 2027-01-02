@@ -60,6 +60,9 @@ public sealed record PlaytestState
     /// \brief Gets how many mulligans were taken.
     public int Mulligans { get; private init; }
 
+    /// \brief Gets how many cards go to the bottom when the hand is kept: one per mulligan, the first one free in Commander.
+    public int CardsToBottom => CommanderCards.IsEmpty ? Mulligans : Math.Max(0, Mulligans - 1);
+
     /// \brief Gets the stage of the game.
     public PlaytestPhase Phase { get; private init; }
 
@@ -144,8 +147,8 @@ public sealed record PlaytestState
         return redrawn.Recorded(this, $"took mulligan {Mulligans + 1}", redrawn.Warning);
     }
 
-    /// \brief Keeps the hand: one card per mulligan goes to the bottom of the library, in the order given, and turn 1 begins.
-    /// \param cardsToBottom The hand cards to put on the bottom (exactly as many as the mulligans taken).
+    /// \brief Keeps the hand: CardsToBottom cards go to the bottom of the library, in the order given, and turn 1 begins.
+    /// \param cardsToBottom The hand cards to put on the bottom (exactly CardsToBottom).
     /// \param onThePlay Whether you play first: on the play turn 1 skips the draw, on the draw it draws a card.
     /// \return The game in its first turn.
     public PlaytestState KeepHand(IEnumerable<int> cardsToBottom, bool onThePlay = true)
@@ -160,9 +163,9 @@ public sealed record PlaytestState
             throw new ArgumentException("Each card can go to the bottom only once.", nameof(cardsToBottom));
         }
 
-        if (bottom.Length != Mulligans)
+        if (bottom.Length != CardsToBottom)
         {
-            throw new ArgumentException($"Put exactly {Mulligans} card(s) on the bottom: one per mulligan.", nameof(cardsToBottom));
+            throw new ArgumentException($"Put exactly {CardsToBottom} card(s) on the bottom.", nameof(cardsToBottom));
         }
 
         var kept = (this with { Phase = PlaytestPhase.Playing, Turn = 1 }).MoveCards(bottom, PlaytestZone.Library, PlaytestPosition.Bottom);

@@ -71,7 +71,7 @@ public sealed class ScryLensCardsTests
     public async Task SuggestedIsAlwaysInTheSwitcherAndAsksOnlyWhenOpened()
     {
         var (harness, main, _) = await LockedSolRingAsync();
-        Assert.Same(main.Suggested, main.Sections[main.Sections.IndexOf(main.Notes) + 1]);
+        Assert.Same(main.Suggested, main.Sections[main.Sections.IndexOf(main.Info) + 1]);
         Assert.Empty(harness.ScryLens.Requests);
 
         main.SelectedSection = main.Suggested;
@@ -164,7 +164,7 @@ public sealed class ScryLensCardsTests
 
     private static Task RevisitAsync(MainWindowViewModel main)
     {
-        main.SelectedSection = main.Notes;
+        main.SelectedSection = main.Info;
         main.SelectedSection = main.Suggested;
         return main.Suggested.Update;
     }

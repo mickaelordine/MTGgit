@@ -220,14 +220,14 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(workingCopy);
         var current = DeckSnapshot.Of(workingCopy);
-        if (commit.Snapshot.EntriesOf(oracleId).Count > 0 && !commit.Snapshot.HasSameCardAs(current, oracleId))
+        if (commit.Snapshot.EntriesOf(oracleId).Count > 0 && !HasSameCard(commit.Snapshot, current, oracleId))
         {
             return commit;
         }
 
         // The initial commit has nothing before it, and a deck never loses its Commander card.
         return ParentOf(commit, history) is { } parent
-            && !parent.Snapshot.HasSameCardAs(current, oracleId)
+            && !HasSameCard(parent.Snapshot, current, oracleId)
             && (parent.Snapshot.EntriesOf(oracleId).Count > 0 || current.EntriesOf(oracleId).All(entry => entry.Zone != DeckZone.Commander))
                 ? parent
                 : null;
@@ -253,6 +253,10 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
         ArgumentNullException.ThrowIfNull(history);
         return _diff.ComputeDiff(ParentOf(commit, history)?.Snapshot ?? DeckSnapshot.FromEntries([]), commit.Snapshot);
     }
+
+    /// \brief Whether the diff sees no change of one card between two states (absent from both counts as the same).
+    private bool HasSameCard(DeckSnapshot left, DeckSnapshot right, string oracleId) =>
+        _diff.ComputeDiff(DeckSnapshot.FromEntries(left.EntriesOf(oracleId)), DeckSnapshot.FromEntries(right.EntriesOf(oracleId))).IsEmpty;
 
     private static DeckCommit? ParentOf(DeckCommit commit, IReadOnlyList<DeckCommit> history) =>
         history.FirstOrDefault(candidate => candidate.Id == commit.ParentId);

@@ -66,7 +66,7 @@ public sealed class SimilarCardsTests
         await harness.Session.CreateDeckAsync("Another", Cards.Krenko, null);
 
         Assert.DoesNotContain(main.Similar, main.Sections);
-        Assert.Equal(7, main.Sections.Count);
+        Assert.Equal(6, main.Sections.Count);
     }
 
     [Theory]

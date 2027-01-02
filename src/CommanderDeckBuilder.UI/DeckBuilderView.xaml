@@ -869,18 +869,6 @@
                                 </ScrollViewer>
                             </DataTemplate>
                             </local:SectionTemplateSelector.InfoTemplate>
-                            <local:SectionTemplateSelector.NotesTemplate>
-                            <DataTemplate>
-                                <!-- Notes: free text about the deck, saved as it is typed (not versioned). -->
-                                <DockPanel Margin="0,8,12,12">
-                                    <TextBlock DockPanel.Dock="Top" Text="Your notes about the deck: kept with it, never committed."
-                                               Foreground="{DynamicResource MutedForegroundBrush}" Margin="0,0,0,8" />
-                                    <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" AcceptsTab="True"
-                                             TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
-                                             SpellCheck.IsEnabled="False" />
-                                </DockPanel>
-                            </DataTemplate>
-                            </local:SectionTemplateSelector.NotesTemplate>
                             <local:SectionTemplateSelector.SimilarTemplate>
                             <DataTemplate>
                                 <!-- Similar: the effects of the chosen card as filters, then the similar cards, closest first. -->

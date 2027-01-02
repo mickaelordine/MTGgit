@@ -15,7 +15,7 @@ public sealed class NewCardHighlightTests
     private static readonly CardSearchResult Bolt = Cards.Card("Lightning Bolt", "R", "Instant");
 
     [Fact]
-    public void NewCardsMovedCardsAndChangedCopiesOrPrintingsAreChangedButTagsAloneAreNot()
+    public void NewCardsMovedCardsAndChangedCopiesAreChangedButPrintingsAndTagsAloneAreNot()
     {
         var deck = Deck.Create(new DeckCommander("Krenko, Mob Boss", ColorIdentity.Parse("R")));
         deck.AddCard("o-ring", "p-ring", DeckZone.Mainboard, oracleCard: SolRingCard);
@@ -28,13 +28,13 @@ public sealed class NewCardHighlightTests
 
         deck.IncrementCard("p-mountain");                                   // one more copy
         deck.MoveCard("p-shock", DeckZone.Sideboard);                       // moved
-        deck.ChangePrinting("p-ponder", "p-ponder-2");                      // another printing
+        deck.ChangePrinting("p-ponder", "p-ponder-2");                      // another printing only
         deck.AddTag("p-opt", "#Cantrip");                                   // a tag only
         deck.AddCard("o-bolt", "p-bolt", DeckZone.Considering, oracleCard: Spell("Lightning Bolt"));  // new card
 
         var changed = snapshot.ChangedEntriesIn(deck).Keys.Select(entry => entry.SelectedPrintingScryfallId).Order(StringComparer.Ordinal);
 
-        Assert.Equal(["p-bolt", "p-mountain", "p-ponder-2", "p-shock"], changed);
+        Assert.Equal(["p-bolt", "p-mountain", "p-shock"], changed);
     }
 
     [Fact]
