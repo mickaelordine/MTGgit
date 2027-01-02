@@ -9,14 +9,19 @@
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource WindowForegroundBrush}">
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
-        <!-- The changes in categories (added, removed, moved, changed tags), each one by zone; the rows come already in order. -->
-        <CollectionViewSource x:Key="GroupedChanges" Source="{Binding DiffRows}">
-            <CollectionViewSource.GroupDescriptions>
-                <PropertyGroupDescription PropertyName="Sign" />
-                <PropertyGroupDescription PropertyName="Zone" />
-            </CollectionViewSource.GroupDescriptions>
-        </CollectionViewSource>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/DiffList.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+            <!-- The changes in categories (added, removed, moved, changed tags), each one by zone; the rows come already in order. -->
+            <CollectionViewSource x:Key="GroupedChanges" Source="{Binding DiffRows}">
+                <CollectionViewSource.GroupDescriptions>
+                    <PropertyGroupDescription PropertyName="Sign" />
+                    <PropertyGroupDescription PropertyName="Zone" />
+                </CollectionViewSource.GroupDescriptions>
+            </CollectionViewSource>
+        </ResourceDictionary>
     </UserControl.Resources>
     <Grid Margin="16">
         <Grid.ColumnDefinitions>
@@ -32,7 +37,7 @@
                 <ContextMenu>
                     <MenuItem Header="Checkout / Restore to Working Copy"
                               Command="{Binding RestoreToWorkingCopyCommand}" CommandParameter="{Binding SelectedRow}" />
-                    <MenuItem Header="Reset 'main' to this Commit (Hard)"
+                    <MenuItem Header="{Binding HardResetText}"
                               Command="{Binding HardResetCommand}" CommandParameter="{Binding SelectedRow}" />
                     <Separator />
                     <MenuItem Header="Delete Commit…"
@@ -95,7 +100,7 @@
                         <Border Grid.Column="1" Margin="4,0,8,0" Padding="6,1" CornerRadius="3" VerticalAlignment="Center"
                                 Background="{DynamicResource ThemeAccentBrush}"
                                 Visibility="{Binding IsHead, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="main" FontWeight="Bold" Foreground="{DynamicResource WindowBackgroundBrush}" />
+                            <TextBlock Text="{Binding DataContext.BranchName, RelativeSource={RelativeSource AncestorType=local:HistoryView}}" FontWeight="Bold" Foreground="{DynamicResource WindowBackgroundBrush}" />
                         </Border>
                         <TextBlock Grid.Column="2" Text="{Binding Message}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                             <TextBlock.Style>
@@ -149,48 +154,9 @@
                      IsSynchronizedWithCurrentItem="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
                 <ListBox.GroupStyle>
                     <!-- Category, in its color, with the number of changes. -->
-                    <GroupStyle>
-                        <GroupStyle.HeaderTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal" Margin="0,10,0,2">
-                                    <TextBlock FontSize="17" FontWeight="Bold">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Name}" Value="Added">
-                                                        <Setter Property="Foreground" Value="{DynamicResource AddedBrush}" />
-                                                        <Setter Property="Text" Value="Added +" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Name}" Value="Removed">
-                                                        <Setter Property="Foreground" Value="{DynamicResource ViolationBrush}" />
-                                                        <Setter Property="Text" Value="Removed −" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Name}" Value="Moved">
-                                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
-                                                        <Setter Property="Text" Value="Moved →" />
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Name}" Value="Changed">
-                                                        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-                                                        <Setter Property="Text" Value="Changed ~" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding ItemCount, StringFormat=({0})}" Margin="8,0,0,0" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource MutedForegroundBrush}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </GroupStyle.HeaderTemplate>
-                    </GroupStyle>
+                    <GroupStyle HeaderTemplate="{StaticResource DiffCategoryHeader}" />
                     <!-- Zone. -->
-                    <GroupStyle>
-                        <GroupStyle.HeaderTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,4,0,2" Foreground="{DynamicResource MutedForegroundBrush}" />
-                            </DataTemplate>
-                        </GroupStyle.HeaderTemplate>
-                    </GroupStyle>
+                    <GroupStyle HeaderTemplate="{StaticResource DiffZoneHeader}" />
                 </ListBox.GroupStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate DataType="{x:Type local:DiffRowViewModel}">

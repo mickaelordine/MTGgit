@@ -69,24 +69,31 @@ public sealed partial class HomeViewModel : ObservableObject
     /// \param session The session a chosen or created deck is opened in.
     /// \param dialogs Opens the dialogs (new deck, folder name, folder choice).
     /// \param createNewDeck Creates a fresh dialog view model for each new deck.
+    /// \param backup The library backup dialog.
     public HomeViewModel(
         IDeckRepository decks,
         DeckSession session,
         IDialogService dialogs,
         Func<NewDeckViewModel> createNewDeck,
-        Func<ImportDeckViewModel> createImportDeck)
+        Func<ImportDeckViewModel> createImportDeck,
+        LibraryBackupViewModel backup)
     {
         ArgumentNullException.ThrowIfNull(decks);
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(createNewDeck);
         ArgumentNullException.ThrowIfNull(createImportDeck);
+        ArgumentNullException.ThrowIfNull(backup);
+        Backup = backup;
         _decks = decks;
         _session = session;
         _dialogs = dialogs;
         _createNewDeck = createNewDeck;
         _createImportDeck = createImportDeck;
     }
+
+    /// \brief Gets the library backup (its dialog, and the failure of an automatic one).
+    public LibraryBackupViewModel Backup { get; }
 
     /// \brief Raised after a deck was opened or created in the session (the shell shows the builder).
     public event EventHandler? DeckOpened;
@@ -225,6 +232,17 @@ public sealed partial class HomeViewModel : ObservableObject
         {
             DeckOpened?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    /// \brief Shows the library backup dialog, then reloads the library (it may have been restored).
+    [RelayCommand]
+    private async Task ShowBackupAsync()
+    {
+        await _session.PendingSave; // the deck just closed may still be being saved
+        await Backup.LoadAsync();
+        _dialogs.ShowBackup(Backup);
+        Refresh();
+        await Loading;
     }
 
     [RelayCommand]

@@ -14,6 +14,7 @@ public sealed class InWindowDialogTests
     public static TheoryData<string> DialogViews => new()
     {
         "ChooseFolderView", "ConfirmView", "ExportDeckView", "HistoryView", "ImportDeckView", "NewDeckView", "PrintingSelectorView", "TextPromptView",
+        "BranchesView", "MergeView", "LibraryBackupView",
     };
 
     [Fact]
@@ -94,6 +95,7 @@ public sealed class InWindowDialogTests
             [
                 new ChooseFolderView([]), new ConfirmView("Sure?"), new ExportDeckView(), new HistoryView(), new ImportDeckView(),
                 new NewDeckView(), new PrintingSelectorView(), new TextPromptView("text"),
+                new BranchesView(), new MergeView(), new LibraryBackupView(),
             ];
 
             Assert.All(views, view => Assert.NotNull(view.Content));

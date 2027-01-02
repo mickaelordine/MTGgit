@@ -1,0 +1,37 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The headers of a list of changes (History, Branches): the category in its color with the number of changes, then the zone. -->
+    <DataTemplate x:Key="DiffCategoryHeader">
+        <StackPanel Orientation="Horizontal" Margin="0,10,0,2">
+            <TextBlock FontSize="17" FontWeight="Bold">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Name}" Value="Added">
+                                <Setter Property="Foreground" Value="{DynamicResource AddedBrush}" />
+                                <Setter Property="Text" Value="Added +" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Name}" Value="Removed">
+                                <Setter Property="Foreground" Value="{DynamicResource ViolationBrush}" />
+                                <Setter Property="Text" Value="Removed −" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Name}" Value="Moved">
+                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                <Setter Property="Text" Value="Moved →" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Name}" Value="Changed">
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Text" Value="Changed ~" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <TextBlock Text="{Binding ItemCount, StringFormat=({0})}" Margin="8,0,0,0" VerticalAlignment="Center"
+                       Foreground="{DynamicResource MutedForegroundBrush}" />
+        </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="DiffZoneHeader">
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,4,0,2" Foreground="{DynamicResource MutedForegroundBrush}" />
+    </DataTemplate>
+</ResourceDictionary>

@@ -1,0 +1,32 @@
+<UserControl x:Class="CommanderDeckBuilder.UI.LibraryBackupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=local:LibraryBackupViewModel}"
+             Width="560"
+             Background="{DynamicResource WindowBackgroundBrush}"
+             Foreground="{DynamicResource WindowForegroundBrush}">
+    <StackPanel Margin="16">
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}"
+                   Text="A backup holds every deck with its history, the folders, the favorites and the tags, in one file. The card database is not in it: it is downloaded again." />
+        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+            <Button Content="Export the whole library…" Padding="14,6" Command="{Binding ExportCommand}" />
+            <Button Content="Restore…" Padding="14,6" Margin="8,0,0,0" Command="{Binding RestoreCommand}"
+                    ToolTip="Replace the library with a backup (a copy of the current one is kept)" />
+        </StackPanel>
+        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource AddedBrush}" />
+        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource ViolationBrush}" />
+        <TextBlock Text="Automatic backup" FontSize="16" FontWeight="SemiBold" Margin="0,12,0,4" />
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource MutedForegroundBrush}"
+                   Text="One copy a day, made when the app starts; the newest ten are kept. Choose a folder that is synchronized (OneDrive, Dropbox…) to have your decks elsewhere too." />
+        <TextBlock Text="{Binding AutomaticText}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0" />
+        <TextBlock Text="{Binding AutomaticError}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource ViolationBrush}" />
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Choose the folder…" Padding="14,6" Command="{Binding ChooseFolderCommand}" />
+            <Button Content="Turn off" Padding="14,6" Margin="8,0,0,0" Command="{Binding TurnOffCommand}" IsEnabled="{Binding IsAutomatic}" />
+        </StackPanel>
+        <Button Content="Close" Command="{x:Static local:DialogCommands.Cancel}" HorizontalAlignment="Right" Padding="14,4" Margin="0,16,0,0" />
+    </StackPanel>
+</UserControl>

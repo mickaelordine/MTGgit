@@ -34,11 +34,17 @@ The core differentiator of this application is a **local, Git-inspired Version H
    - The application's color palette (Primary, Secondary, Accent, Header Gradients) dynamically adapts to the active Commander's Color Identity across all 32 possible MTG color combinations.
 9. **Git-Like Local Version Control (SourceTree-Style)**
    - Every deck initializes with a local `main` branch.
+   - **Branches:** variants of a deck ("budget", "more aggressive") can be created, switched, compared, merged (three-way, card by card, with a choice for the cards changed on both sides) and deleted. Each branch keeps its own working copy, so switching never loses uncommitted changes.
    - **Live Working Tree Diff:** Any modification to a deck (adding/removing cards, changing quantities, moving between `Mainboard`/`Sideboard`/`Considering`, or editing `#Tags`) computes a real-time diff against the `HEAD` commit. Switching a printing is saved with the deck but is not a change to commit.
    - **Commit Workflow:** When `HasUncommittedChanges == true`, the **Commit** button lights up. Committing requires a **mandatory, non-empty commit message** and saves an immutable snapshot in SQLite.
-   - **SourceTree History View:** Displays the linear commit graph along the `main` branch. Users can select any historical commit to inspect:
+   - **SourceTree History View:** Displays the linear commit graph along the current branch. Users can select any historical commit to inspect:
      - The changes introduced in that specific commit (`Parent -> Commit`).
      - The cumulative diff between that commit and the current active deck (`Selected Commit -> Working Copy`).
+
+10. **Deck Legality**
+   - The deck header tells whether the deck can be played (100 cards, no banned card, color identity, copy limit) or what is wrong, with the card names.
+11. **Library Backup**
+   - The whole library (decks, history, folders, tags) exports to one `.mtggit` file and restores from it; an optional daily copy goes to a folder of choice.
 
 ---
 

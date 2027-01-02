@@ -165,6 +165,13 @@ public sealed class SqliteDatabaseInitializer
             CREATE TABLE IF NOT EXISTS OracleTags (TagNumber INTEGER NOT NULL PRIMARY KEY, TagId TEXT NOT NULL, Slug TEXT NOT NULL, ParentIds TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS CardOracleTags (OracleId TEXT NOT NULL, TagNumber INTEGER NOT NULL, PRIMARY KEY (OracleId, TagNumber)) WITHOUT ROWID;
             """),
+        // Deck branches: the one each deck is on (no row: main), the working copy of the others, the commits merged by
+        // the merge commits.
+        new(6, """
+            CREATE TABLE IF NOT EXISTS DeckCurrentBranches (DeckId TEXT NOT NULL PRIMARY KEY, BranchName TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS DeckBranchDrafts (DeckId TEXT NOT NULL, BranchName TEXT NOT NULL, SnapshotJson TEXT NOT NULL, PRIMARY KEY (DeckId, BranchName));
+            CREATE TABLE IF NOT EXISTS DeckMerges (CommitId TEXT NOT NULL PRIMARY KEY, MergedCommitId TEXT NOT NULL);
+            """),
     ];
 
     private readonly LocalStoragePaths _paths;

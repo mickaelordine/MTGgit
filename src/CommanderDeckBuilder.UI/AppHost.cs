@@ -39,6 +39,7 @@ public static class AppHost
         services.AddSingleton<IDeckHistoryStore, SqliteDeckHistoryStore>();
         services.AddSingleton<IDeckDiffService, DeckDiffService>();
         services.AddSingleton<IDeckVersionControlService, DeckVersionControlService>();
+        services.AddSingleton<IDeckBranchService, DeckBranchService>();
         services.AddSingleton<DeckSession>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<CardPreviewViewModel>();
@@ -56,6 +57,7 @@ public static class AppHost
         services.AddSingleton<IDeckCardCatalog, SqliteDeckCardCatalog>();
         services.AddSingleton<IDeckTokenCatalog, SqliteDeckTokenCatalog>();
         services.AddSingleton<ICardManaCostSource, SqliteCardManaCostSource>();
+        services.AddSingleton<ICardLegalitySource, SqliteCardLegalitySource>();
         services.AddSingleton<DeckInfoViewModel>();
         services.AddSingleton<ICardSimilarityService, CardSimilarityService>();
         services.AddSingleton<SimilarCardsViewModel>();
@@ -77,6 +79,10 @@ public static class AppHost
         services.AddSingleton<Func<BulkEditViewModel>>(provider => provider.GetRequiredService<BulkEditViewModel>);
         services.AddTransient<HistoryViewModel>();
         services.AddSingleton<Func<HistoryViewModel>>(provider => provider.GetRequiredService<HistoryViewModel>);
+        services.AddTransient<BranchesViewModel>();
+        services.AddSingleton<Func<BranchesViewModel>>(provider => provider.GetRequiredService<BranchesViewModel>);
+        services.AddSingleton<ILibraryBackup, SqliteLibraryBackup>();
+        services.AddSingleton<LibraryBackupViewModel>();
         services.AddSingleton<HomeViewModel>();
         services.AddSingleton<IPlaytestSeedSource, RandomPlaytestSeedSource>();
         services.AddSingleton<PlaytestViewModel>();

@@ -131,14 +131,16 @@ public sealed class DeckVersionControlServiceTests
     }
 }
 
-/// \brief History store in memory: commits per deck and the HEAD of main.
+/// \brief History store in memory: commits and branches per deck.
 internal sealed class InMemoryDeckHistoryStore : IDeckHistoryStore
 {
     private readonly List<DeckCommit> _commits = [];
-    private readonly Dictionary<Guid, string> _heads = [];
+    private readonly Dictionary<(Guid Deck, string Branch), string> _heads = [];
+    private readonly Dictionary<(Guid Deck, string Branch), DeckSnapshot> _drafts = [];
+    private readonly Dictionary<Guid, string> _current = [];
 
     public Task<DeckCommit?> GetHeadAsync(Guid deckId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_heads.TryGetValue(deckId, out var head) ? Find(deckId, head) : null);
+        Task.FromResult(_heads.TryGetValue((deckId, CurrentOf(deckId)), out var head) ? Find(deckId, head) : null);
 
     public Task<DeckCommit?> GetAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Find(deckId, commitId));
@@ -157,36 +159,71 @@ internal sealed class InMemoryDeckHistoryStore : IDeckHistoryStore
     public Task AppendAsync(DeckCommit commit, CancellationToken cancellationToken = default)
     {
         _commits.Add(commit);
-        _heads[commit.DeckId] = commit.Id;
+        _heads[(commit.DeckId, commit.Branch)] = commit.Id;
         return Task.CompletedTask;
     }
 
-    public async Task ResetHeadAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default)
+    public Task ResetHeadAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default)
     {
-        foreach (var newer in (await ListAsync(deckId, cancellationToken)).TakeWhile(commit => commit.Id != commitId))
-        {
-            _commits.Remove(newer);
-        }
-
-        _heads[deckId] = commitId;
+        _heads[(deckId, CurrentOf(deckId))] = commitId;
+        DeleteUnreachable(deckId);
+        return Task.CompletedTask;
     }
 
     public async Task DeleteAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default)
     {
         var history = await ListAsync(deckId, cancellationToken);
         var commit = history.FirstOrDefault(candidate => candidate.Id == commitId)
-            ?? throw new InvalidOperationException("The commit is not in the history of main.");
-        if (history.FirstOrDefault(candidate => candidate.ParentId == commitId) is { } child)
+            ?? throw new InvalidOperationException("The commit is not in the history of this branch.");
+        foreach (var child in _commits.Where(candidate => candidate.ParentId == commitId).ToArray())
         {
             _commits[_commits.IndexOf(child)] = child with { ParentId = commit.ParentId };
         }
 
-        if (_heads[deckId] == commitId && commit.ParentId is not null)
+        foreach (var branch in _heads.Where(head => head.Value == commitId && commit.ParentId is not null).Select(head => head.Key).ToArray())
         {
-            _heads[deckId] = commit.ParentId;
+            _heads[branch] = commit.ParentId!;
         }
 
         _commits.Remove(commit);
+    }
+
+    public Task<IReadOnlyList<DeckCommit>> ListAllAsync(Guid deckId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DeckCommit>>(_commits.Where(commit => commit.DeckId == deckId).ToArray());
+
+    public Task<string> GetCurrentBranchAsync(Guid deckId, CancellationToken cancellationToken = default) => Task.FromResult(CurrentOf(deckId));
+
+    public Task<IReadOnlyList<DeckBranchHead>> ListBranchesAsync(Guid deckId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<DeckBranchHead>>(_heads.Where(head => head.Key.Deck == deckId).Select(head => new DeckBranchHead(head.Key.Branch, head.Value, _drafts.GetValueOrDefault(head.Key))).ToArray());
+
+    public Task CreateBranchAsync(Guid deckId, string name, string headCommitId, DeckSnapshot leftWorkingCopy, CancellationToken cancellationToken = default)
+    {
+        _heads[(deckId, name)] = headCommitId;
+        return SwitchBranchAsync(deckId, name, leftWorkingCopy, cancellationToken);
+    }
+
+    public Task<DeckSnapshot?> SwitchBranchAsync(Guid deckId, string name, DeckSnapshot leftWorkingCopy, CancellationToken cancellationToken = default)
+    {
+        _drafts[(deckId, CurrentOf(deckId))] = leftWorkingCopy;
+        _current[deckId] = name;
+        return Task.FromResult(_drafts.GetValueOrDefault((deckId, name)));
+    }
+
+    public Task DeleteBranchAsync(Guid deckId, string name, CancellationToken cancellationToken = default)
+    {
+        _heads.Remove((deckId, name));
+        _drafts.Remove((deckId, name));
+        DeleteUnreachable(deckId);
+        return Task.CompletedTask;
+    }
+
+    private string CurrentOf(Guid deckId) => _current.GetValueOrDefault(deckId, DeckVersionControlService.MainBranch);
+
+    private void DeleteUnreachable(Guid deckId)
+    {
+        var graph = new CommitGraph(_commits.Where(commit => commit.DeckId == deckId));
+        var kept = _heads.Where(head => head.Key.Deck == deckId).SelectMany(head => graph.ReachableFrom(head.Value)).ToHashSet();
+        _commits.RemoveAll(commit => commit.DeckId == deckId && !kept.Contains(commit.Id));
     }
 
     private DeckCommit? Find(Guid deckId, string commitId) =>

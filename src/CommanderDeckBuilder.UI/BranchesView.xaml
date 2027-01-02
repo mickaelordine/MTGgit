@@ -1,0 +1,87 @@
+<UserControl x:Class="CommanderDeckBuilder.UI.BranchesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:local="clr-namespace:CommanderDeckBuilder.UI"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance Type=local:BranchesViewModel}"
+             Height="600" Width="940"
+             Background="{DynamicResource WindowBackgroundBrush}"
+             Foreground="{DynamicResource WindowForegroundBrush}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/DiffList.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+            <CollectionViewSource x:Key="GroupedChanges" Source="{Binding DiffRows}">
+                <CollectionViewSource.GroupDescriptions>
+                    <PropertyGroupDescription PropertyName="Sign" />
+                    <PropertyGroupDescription PropertyName="Zone" />
+                </CollectionViewSource.GroupDescriptions>
+            </CollectionViewSource>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="3*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- The branches: main first, a badge on the current one. -->
+        <DockPanel Grid.Column="0">
+            <Button DockPanel.Dock="Top" Content="+ New branch…" Padding="14,6" Margin="0,0,0,8" HorizontalAlignment="Left"
+                    ToolTip="Try a variant of the deck: it starts from the deck as it is now, uncommitted changes included"
+                    Command="{Binding CreateCommand}" />
+            <ListBox ItemsSource="{Binding Branches}" SelectedItem="{Binding SelectedBranch}" HorizontalContentAlignment="Stretch"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:BranchRow}">
+                        <StackPanel Margin="0,4">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" Padding="6,1" CornerRadius="3" Background="{DynamicResource ThemeAccentBrush}"
+                                        Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="current" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource WindowBackgroundBrush}" />
+                                </Border>
+                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding Summary}" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}"
+                                       Foreground="{DynamicResource MutedForegroundBrush}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- The selected branch: actions and how it differs from the open deck. -->
+        <DockPanel Grid.Column="2">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                <Button Content="Switch to it" Padding="14,6" ToolTipService.ShowOnDisabled="True" Command="{Binding SwitchCommand}"
+                        ToolTip="Work on this branch. Uncommitted changes stay on the branch you leave." />
+                <Button Content="{Binding MergeText}" Padding="14,6" Margin="8,0,0,0" ToolTipService.ShowOnDisabled="True" Command="{Binding MergeCommand}"
+                        ToolTip="Bring the commits of this branch into the one you are on. Off when it has none to bring." />
+                <Button Content="Delete…" Padding="14,6" Margin="8,0,0,0" ToolTipService.ShowOnDisabled="True" Command="{Binding DeleteCommand}"
+                        ToolTip="Delete this branch. Not for main nor for the branch you are on." />
+            </StackPanel>
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Error}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,6,0,0"
+                       Foreground="{DynamicResource ViolationBrush}" />
+            <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource AddedBrush}" />
+            <TextBlock DockPanel.Dock="Top" Text="{Binding CompareText}" TextWrapping="Wrap" Margin="0,4,0,8"
+                       Foreground="{DynamicResource MutedForegroundBrush}" />
+            <Button DockPanel.Dock="Bottom" Content="Close" Command="{x:Static local:DialogCommands.Cancel}" HorizontalAlignment="Right" Padding="14,4" Margin="0,12,0,0" />
+            <ListBox ItemsSource="{Binding Source={StaticResource GroupedChanges}}" IsSynchronizedWithCurrentItem="False"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                <ListBox.GroupStyle>
+                    <GroupStyle HeaderTemplate="{StaticResource DiffCategoryHeader}" />
+                    <GroupStyle HeaderTemplate="{StaticResource DiffZoneHeader}" />
+                </ListBox.GroupStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:DiffRowViewModel}">
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Grid>
+</UserControl>

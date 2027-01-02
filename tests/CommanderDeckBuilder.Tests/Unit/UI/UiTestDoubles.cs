@@ -235,6 +235,33 @@ internal sealed class FakeDialogService : IDialogService
     public Func<string, string, bool> OnConfirm { get; set; } = (_, _) => false;
 
     public bool Confirm(string title, string message) => OnConfirm(title, message);
+
+    public Action<BranchesViewModel> OnBranches { get; set; } = _ => { };
+
+    public void ShowBranches(BranchesViewModel branches) => OnBranches(branches);
+
+    public Func<MergeViewModel, bool> OnMerge { get; set; } = _ => false;
+
+    public bool ShowMerge(MergeViewModel merge) => OnMerge(merge);
+
+    public Action<LibraryBackupViewModel> OnBackup { get; set; } = _ => { };
+
+    public void ShowBackup(LibraryBackupViewModel backup) => OnBackup(backup);
+
+    /// \brief The file or folder the user picks, or null to cancel.
+    public string? PickedPath { get; set; }
+
+    public string? SuggestedName { get; private set; }
+
+    public string? AskSaveBackup(string suggestedName)
+    {
+        SuggestedName = suggestedName;
+        return PickedPath;
+    }
+
+    public string? AskOpenBackup() => PickedPath;
+
+    public string? AskDirectory(string title, string? current) => PickedPath;
 }
 
 /// \brief Browser fake: remembers the opened addresses.
@@ -295,7 +322,7 @@ internal sealed class UiHarness
     public UiHarness()
     {
         VersionControl = new DeckVersionControlService(History, new DeckDiffService(), Time);
-        Session = new DeckSession(Theme, Decks, Printings, VersionControl);
+        Session = new DeckSession(Theme, Decks, Printings, VersionControl, new DeckBranchService(History, new DeckDiffService(), Time));
     }
 
     public FakeDialogService Dialogs { get; } = new();
@@ -304,7 +331,16 @@ internal sealed class UiHarness
         new(Session, new CardPreviewViewModel(ImageCache, Printings), CreateCardSearch(), CreateZones(),
             new TagEditorViewModel(Session, new TagSuggestionService(), TagUsages, Decks, Time), Dialogs, CreateExportDeck, CreateHistory, CreateBulkEdit, Printings,
             new DeckLinksViewModel(Session, new DeckExportService(Printings), Clipboard, Browser), new DeckInfoViewModel(Session, ManaCosts),
-            new SimilarCardsViewModel(Session, Similarity, Printings), new ScryLensCardsViewModel(Session, ScryLens, Printings), new SuggestedCardsViewModel(Session, ScryLens, Printings), new DeckAnalysisViewModel(Session, ScryLens, Printings, Browser));
+            new SimilarCardsViewModel(Session, Similarity, Printings), new ScryLensCardsViewModel(Session, ScryLens, Printings), new SuggestedCardsViewModel(Session, ScryLens, Printings), new DeckAnalysisViewModel(Session, ScryLens, Printings, Browser),
+            CreateBranches, Legality);
+
+    public FakeLegalitySource Legality { get; } = new();
+
+    public BranchesViewModel CreateBranches() => new(Session, Dialogs);
+
+    public FakeLibraryBackup Backup { get; } = new();
+
+    public LibraryBackupViewModel CreateBackup() => new(Backup, Dialogs, new TagColorBook(TagColors), Time);
 
     public FakeScryLensService ScryLens { get; } = new();
 
@@ -328,7 +364,7 @@ internal sealed class UiHarness
 
     public ShellViewModel CreateShell(bool start = true)
     {
-        var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck, () => ImportDeckDialog ?? CreateImportDeck()), CreateMainViewModel(), Session,
+        var shell = new ShellViewModel(new HomeViewModel(Decks, Session, Dialogs, CreateNewDeck, () => ImportDeckDialog ?? CreateImportDeck(), CreateBackup()), CreateMainViewModel(), Session,
             new SettingsViewModel(new NoBaseTheme()), new CatalogSyncViewModel(new IdleSync()), CreatePlaytest(),
             new AppUpdateViewModel(new FakeAppUpdateService()), CreateHiddenGems(),
             new WhatsNewViewModel(new FakeReleaseNotesSource([]), new FakeWhatsNewStore(), new FakeAppUpdateService()));
@@ -637,6 +673,57 @@ internal sealed class FakeManaCostSource : ICardManaCostSource
 
     public Task<IReadOnlyDictionary<string, string>> GetProducedManaAsync(IReadOnlyCollection<string> oracleIds, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyDictionary<string, string>>(oracleIds.Where(Produced.ContainsKey).ToDictionary(id => id, id => Produced[id]));
+}
+
+/// \brief Bans given by the test.
+internal sealed class FakeLegalitySource : ICardLegalitySource
+{
+    public Dictionary<string, CardBan> Bans { get; } = new(StringComparer.Ordinal);
+
+    public bool Fails { get; set; }
+
+    public Task<IReadOnlyDictionary<string, CardBan>> GetBansAsync(IReadOnlyCollection<string> oracleIds, CancellationToken cancellationToken = default) =>
+        Fails
+            ? Task.FromException<IReadOnlyDictionary<string, CardBan>>(new System.IO.IOException("disk"))
+            : Task.FromResult<IReadOnlyDictionary<string, CardBan>>(Bans);
+}
+
+/// \brief Library backup fake: records what was asked.
+internal sealed class FakeLibraryBackup : ILibraryBackup
+{
+    public List<string> Calls { get; } = [];
+
+    public string? Folder { get; set; }
+
+    public Exception? Failure { get; set; }
+
+    public Task ExportAsync(string file, CancellationToken cancellationToken = default) => Record("export " + file);
+
+    public async Task<LibraryRestored> RestoreAsync(string file, CancellationToken cancellationToken = default)
+    {
+        await Record("restore " + file);
+        return new LibraryRestored(3, "previous.mtggit");
+    }
+
+    public Task<string?> GetAutomaticFolderAsync(CancellationToken cancellationToken = default) => Task.FromResult(Folder);
+
+    public Task SetAutomaticFolderAsync(string? folder, CancellationToken cancellationToken = default)
+    {
+        Folder = folder;
+        return Task.CompletedTask;
+    }
+
+    public async Task<string?> RunAutomaticAsync(CancellationToken cancellationToken = default)
+    {
+        await Record("automatic");
+        return null;
+    }
+
+    private Task Record(string call)
+    {
+        Calls.Add(call);
+        return Failure is null ? Task.CompletedTask : Task.FromException(Failure);
+    }
 }
 
 /// \brief Similar cards given by the test, recording what was asked.

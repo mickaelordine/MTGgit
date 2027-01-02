@@ -43,14 +43,20 @@ public sealed class DeckValidationService
             .ToArray();
     }
 
-    private static bool HasCopyLimitViolation(
-        DeckCardEntry entry,
-        Deck deck)
-    {
-        var combinedQuantity = deck.Entries
+    private static bool HasCopyLimitViolation(DeckCardEntry entry, Deck deck) =>
+        ExceedsCopyLimit(entry, deck.Entries
             .Where(candidate => candidate.OracleId.Equals(entry.OracleId, StringComparison.Ordinal))
-            .Sum(candidate => candidate.Quantity);
+            .Sum(candidate => candidate.Quantity));
 
+    /// <summary>
+    /// Whether a number of copies of a card breaks the Commander copy limit.
+    /// </summary>
+    /// <param name="entry">The card.</param>
+    /// <param name="combinedQuantity">Its copies, all printings together.</param>
+    /// <returns><see langword="true"/> when there are too many copies.</returns>
+    public static bool ExceedsCopyLimit(DeckCardEntry entry, int combinedQuantity)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
         if (combinedQuantity <= 1)
         {
             return false;

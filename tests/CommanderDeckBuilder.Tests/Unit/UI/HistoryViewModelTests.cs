@@ -65,7 +65,7 @@ public sealed class HistoryViewModelTests
         var window = Xaml("HistoryView.xaml");
 
         Assert.Contains(window.Descendants(Presentation + "Ellipse"), ellipse => (string?)ellipse.Attribute("StrokeDashArray") is not null);
-        Assert.Contains(window.Descendants(Presentation + "TextBlock"), text => (string?)text.Attribute("Text") == "main");
+        Assert.Contains(window.Descendants(Presentation + "TextBlock"), text => ((string?)text.Attribute("Text"))?.Contains("BranchName") == true);
         Assert.Contains(window.Descendants(), element => ((string?)element.Attribute("Visibility"))?.Contains("IsHead") == true);
     }
 
@@ -232,14 +232,14 @@ public sealed class HistoryViewModelTests
         var view = Xaml("HistoryView.xaml");
 
         Assert.Equal(["Sign", "Zone"], view.Descendants(Presentation + "PropertyGroupDescription").Select(group => (string?)group.Attribute("PropertyName")));
-        var titles = view.Descendants(Presentation + "Setter").Where(setter => (string?)setter.Attribute("Property") == "Text").Select(setter => (string?)setter.Attribute("Value"));
+        var titles = Xaml("Themes/DiffList.xaml").Descendants(Presentation + "Setter").Where(setter => (string?)setter.Attribute("Property") == "Text").Select(setter => (string?)setter.Attribute("Value"));
         Assert.Equal(["Added +", "Removed −", "Moved →", "Changed ~"], titles);
     }
 
     [Fact]
     public void TheDiffSignsUseThemeColors()
     {
-        var window = Xaml("HistoryView.xaml");
+        var window = Xaml("Themes/DiffList.xaml");
         var setters = window.Descendants(Presentation + "DataTrigger").Select(trigger => (
             Value: (string?)trigger.Attribute("Value"),
             Brush: (string?)trigger.Descendants(Presentation + "Setter").First().Attribute("Value")));
@@ -366,7 +366,7 @@ public sealed class HistoryViewModelTests
             .Select(item => ((string?)item.Attribute("Header"), (string?)item.Attribute("Command"))).ToArray();
 
         Assert.Contains(("Checkout / Restore to Working Copy", "{Binding RestoreToWorkingCopyCommand}"), items);
-        Assert.Contains(("Reset 'main' to this Commit (Hard)", "{Binding HardResetCommand}"), items);
+        Assert.Contains(("{Binding HardResetText}", "{Binding HardResetCommand}"), items);
     }
 
     // ---- Slice 4: restore / discard a single card ----

@@ -203,6 +203,11 @@
                 <Button DockPanel.Dock="Right" Content="History…" Command="{Binding Builder.ShowHistoryCommand}"
                         Padding="14,6" Margin="8,0,0,0"
                         Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}" />
+                <Button DockPanel.Dock="Right" Command="{Binding Builder.ShowBranchesCommand}" Padding="14,6" Margin="8,0,0,0" MaxWidth="220"
+                        ToolTip="Branches: try a variant of the deck, compare it and merge it back"
+                        Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding Builder.CurrentBranch, StringFormat='⎇ {0}'}" TextTrimming="CharacterEllipsis" />
+                </Button>
                 <Button DockPanel.Dock="Right" Content="Commit" Command="{Binding Builder.CommitCommand}"
                         FontWeight="Bold" Padding="22,6" ToolTipService.ShowOnDisabled="True"
                         Visibility="{Binding IsBuilderShown, Converter={StaticResource BoolToVisibility}}">

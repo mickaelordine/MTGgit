@@ -11,6 +11,7 @@ public sealed class DeckSession
     private readonly IDeckRepository _decks;
     private readonly IPrintingService _printings;
     private readonly IDeckVersionControlService _versionControl;
+    private readonly IDeckBranchService _branches;
     private readonly SemaphoreSlim _saveLock = new(1, 1);
 
     /// \brief Creates a session with no open deck and applies the Colorless theme.
@@ -18,16 +19,19 @@ public sealed class DeckSession
     /// \param decks The deck library every change is saved to.
     /// \param printings The printing catalog (a new deck lists its Commanders with their newest printing).
     /// \param versionControl The deck history (initial commit, HEAD, commits).
-    public DeckSession(IColorIdentityThemeService theme, IDeckRepository decks, IPrintingService printings, IDeckVersionControlService versionControl)
+    /// \param branches The branches of the decks.
+    public DeckSession(IColorIdentityThemeService theme, IDeckRepository decks, IPrintingService printings, IDeckVersionControlService versionControl, IDeckBranchService branches)
     {
         ArgumentNullException.ThrowIfNull(theme);
         ArgumentNullException.ThrowIfNull(decks);
         ArgumentNullException.ThrowIfNull(printings);
         ArgumentNullException.ThrowIfNull(versionControl);
+        ArgumentNullException.ThrowIfNull(branches);
         _theme = theme;
         _decks = decks;
         _printings = printings;
         _versionControl = versionControl;
+        _branches = branches;
         _theme.Apply(EffectiveColorIdentity);
     }
 
@@ -49,8 +53,11 @@ public sealed class DeckSession
     /// \brief Gets the open deck's wins and losses at your table.
     public GameRecord Record { get; private set; }
 
-    /// \brief Gets the HEAD commit of the open deck's main branch, or null when no deck is open.
+    /// \brief Gets the HEAD commit of the open deck's current branch, or null when no deck is open.
     public DeckCommit? Head { get; private set; }
+
+    /// \brief Gets the branch the open deck is on, or null when no deck is open.
+    public string? CurrentBranch { get; private set; }
 
     /// \brief Gets whether the open deck differs from HEAD (a change undone by hand is no change).
     public bool HasUncommittedChanges { get; private set; }
@@ -140,6 +147,43 @@ public sealed class DeckSession
     public DeckCommit? RestoreSourceOf(DeckCommit commit, IReadOnlyList<DeckCommit> history, string oracleId) =>
         Deck is { } deck ? _versionControl.RestoreSourceOf(commit, history, deck, oracleId) : null;
 
+    /// \brief Lists the branches of the open deck, main first (empty when no deck is open).
+    public async Task<IReadOnlyList<DeckBranch>> ListBranchesAsync() =>
+        DeckId is { } id ? await _branches.ListAsync(id) : [];
+
+    /// \brief Computes what changes going from the open deck to the last commit of a branch.
+    public DeckDiffResult CompareWithBranch(DeckBranch branch) => _branches.Compare(RequireDeck(), branch);
+
+    /// \brief Creates a branch from the open deck, uncommitted changes included, and moves onto it.
+    public async Task CreateBranchAsync(string name)
+    {
+        CurrentBranch = await _branches.CreateAsync(DeckId!.Value, RequireDeck(), name);
+        NotifyAndSave();
+    }
+
+    /// \brief Moves the open deck onto another branch; the uncommitted changes wait on the branch left.
+    public async Task SwitchBranchAsync(string name)
+    {
+        Head = await _branches.SwitchAsync(DeckId!.Value, RequireDeck(), name);
+        CurrentBranch = name;
+        NotifyAndSave();
+    }
+
+    /// \brief Deletes a branch the open deck is not on.
+    public Task DeleteBranchAsync(string name) => _branches.DeleteAsync(DeckId!.Value, name);
+
+    /// \brief Prepares the merge of a branch into the current one.
+    public Task<DeckMerge> PlanMergeAsync(string name) => _branches.PlanMergeAsync(DeckId!.Value, RequireDeck(), name);
+
+    /// \brief Merges a branch into the current one; the open deck becomes the result.
+    /// \param name The branch to merge.
+    /// \param takeTheirs The conflicting cards to take from it.
+    public async Task MergeBranchAsync(string name, IEnumerable<string> takeTheirs)
+    {
+        Head = await _branches.MergeAsync(DeckId!.Value, RequireDeck(), name, takeTheirs);
+        NotifyAndSave();
+    }
+
     private Deck RequireDeck() => Deck ?? throw new InvalidOperationException("Open a deck first.");
 
     /// \brief Opens an imported deck as a new deck of the library; it is saved right away.
@@ -158,7 +202,7 @@ public sealed class DeckSession
         deck.MarkAsClean();
         var id = Guid.NewGuid();
         var head = await _versionControl.InitializeAsync(id, deck);
-        SetOpenDeck(deck, id, name.Trim(), head);
+        SetOpenDeck(deck, id, name.Trim(), head, DeckVersionControlService.MainBranch);
         PendingSave = SaveAsync(DeckId!.Value, DeckName!, Deck!);
     }
 
@@ -169,7 +213,7 @@ public sealed class DeckSession
     {
         ArgumentNullException.ThrowIfNull(saved);
         var head = await _versionControl.InitializeAsync(saved.Id, saved.Deck);
-        SetOpenDeck(saved.Deck, saved.Id, saved.Name, head, saved.Record);
+        SetOpenDeck(saved.Deck, saved.Id, saved.Name, head, await _branches.GetCurrentAsync(saved.Id), saved.Record);
     }
 
     /// \brief Replaces the open deck's win/loss record and saves it; the deck itself does not change (not dirty, not versioned).
@@ -184,7 +228,7 @@ public sealed class DeckSession
     }
 
     /// \brief Closes the open deck (back to the Home); the theme returns to Colorless.
-    public void Close() => SetOpenDeck(null, null, null, null);
+    public void Close() => SetOpenDeck(null, null, null, null, null);
 
     /// \brief Renames the open deck and saves it; the name is library data, so the deck does not become dirty.
     /// \param name The new name (trimmed).
@@ -233,13 +277,14 @@ public sealed class DeckSession
         NotifyAndSave();
     }
 
-    private void SetOpenDeck(Deck? deck, Guid? id, string? name, DeckCommit? head, GameRecord record = default)
+    private void SetOpenDeck(Deck? deck, Guid? id, string? name, DeckCommit? head, string? branch, GameRecord record = default)
     {
         Record = record;
         Deck = deck;
         DeckId = id;
         DeckName = name;
         Head = head;
+        CurrentBranch = branch;
         RefreshUncommittedChanges();
         _theme.Apply(EffectiveColorIdentity);
         Changed?.Invoke(this, EventArgs.Empty);

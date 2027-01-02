@@ -38,7 +38,7 @@ public sealed class HistoryRowViewModel
     /// \brief Gets the commit message ("Uncommitted changes" for the working copy).
     public string Message { get; }
 
-    /// \brief Gets whether this row is the HEAD of main (the [main] badge).
+    /// \brief Gets whether this row is the HEAD of the current branch (the badge with its name).
     public bool IsHead { get; }
 
     /// \brief Gets whether this row is the working copy (hollow dashed node).
@@ -85,6 +85,32 @@ public sealed class DiffRowViewModel
         OracleId = card.OracleId;
         CardName = card.Name;
         PreviewPrintingId = card.PrintingId;
+    }
+
+    /// \brief Turns a diff into rows ordered by category, zone and card name (the view groups them by the first two).
+    internal static IReadOnlyList<DiffRowViewModel> Of(DeckDiffResult diff)
+    {
+        var rows = new List<DiffRowViewModel>();
+        rows.AddRange(diff.AddedCards.Select(change =>
+            new DiffRowViewModel(DiffSign.Added, change.Zone, $"{change.Card.Name} ×{change.Quantity}", change.Card)));
+        rows.AddRange(diff.RemovedCards.Select(change =>
+            new DiffRowViewModel(DiffSign.Removed, change.Zone, $"{change.Card.Name} ×{change.Quantity}", change.Card)));
+        rows.AddRange(diff.QuantityChangedCards.Select(change => new DiffRowViewModel(
+            change.NewQuantity > change.OldQuantity ? DiffSign.Added : DiffSign.Removed,
+            change.Zone,
+            $"{change.Card.Name} {change.OldQuantity} → {change.NewQuantity}",
+            change.Card)));
+        rows.AddRange(diff.ZoneMovedCards.Select(change => new DiffRowViewModel(
+            DiffSign.Moved,
+            change.ToZone,
+            $"{change.Card.Name}{(change.Quantity > 1 ? $" ×{change.Quantity}" : string.Empty)}: {change.FromZone} → {change.ToZone}",
+            change.Card)));
+        rows.AddRange(diff.TagsChangedCards.Select(change => new DiffRowViewModel(
+            DiffSign.Changed,
+            change.Zone,
+            $"{change.Card.Name}: {string.Join(' ', change.AddedTags.Select(tag => "+" + tag).Concat(change.RemovedTags.Select(tag => "−" + tag)))}",
+            change.Card)));
+        return rows.OrderBy(row => row.Sign).ThenBy(row => row.Zone).ThenBy(row => row.CardName, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     /// \brief Gets the name of the card the row is about.
@@ -144,6 +170,12 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     /// \brief Gets the changes of the selected row.
     public ObservableCollection<DiffRowViewModel> DiffRows { get; } = [];
+
+    /// \brief Gets the branch whose history is shown.
+    public string? BranchName => _session.CurrentBranch;
+
+    /// \brief Gets the label of the hard reset.
+    public string HardResetText => $"Reset '{BranchName}' to this Commit (Hard)";
 
     /// \brief Gets whether the selected row has a diff with nothing in it (e.g. an old commit that only switched printings).
     [ObservableProperty]
@@ -236,8 +268,8 @@ public sealed partial class HistoryViewModel : ObservableObject
         }
 
         var newer = Rows.TakeWhile(candidate => candidate != row).Count(candidate => !candidate.IsUncommitted);
-        var warning = $"Reset 'main' to \"{row.Message}\"? The {newer} newer commit{(newer == 1 ? string.Empty : "s")} and every uncommitted change will be lost.";
-        if (!_dialogs.Confirm("Reset 'main' (hard)", warning))
+        var warning = $"Reset '{BranchName}' to \"{row.Message}\"? The {newer} newer commit{(newer == 1 ? string.Empty : "s")} and every uncommitted change will be lost.";
+        if (!_dialogs.Confirm($"Reset '{BranchName}' (hard)", warning))
         {
             return;
         }
@@ -328,7 +360,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     private void UpdateDiff()
     {
         var diff = Compare(SelectedRow);
-        var rows = diff is null ? [] : ToRows(diff);
+        var rows = diff is null ? [] : DiffRowViewModel.Of(diff);
         SetRestoreSources(rows, SelectedRow, CompareWithWorkingCopy);
 
         SelectedChange = null;
@@ -349,30 +381,4 @@ public sealed partial class HistoryViewModel : ObservableObject
         { Commit: { } commit } when CompareWithWorkingCopy => _session.DiffWithWorkingCopy(commit),
         { Commit: { } commit } => _session.DiffWithParent(commit, _history),
     };
-
-    /// \brief Turns a diff into rows ordered by category, zone and card name (the view groups them by the first two).
-    private static IReadOnlyList<DiffRowViewModel> ToRows(DeckDiffResult diff)
-    {
-        var rows = new List<DiffRowViewModel>();
-        rows.AddRange(diff.AddedCards.Select(change =>
-            new DiffRowViewModel(DiffSign.Added, change.Zone, $"{change.Card.Name} ×{change.Quantity}", change.Card)));
-        rows.AddRange(diff.RemovedCards.Select(change =>
-            new DiffRowViewModel(DiffSign.Removed, change.Zone, $"{change.Card.Name} ×{change.Quantity}", change.Card)));
-        rows.AddRange(diff.QuantityChangedCards.Select(change => new DiffRowViewModel(
-            change.NewQuantity > change.OldQuantity ? DiffSign.Added : DiffSign.Removed,
-            change.Zone,
-            $"{change.Card.Name} {change.OldQuantity} → {change.NewQuantity}",
-            change.Card)));
-        rows.AddRange(diff.ZoneMovedCards.Select(change => new DiffRowViewModel(
-            DiffSign.Moved,
-            change.ToZone,
-            $"{change.Card.Name}{(change.Quantity > 1 ? $" ×{change.Quantity}" : string.Empty)}: {change.FromZone} → {change.ToZone}",
-            change.Card)));
-        rows.AddRange(diff.TagsChangedCards.Select(change => new DiffRowViewModel(
-            DiffSign.Changed,
-            change.Zone,
-            $"{change.Card.Name}: {string.Join(' ', change.AddedTags.Select(tag => "+" + tag).Concat(change.RemovedTags.Select(tag => "−" + tag)))}",
-            change.Card)));
-        return rows.OrderBy(row => row.Sign).ThenBy(row => row.Zone).ThenBy(row => row.CardName, StringComparer.OrdinalIgnoreCase).ToArray();
-    }
 }

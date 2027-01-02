@@ -52,6 +52,14 @@ public sealed class TagColorBook
         _store = store;
     }
 
+    /// \brief Forgets the colors read so far: the next use reads the store again (the library was restored).
+    public async Task ReloadAsync()
+    {
+        await _gate.WaitAsync();
+        _colors = null;
+        _gate.Release();
+    }
+
     /// \brief Gets the colors of some tags, giving a palette color to (and storing) the tags that have none yet.
     /// \param tags The normalized tags.
     /// \param cancellationToken Cancels the store access.

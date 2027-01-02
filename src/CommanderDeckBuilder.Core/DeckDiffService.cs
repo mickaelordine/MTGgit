@@ -43,6 +43,18 @@ public interface IDeckDiffService
     /// \param targetState The newer state (e.g. the working copy).
     /// \return The changes.
     DeckDiffResult ComputeDiff(DeckSnapshot baseState, DeckSnapshot targetState);
+
+    /// \brief Whether one card did not change between two states (absent from both counts as the same).
+    /// \param left A state.
+    /// \param right The other state.
+    /// \param oracleId The card.
+    /// \return True when the diff of the card is empty.
+    bool IsSameCard(DeckSnapshot left, DeckSnapshot right, string oracleId)
+    {
+        ArgumentNullException.ThrowIfNull(left);
+        ArgumentNullException.ThrowIfNull(right);
+        return ComputeDiff(DeckSnapshot.FromEntries(left.EntriesOf(oracleId)), DeckSnapshot.FromEntries(right.EntriesOf(oracleId))).IsEmpty;
+    }
 }
 
 /// \brief Counts the copies of each card zone by zone, all its printings together, and tells moves from additions and removals.

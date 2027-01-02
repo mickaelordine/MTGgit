@@ -15,7 +15,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly Func<ExportDeckViewModel> _createExportDeck;
     private readonly Func<HistoryViewModel> _createHistory;
     private readonly Func<BulkEditViewModel> _createBulkEdit;
+    private readonly Func<BranchesViewModel> _createBranches;
+    private readonly ICardLegalitySource _legality;
     private readonly IPrintingService _printings;
+    private long _legalityVersion;
     private long _deckPriceVersion;
     private Guid? _previewedDeckId;
 
@@ -36,6 +39,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// \param scryLens The ScryLens section (similar cards that fit the deck, by the ScryLens model).
     /// \param suggested The Suggested section (cards for the whole deck, by the ScryLens model, and its search).
     /// \param analysis The Analysis section (bracket, roles, gaps and combos, by ScryLens).
+    /// \param createBranches Creates the branches dialog.
+    /// \param legality Tells the cards that cannot be played in Commander.
     public MainWindowViewModel(
         DeckSession session,
         CardPreviewViewModel preview,
@@ -52,7 +57,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SimilarCardsViewModel similar,
         ScryLensCardsViewModel scryLens,
         SuggestedCardsViewModel suggested,
-        DeckAnalysisViewModel analysis)
+        DeckAnalysisViewModel analysis,
+        Func<BranchesViewModel> createBranches,
+        ICardLegalitySource legality)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(preview);
@@ -70,6 +77,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(scryLens);
         ArgumentNullException.ThrowIfNull(suggested);
         ArgumentNullException.ThrowIfNull(analysis);
+        ArgumentNullException.ThrowIfNull(createBranches);
+        ArgumentNullException.ThrowIfNull(legality);
+        _createBranches = createBranches;
+        _legality = legality;
         Info = info;
         Similar = similar;
         ScryLens = scryLens;
@@ -279,6 +290,59 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// \brief Gets whether the deck can be played, or what is wrong ("98/100 · 1 banned"); null while unknown.
+    [ObservableProperty]
+    private string? _legalityText;
+
+    /// \brief Gets the legality with the card names (tool tip).
+    [ObservableProperty]
+    private string? _legalityDetails;
+
+    /// \brief Gets whether the open deck can be played as it is.
+    [ObservableProperty]
+    private bool _isDeckLegal;
+
+    /// \brief Gets the latest refresh of the legality (it reads the catalog).
+    public Task LegalityUpdate { get; private set; } = Task.CompletedTask;
+
+    /// \brief Checks the open deck; when the catalog cannot be read nothing is shown rather than a wrong answer.
+    private async Task RefreshLegalityAsync()
+    {
+        var version = ++_legalityVersion;
+        DeckLegality? legality = null;
+        if (_session.Deck is { } deck)
+        {
+            try
+            {
+                var bans = await _legality.GetBansAsync(DeckLegality.PlayedEntries(deck).Select(entry => entry.OracleId).Distinct().ToArray());
+                legality = DeckLegality.Of(deck, bans);
+            }
+            catch (Exception)
+            {
+                // Checked again at the next change.
+            }
+        }
+
+        if (version == _legalityVersion)
+        {
+            IsDeckLegal = legality?.IsLegal == true;
+            LegalityDetails = legality is null ? null : DeckLegalityText.Details(legality);
+            LegalityText = legality is null ? null : DeckLegalityText.Line(legality);
+        }
+    }
+
+    /// \brief Gets the branch the open deck is on (footer button).
+    public string? CurrentBranch => _session.CurrentBranch;
+
+    /// \brief Opens the branches of the open deck.
+    [RelayCommand]
+    private async Task ShowBranchesAsync()
+    {
+        var branches = _createBranches();
+        await branches.RefreshAsync();
+        _dialogs.ShowBranches(branches);
+    }
+
     /// \brief Gets the open deck's record at your table ("3W – 1L · 75%"), or "No games yet".
     public string GameRecordText => _session.Record is { Games: > 0 } record
         ? $"{record.Wins}W – {record.Losses}L · {Math.Round(record.WinRate!.Value * 100, MidpointRounding.AwayFromZero)}%"
@@ -476,6 +540,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(IdentityName));
         OnPropertyChanged(nameof(HasPendingChanges));
         OnPropertyChanged(nameof(GameRecordText));
+        OnPropertyChanged(nameof(CurrentBranch));
+        LegalityUpdate = RefreshLegalityAsync();
         DeckPriceUpdate = RefreshDeckPriceAsync();
         CommitCommand.NotifyCanExecuteChanged();
     }

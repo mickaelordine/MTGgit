@@ -231,6 +231,9 @@ public sealed class SqliteDeckRepository : IDeckRepository
             "DELETE FROM DeckCards WHERE DeckId = @Id",
             "DELETE FROM DeckNotes WHERE DeckId = @Id", // written by older versions only
             "DELETE FROM DeckBranches WHERE DeckId = @Id",
+            "DELETE FROM DeckCurrentBranches WHERE DeckId = @Id",
+            "DELETE FROM DeckBranchDrafts WHERE DeckId = @Id",
+            "DELETE FROM DeckMerges WHERE CommitId IN (SELECT CommitId FROM DeckCommits WHERE DeckId = @Id)",
             "DELETE FROM DeckCommits WHERE DeckId = @Id",
             "DELETE FROM Decks WHERE Id = @Id",
         })

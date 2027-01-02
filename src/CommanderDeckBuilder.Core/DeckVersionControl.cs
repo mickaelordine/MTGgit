@@ -4,10 +4,11 @@ namespace CommanderDeckBuilder.Core;
 /// \param Id The commit id (32 hex characters).
 /// \param DeckId The deck.
 /// \param ParentId The previous commit, or null for the initial commit.
-/// \param Branch The branch ("main").
+/// \param Branch The branch it was made on.
 /// \param Message The non-empty commit message.
 /// \param TimestampUtc When the commit was made.
 /// \param Snapshot The deck entries at that moment.
+/// \param MergeParentId The commit a merge brought in, or null for an ordinary commit.
 public sealed record DeckCommit(
     string Id,
     Guid DeckId,
@@ -15,16 +16,17 @@ public sealed record DeckCommit(
     string Branch,
     string Message,
     DateTimeOffset TimestampUtc,
-    DeckSnapshot Snapshot)
+    DeckSnapshot Snapshot,
+    string? MergeParentId = null)
 {
     /// \brief Gets the short id shown in the history (first 7 characters).
     public string ShortId => Id.Length <= 7 ? Id : Id[..7];
 }
 
-/// \brief Stores the commits of each deck and the HEAD of its main branch.
+/// \brief Stores the commits of each deck, its branches and the branch it is on ("the current branch", main at first).
 public interface IDeckHistoryStore
 {
-    /// \brief Gets the HEAD commit of main.
+    /// \brief Gets the HEAD commit of the current branch.
     /// \return The HEAD, or null when the deck has no history.
     Task<DeckCommit?> GetHeadAsync(Guid deckId, CancellationToken cancellationToken = default);
 
@@ -32,21 +34,40 @@ public interface IDeckHistoryStore
     /// \return The commit, or null when the deck has no such commit.
     Task<DeckCommit?> GetAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default);
 
-    /// \brief Lists the history of main, HEAD first, following the parents.
+    /// \brief Lists the history of the current branch, HEAD first, following the (first) parents.
     Task<IReadOnlyList<DeckCommit>> ListAsync(Guid deckId, CancellationToken cancellationToken = default);
 
     /// \brief Stores a commit and makes it the HEAD of its branch (one transaction).
     Task AppendAsync(DeckCommit commit, CancellationToken cancellationToken = default);
 
-    /// \brief Moves the HEAD of main back to a commit and deletes the commits that came after it (one transaction).
+    /// \brief Moves the HEAD of the current branch back to a commit and deletes the commits no branch has any more (one transaction).
     Task ResetHeadAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default);
 
-    /// \brief Deletes one commit of main: its child now follows its parent, and HEAD moves to the parent when it was HEAD (one transaction).
-    /// \exception InvalidOperationException The commit is not in the history of main.
+    /// \brief Deletes one commit of the current branch: its children follow its parent, and every HEAD on it moves to the parent (one transaction).
+    /// \exception InvalidOperationException The commit is not in the history of the current branch.
     Task DeleteAsync(Guid deckId, string commitId, CancellationToken cancellationToken = default);
+
+    /// \brief Lists every commit of the deck, on any branch.
+    Task<IReadOnlyList<DeckCommit>> ListAllAsync(Guid deckId, CancellationToken cancellationToken = default);
+
+    /// \brief Gets the name of the current branch.
+    Task<string> GetCurrentBranchAsync(Guid deckId, CancellationToken cancellationToken = default);
+
+    /// \brief Lists the branches with their HEAD.
+    Task<IReadOnlyList<DeckBranchHead>> ListBranchesAsync(Guid deckId, CancellationToken cancellationToken = default);
+
+    /// \brief Creates a branch at a commit and makes it the current one; the branch left keeps its working copy (one transaction).
+    Task CreateBranchAsync(Guid deckId, string name, string headCommitId, DeckSnapshot leftWorkingCopy, CancellationToken cancellationToken = default);
+
+    /// \brief Makes another branch the current one; the branch left keeps its working copy (one transaction).
+    /// \return The working copy the branch had when it was left, or null when it has none.
+    Task<DeckSnapshot?> SwitchBranchAsync(Guid deckId, string name, DeckSnapshot leftWorkingCopy, CancellationToken cancellationToken = default);
+
+    /// \brief Deletes a branch and the commits no other branch has (one transaction).
+    Task DeleteBranchAsync(Guid deckId, string name, CancellationToken cancellationToken = default);
 }
 
-/// \brief Git-like version control of a deck: commits on main, diff of the working copy, rollbacks (#8).
+/// \brief Git-like version control of a deck: commits on the current branch (see IDeckBranchService for the branches), diff of the working copy, rollbacks (#8).
 /// \details The working copy is the open deck itself (auto-saved by the library); the methods receive it.
 public interface IDeckVersionControlService
 {
@@ -62,7 +83,7 @@ public interface IDeckVersionControlService
     /// \brief Computes what the working copy changes compared with HEAD.
     Task<DeckDiffResult> DiffWithHeadAsync(Guid deckId, Deck workingCopy);
 
-    /// \brief Lists the history of main, HEAD first.
+    /// \brief Lists the history of the current branch, HEAD first.
     Task<IReadOnlyList<DeckCommit>> GetHistoryAsync(Guid deckId);
 
     /// \brief Computes what a deck changes compared with a commit (no storage access).
@@ -103,7 +124,7 @@ public interface IDeckVersionControlService
 /// \brief Version control over an IDeckHistoryStore.
 public sealed class DeckVersionControlService : IDeckVersionControlService
 {
-    /// \brief The only branch.
+    /// \brief The branch every deck starts with; it always exists.
     public const string MainBranch = "main";
 
     /// \brief The message of the commit every deck starts with.
@@ -142,7 +163,7 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
             return head;
         }
 
-        var initial = NewCommit(deckId, parentId: null, InitialCommitMessage, deck);
+        var initial = NewCommit(deckId, parentId: null, MainBranch, InitialCommitMessage, deck);
         await _store.AppendAsync(initial);
         return initial;
     }
@@ -162,7 +183,7 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
             throw new InvalidOperationException("Nothing to commit: the deck is the same as the last commit.");
         }
 
-        var commit = NewCommit(deckId, head.Id, message.Trim(), workingCopy);
+        var commit = NewCommit(deckId, head.Id, await _store.GetCurrentBranchAsync(deckId), message.Trim(), workingCopy);
         await _store.AppendAsync(commit);
         workingCopy.MarkAsClean();
         return commit;
@@ -220,14 +241,14 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(workingCopy);
         var current = DeckSnapshot.Of(workingCopy);
-        if (commit.Snapshot.EntriesOf(oracleId).Count > 0 && !HasSameCard(commit.Snapshot, current, oracleId))
+        if (commit.Snapshot.EntriesOf(oracleId).Count > 0 && !_diff.IsSameCard(commit.Snapshot, current, oracleId))
         {
             return commit;
         }
 
         // The initial commit has nothing before it, and a deck never loses its Commander card.
         return ParentOf(commit, history) is { } parent
-            && !HasSameCard(parent.Snapshot, current, oracleId)
+            && !_diff.IsSameCard(parent.Snapshot, current, oracleId)
             && (parent.Snapshot.EntriesOf(oracleId).Count > 0 || current.EntriesOf(oracleId).All(entry => entry.Zone != DeckZone.Commander))
                 ? parent
                 : null;
@@ -254,10 +275,6 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
         return _diff.ComputeDiff(ParentOf(commit, history)?.Snapshot ?? DeckSnapshot.FromEntries([]), commit.Snapshot);
     }
 
-    /// \brief Whether the diff sees no change of one card between two states (absent from both counts as the same).
-    private bool HasSameCard(DeckSnapshot left, DeckSnapshot right, string oracleId) =>
-        _diff.ComputeDiff(DeckSnapshot.FromEntries(left.EntriesOf(oracleId)), DeckSnapshot.FromEntries(right.EntriesOf(oracleId))).IsEmpty;
-
     private static DeckCommit? ParentOf(DeckCommit commit, IReadOnlyList<DeckCommit> history) =>
         history.FirstOrDefault(candidate => candidate.Id == commit.ParentId);
 
@@ -267,6 +284,9 @@ public sealed class DeckVersionControlService : IDeckVersionControlService
     private async Task<DeckCommit> RequireHeadAsync(Guid deckId) =>
         await _store.GetHeadAsync(deckId) ?? throw new InvalidOperationException("The deck has no history yet.");
 
-    private DeckCommit NewCommit(Guid deckId, string? parentId, string message, Deck deck) =>
-        new(Guid.NewGuid().ToString("N"), deckId, parentId, MainBranch, message, _time.GetUtcNow(), DeckSnapshot.Of(deck));
+    /// \brief Makes a commit id (32 hex characters).
+    internal static string NewCommitId() => Guid.NewGuid().ToString("N");
+
+    private DeckCommit NewCommit(Guid deckId, string? parentId, string branch, string message, Deck deck) =>
+        new(NewCommitId(), deckId, parentId, branch, message, _time.GetUtcNow(), DeckSnapshot.Of(deck));
 }

@@ -39,6 +39,8 @@
                         VerticalAlignment="Center" Command="{Binding NewDeckCommand}" />
                 <Button DockPanel.Dock="Right" Content="Import deck…" Padding="14,6" Margin="0,0,8,0" VerticalAlignment="Center"
                         ToolTip="Paste a plain-text or Moxfield deck list" Command="{Binding ImportDeckCommand}" />
+                <Button DockPanel.Dock="Right" Content="Backup…" Padding="14,6" Margin="0,0,8,0" VerticalAlignment="Center"
+                        ToolTip="Save all your decks to a file, restore them, or copy them every day to a folder" Command="{Binding ShowBackupCommand}" />
                 <!-- Title on the identity banner: white on a soft shadow in both base themes. -->
                 <TextBlock Text="Your decks" FontSize="26" FontWeight="Bold" VerticalAlignment="Center" FontFamily="{StaticResource DisplayFont}"
                            Foreground="{DynamicResource OnAccentBrush}">
@@ -86,6 +88,8 @@
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontWeight="SemiBold"
                                Foreground="{DynamicResource AccentBrush}" />
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding Backup.AutomaticError}" TextWrapping="Wrap" FontWeight="SemiBold"
+                               Foreground="{DynamicResource ViolationBrush}" />
                     <!-- Sub-folders (before the decks): click to open; right-click to rename, move or delete; drop a deck to move it in. -->
                     <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Folders}">
                         <ItemsControl.ItemTemplate>
